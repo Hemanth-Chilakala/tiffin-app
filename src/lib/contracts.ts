@@ -1,0 +1,131 @@
+/**
+ * Shapes shared by the server, the interface and the evaluation.
+ * Times are milliseconds from the start of the recording. Money is in Sarvam credits (1 credit = 1 rupee).
+ */
+import { z } from "zod";
+
+export const SupportReason = z.enum(["number", "name", "added", "changed", "missing", "unclear_audio"]);
+
+/** "listen" means: the translation may be wrong here, so send the listener to the original voice. */
+export const Support = z.object({
+  status: z.enum(["ok", "listen"]),
+  reasons: z.array(SupportReason),
+});
+
+export const Segment = z.object({
+  id: z.string(),
+  startMs: z.number().int().nonnegative(),
+  endMs: z.number().int().positive(),
+  te: z.string(),
+  en: z.string(),
+  support: Support,
+});
+
+/** A sentence the grandchild can say. `roman` is a reading aid in English letters. */
+export const Phrase = z.object({ te: z.string(), roman: z.string(), en: z.string() });
+
+export const Answer = z.object({
+  audioUrl: z.string(),
+  durationMs: z.number().int().positive(),
+  segments: z.array(Segment).min(1),
+});
+
+export const Question = Phrase.extend({
+  id: z.string(),
+  /** The part of the story this question comes from. Never a segment marked "listen". */
+  segmentId: z.string(),
+  whyEn: z.string(),
+  slowAudioUrl: z.string().nullable(),
+  answer: Answer.nullable(),
+});
+
+export const StoryStatus = z.enum([
+  "awaiting_audio",
+  "awaiting_approval",
+  "queued",
+  "transcribing",
+  "translating",
+  "checking",
+  "ready",
+  "failed",
+]);
+
+export const Story = z.object({
+  id: z.string(),
+  /** What the grandchild really calls them, in both scripts. Always supplied by the family, never guessed. */
+  elder: z.object({ te: z.string(), roman: z.string() }),
+  titleEn: z.string().nullable(),
+  status: StoryStatus,
+  failure: z.string().nullable(),
+  audioUrl: z.string().nullable(),
+  durationMs: z.number().int().positive().nullable(),
+  segments: z.array(Segment),
+  questions: z.array(Question).max(2),
+  createdAt: z.string(),
+});
+
+/** The public demo. `voice` drives the label that is always on screen. */
+export const Demo = z.object({
+  voice: z.enum(["real_family_recording", "synthetic"]),
+  opening: Answer,
+  story: Story,
+  next: Question,
+});
+
+/** POST /api/stories  { inviteCode, elder } */
+export const CreateStoryRequest = z.object({ inviteCode: z.string().min(1), elder: Story.shape.elder });
+export const CreateStoryResponse = z.object({
+  storyId: z.string(),
+  /** Reads and deletes the story. Stays with the grandchild. */
+  ownerToken: z.string(),
+  /** Records and approves only. Goes to the elder. Stops working once the story is approved. */
+  recordToken: z.string(),
+});
+
+/**
+ * Tokens travel in the "x-tiffin-token" header, never in a query string. Links carry them after "#".
+ *
+ * GET    /api/stories/:id             owner           -> Story
+ * DELETE /api/stories/:id             owner           -> 204, removes audio and everything derived from it
+ * PUT    /api/stories/:id/audio       owner | record  -> 204, body is the recording, at most 3 minutes
+ * GET    /api/stories/:id/audio       owner | record  -> the recording
+ * POST   /api/stories/:id/approve     owner | record  -> 202, processing starts only here
+ * GET    /api/stories/:id/questions/:questionId/audio  owner -> slow reading of the question
+ * POST   /api/worker/story            Cloud Tasks only
+ */
+
+/** POST /api/practice  multipart: audio (at most 15 s), target (Phrase as JSON) or demoQuestionId */
+export const PracticeResponse = z.object({
+  heardTe: z.string(),
+  verdict: z.enum(["match", "try_again", "not_heard"]),
+});
+
+/** POST /api/listen  multipart: audio (at most 30 s), elder (JSON), recent (JSON array of earlier English lines, at most 4) */
+export const ListenResponse = z.object({
+  heardTe: z.string(),
+  heardEn: z.string().nullable(),
+  support: Support,
+  /** Null when nothing passed the checks. The interface then says so and shows no question. */
+  question: Phrase.nullable(),
+  timingsMs: z.object({ speech: z.number(), language: z.number(), checks: z.number(), total: z.number() }),
+});
+
+/** GET /api/status  tells the interface whether live features can run right now */
+export const StatusResponse = z.object({ live: z.boolean(), reason: z.enum(["ok", "budget", "paused", "busy"]) });
+
+export const ErrorCode = z.enum([
+  "bad_request", "unauthorised", "not_found", "too_long", "too_large", "rate_limited", "budget", "paused", "upstream", "conflict",
+]);
+export const ErrorResponse = z.object({ error: z.object({ code: ErrorCode, message: z.string() }) });
+
+export type Support = z.infer<typeof Support>;
+export type Segment = z.infer<typeof Segment>;
+export type Phrase = z.infer<typeof Phrase>;
+export type Answer = z.infer<typeof Answer>;
+export type Question = z.infer<typeof Question>;
+export type Story = z.infer<typeof Story>;
+export type Demo = z.infer<typeof Demo>;
+export type PracticeResponse = z.infer<typeof PracticeResponse>;
+export type ListenResponse = z.infer<typeof ListenResponse>;
+export type StatusResponse = z.infer<typeof StatusResponse>;
+export type ErrorCode = z.infer<typeof ErrorCode>;

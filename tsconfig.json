@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["dom", "dom.iterable", "esnext"], "strict": true, "noUncheckedIndexedAccess": true,
+    "noEmit": true, "module": "esnext", "moduleResolution": "bundler", "resolveJsonModule": true, "isolatedModules": true,
+    "esModuleInterop": true, "skipLibCheck": true, "jsx": "react-jsx", "incremental": true,
+    "plugins": [{ "name": "next" }], "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["next-env.d.ts", "src", "tests", "eval", ".next/types/**/*.ts"],
+  "exclude": ["node_modules", ".scratch", "reference"]
+}

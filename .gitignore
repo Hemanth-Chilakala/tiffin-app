@@ -16,3 +16,10 @@ __pycache__/
 .venv/
 *.log
 .DS_Store
+
+# local data
+.data/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
