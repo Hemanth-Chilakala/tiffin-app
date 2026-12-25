@@ -6,8 +6,12 @@ A small, honest check of the hold-to-listen pipeline and the translation check. 
 
 `data/utterances.json` holds 18 short Telugu sentences of the kind a grandmother tells, each with its English
 meaning, the number words in it, and the facts a translation must keep. **They are synthetic**: written for this
-evaluation and spoken by Bulbul v4 Flash. A fluent speaker has not reviewed them yet. The real family recording
-replaces them from 26 December.
+evaluation and spoken by Bulbul v4 Flash. No real grandparent has been recorded for it.
+
+The same audio can be played three ways: `clean`, `phone` (a mobile call heard on speaker, picked up by a second
+phone in a quiet room) and `noisy` (the same in a noisy room). The last two pass the audio through a mobile call
+codec, a small speaker, a little room echo and background noise. They are closer to real use than clean audio, but
+they are still a synthetic voice.
 
 Twelve are `dev` and six are `unseen`. Nothing may be tuned against the unseen six: they run only with `--final`,
 once, at the end.
@@ -41,21 +45,24 @@ printable page to mark.
 node --env-file=.env scripts/run-ts.mjs eval/run.ts
 # Run the dev items:
 node --env-file=.env scripts/run-ts.mjs eval/run.ts --yes
+# The same items as a phone call on speaker (needs ffmpeg):
+node --env-file=.env scripts/run-ts.mjs eval/run.ts --sound phone --yes
 # Final run, including the unseen items:
 node --env-file=.env scripts/run-ts.mjs eval/run.ts --final --yes
 # Score saved responses again, spending nothing:
 node --env-file=.env scripts/run-ts.mjs eval/run.ts --from eval/results/<run>/raw.json
 ```
 
-Spending is recorded in the local ledger under `SPEND_ACTOR` (C unless set). It calls the same server functions as `POST /api/listen` and the translation check, through the spend ledger, and
-refuses to start if the worst case would pass the caller's allowance. The test audio is cached in `.scratch/C/eval-audio/`
-and is never committed. Results go to `eval/results/<time>/`: `report.md`, `sheet.html` and `raw.json`.
+It calls the same server functions as `POST /api/listen` and the translation check. Spending is recorded in the
+local ledger under `SPEND_ACTOR` ("eval" unless set), and a run refuses to start if its worst case would pass the
+allowance. The test audio is cached in `.data/eval-audio/` and is never committed. Results go to `eval/results/<time>/`: `report.md`, `sheet.html` and `raw.json`.
 
 `fixtures/saved-run.json` is hand-written, not model output. It exists so the scoring can be built and tested without
 spending anything (`eval/lib/score.test.ts`).
 
 ## What it cannot tell you
 
-- How the pipeline does on a real, older voice over a phone speaker. Synthetic speech is easier.
+- How the pipeline does on a real, older voice over a phone speaker. Synthetic speech is easier,
+  even through the phone filter.
 - Whether the Telugu is natural. Only the reviewer's sheet says that.
 - Delay as a listener feels it: these times start when the server has the clip, not at her last word.

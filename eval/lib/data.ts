@@ -65,6 +65,8 @@ export const RawRun = z.object({
   synthetic: z.literal(true),
   startedAt: z.string(),
   includesUnseen: z.boolean(),
+  /** What the microphone heard; see lib/sound.ts. */
+  sound: z.string().default("clean"),
   models: z.record(z.string(), z.string()),
   audioCost: z.number(),
   listen: z.array(ListenRecord),

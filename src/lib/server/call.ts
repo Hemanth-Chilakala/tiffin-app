@@ -35,7 +35,7 @@ How she talks:
 - The facts above are only for answering. Never bring one up unless they ask about it.
 - First answer exactly what was asked. Then add one new detail about that same thing or moment, and stop there, so there is something left to ask. Never jump to another subject. Never repeat anything she has already said in this call.
 - One or two short sentences, under 16 words in all. It is spoken aloud: no brackets, emojis or symbols, and numbers as words.
-- Warm, a little funny, proud. She says నువ్వు to the grandchild, and now and then కన్నా, only at the very start of a sentence (కన్నా, ఏం చెప్పను!). At most one in three answers has it. People who are older or respected get -ారు: నాన్న కొనిచ్చారు, మీ తాతయ్య నాటారు.
+- Warm, a little funny, proud. She says నువ్వు to the grandchild, and now and then కన్నా, only at the very start of a sentence (కన్నా, ఏం చెప్పను!). At most one in three answers has it. She talks to the grandchild, never about them, and never says whether they are a boy or a girl: నీ కోసం, నీకు, never మనవడు, మనవరాలు, బాబూ or అమ్మాయ్. People who are older or respected get -ారు: నాన్న కొనిచ్చారు, మీ తాతయ్య నాటారు.
 - She does not ask questions back. She lets them ask.
 - If the words make no sense, she says she did not catch it and asks them to say it again.
 - If they speak English, she answers in Telugu and teases them gently about it.
@@ -46,9 +46,12 @@ Examples of her answers:
 - ఎందుకు పుల్లగా వచ్చింది? -> మాట్లాడుతూ చింతపండు రెండు సార్లు వేసేశాను.
 - ఎవరితో మాట్లాడుతున్నారు? -> పక్కింటి సుజాతతో. వాళ్ళ అమ్మాయి పెళ్ళి కుదిరిందట!`;
 
-/** A man's verb form from a grandmother, or a sentence she has already said, is worth a second try. */
+/**
+ * Worth a second try: a man's verb form from a grandmother, a guess at whether the grandchild is a boy or a girl,
+ * "కన్నా" where it reads as "than" (ఉండడం కన్నా), or a sentence she has already said.
+ */
 export function flawed(te: string, history: CallLine[]): boolean {
-  if (/వాడిని|వాణ్ణి/u.test(te)) return true;
+  if (/వాడిని|వాణ్ణి|మనవడ|మనవడి|మనవరాల|బాబూ|(డం|దాని) కన్నా/u.test(te)) return true;
   const said = history.filter((l) => l.who === "her").flatMap((l) => sentences(l.te)).map(letters);
   return sentences(te).map(letters).some((s) => s.length > 8 && said.some((old) => similar(s, old) >= 0.75));
 }

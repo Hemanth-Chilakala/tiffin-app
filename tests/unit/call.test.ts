@@ -3,7 +3,7 @@ import { CALL_OPENING } from "../../src/content/call";
 import type { CallLine } from "../../src/lib/contracts";
 import { checkTicket, flawed, say, ticketed, tidy } from "../../src/lib/server/call";
 import { aboutThem, isKind } from "../../src/lib/server/checks/question";
-import { respond } from "../../src/lib/server/listen";
+import { respond, sameQuestion } from "../../src/lib/server/listen";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
 import { readWavLevels } from "../../src/lib/server/wav-levels";
@@ -43,6 +43,8 @@ describe("practice call", () => {
     const history: CallLine[] = [{ who: "her", te: "పులిహోర చేశాను బంగారం. కాస్త పుల్లగా వచ్చింది." }, { who: "you", te: "మోకాలు నొప్పి తగ్గిందా?" }];
     expect(flawed("నేను పాటలు పాడేవాడిని.", [])).toBe(true);
     expect(flawed("నేను పాటలు పాడేదాన్ని.", [])).toBe(false);
+    expect(flawed("నా మనవడి కోసం చేశాను.", [])).toBe(true);
+    expect(flawed("కొత్త ఇంట్లో ఉండడం కన్నా భయం వేసింది.", [])).toBe(true);
     expect(flawed("పులిహోర చేశాను బంగారం.", history)).toBe(true);
     expect(flawed("మోకాలు నొప్పి తగ్గింది.", history)).toBe(false);
   });
@@ -126,5 +128,12 @@ describe("when Sarvam refuses one of the two language calls", () => {
     const r = await respond("పొద్దున్నే పులిహోర చేశాను కన్నా", elder, []);
     expect(r).toMatchObject({ heardEn: "I made pulihora this morning, dear.", support: { status: "ok" } });
     expect(r.question?.en).toContain("how did you feel");
+  });
+});
+
+describe("sameQuestion", () => {
+  it("knows a question again when only its order or an ending changed, and lets a new one through", () => {
+    expect(sameQuestion("ఆ పాటలంటే ఆయనకు ఎందుకు అంత ఇష్టం?", "ఆయనకు ఆ పాటలు ఎందుకు అంత ఇష్టం?")).toBe(true);
+    expect(sameQuestion("ఆ పాటలంటే ఆయనకు ఎందుకు అంత ఇష్టం?", "ఆ పాత రికార్డు ఎక్కడ దొరికింది?")).toBe(false);
   });
 });

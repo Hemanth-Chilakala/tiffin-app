@@ -191,13 +191,67 @@ function easyVowels(roman: string, te: string): string {
   return tokens.map((t, i) => (/[ఈీ]/u.test(teWords[i]!) || !/[ఏే]/u.test(teWords[i]!) ? t : t.replace(/ee/g, "e"))).join(" ");
 }
 
+/** The vowel of each syllable in a Telugu word: "aa", "ee" and "oo" where it is long in a way English letters can show. */
+function vowelsOf(teWord: string): string[] {
+  const out: string[] = [];
+  const chars = [...teWord];
+  chars.forEach((ch, i) => {
+    if (/[\u0C05-\u0C14]/u.test(ch)) out.push(LONG[ch] ?? (ch === "అ" ? "a" : ""));
+    else if (/[\u0C15-\u0C39\u0C58-\u0C5A]/u.test(ch)) {
+      const sign = chars[i + 1] ?? "";
+      if (sign === "\u0C4D") return;
+      out.push(/[\u0C3E-\u0C4C]/u.test(sign) ? (LONG[sign] ?? "") : "a");
+    }
+  });
+  return out;
+}
+const LONG: Record<string, string> = { "\u0C06": "aa", "\u0C3E": "aa", "\u0C08": "ee", "\u0C40": "ee", "\u0C0A": "oo", "\u0C42": "oo" };
+const SHORT_FOR: Record<string, string> = { a: "aa", i: "ee", u: "oo" };
+
+/**
+ * The model writes long vowels only now and then ("mokalu", "cheppevaru"), and a learner then says another word.
+ * Where its syllables line up with the Telugu ones, the length is taken from the Telugu: "mokaalu", "cheppevaaru".
+ */
+export function lengthenVowels(roman: string, te: string, keep?: string): string {
+  const teWords = words(te);
+  const tokens = roman.split(/\s+/);
+  if (tokens.length !== teWords.length) return roman;
+  return tokens
+    .map((token, i) => {
+      if (keep && token.replace(/[^A-Za-z]/g, "").toLowerCase() === keep.toLowerCase()) return token;
+      const vowels = vowelsOf(teWords[i]!);
+      if ((token.match(/[aeiou]+/gi) ?? []).length !== vowels.length) return token;
+      let n = 0;
+      return token.replace(/[aeiou]+/gi, (run) => {
+        const want = vowels[n++]!;
+        const low = run.toLowerCase();
+        const out = SHORT_FOR[low] === want ? want : (low === "aa" || low === "ae") && want === "a" ? "a" : low;
+        return /^[A-Z]/.test(run) ? out[0]!.toUpperCase() + out.slice(1) : out;
+      });
+    })
+    .join(" ");
+}
+
 /** For saying aloud, after the reading has passed its check: numbers as words, and ఏ ("which") as "ye", since "ee" is ఈ ("this"). */
-function forSaying(roman: string, te: string): string {
+function forSaying(reading: string, te: string, elder: Elder): string {
+  const roman = lengthenVowels(reading, te, elder.roman);
   const spelled = roman.replace(/\b\d+\b/g, (d) => {
     const n = Number(d);
     return NUMBER_WORDS[n] ?? (n > 20 && n < 100 ? `${NUMBER_WORDS[n - (n % 10)]} ${n % 10 === 1 ? "okati" : NUMBER_WORDS[n % 10]}` : d);
   });
   const eased = easyVowels(spelled, te);
+  return sayWhich(tellOldFromSong(eased, te), te);
+}
+
+/** పాత ("old") and పాట ("song") both come out as "paata"; the first is written "paatha". */
+function tellOldFromSong(roman: string, te: string): string {
+  const teWords = words(te);
+  const tokens = roman.split(/\s+/);
+  if (tokens.length !== teWords.length) return roman;
+  return tokens.map((t, i) => (teWords[i]!.startsWith("పాత") ? t.replace(/^(p)a+t(?!h)/i, "$1aath") : t)).join(" ");
+}
+
+function sayWhich(eased: string, te: string): string {
   if (!words(te).includes("ఏ")) return eased;
   return eased.replace(/(^|\s)(e|ee|ae|ay)(?=\s)/i, (_, gap: string, w: string) => gap + (w[0] === w[0]!.toUpperCase() ? "Ye" : "ye"));
 }
@@ -209,12 +263,12 @@ function forSaying(roman: string, te: string): string {
 export async function chooseRoman(
   te: string, elder: Elder, fromModel: string | null, transliterate: () => Promise<string | null>,
 ): Promise<{ roman: string; source: "model" | "transliteration" | "letters" }> {
-  if (fromModel && readingPasses(fromModel, te, elder)) return { roman: forSaying(prepared(fromModel, te, elder), te), source: "model" };
+  if (fromModel && readingPasses(fromModel, te, elder)) return { roman: forSaying(prepared(fromModel, te, elder), te, elder), source: "model" };
   const transliterated = await transliterate();
   if (transliterated && readingPasses(transliterated, te, elder)) {
-    return { roman: forSaying(prepared(transliterated, te, elder), te), source: "transliteration" };
+    return { roman: forSaying(prepared(transliterated, te, elder), te, elder), source: "transliteration" };
   }
-  return { roman: forSaying(roughReading(te, elder), te), source: "letters" };
+  return { roman: forSaying(roughReading(te, elder), te, elder), source: "letters" };
 }
 
 /** Transliteration that gives up quietly: a failed reading falls back, it never fails the request. */

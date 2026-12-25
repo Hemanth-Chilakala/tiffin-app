@@ -4,9 +4,10 @@
  *   node --env-file=.env scripts/run-ts.mjs eval/run.ts                 estimate only (dev items)
  *   node --env-file=.env scripts/run-ts.mjs eval/run.ts --yes           run the dev items
  *   node --env-file=.env scripts/run-ts.mjs eval/run.ts --final --yes   also the unseen items (once, at the end)
+ *   ... --sound phone|noisy                                             the same audio as a phone call on speaker
  *   node --env-file=.env scripts/run-ts.mjs eval/run.ts --from eval/fixtures/saved-run.json   score saved responses, spends nothing
  *
- * Spending goes through the local ledger under SPEND_ACTOR (C unless set). Writes to eval/results/<time>/.
+ * Spending goes through the local ledger under SPEND_ACTOR ("eval" unless set). Writes to eval/results/<time>/.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -21,10 +22,10 @@ import { readWav, writeWav, msOf } from "../scripts/wav";
 import { loadDataset, RawRun, type Dataset, type Item, type ListenRecord, type SupportRecord } from "./lib/data";
 import { markdownReport, reviewSheet } from "./lib/report";
 import { score } from "./lib/score";
+import { SOUNDS, throughPhone, type Sound } from "./lib/sound";
 
-const ALLOWANCE = 40;
-const AUDIO_DIR = ".scratch/C/eval-audio";
-/** Phone-like rate for the test audio. */
+const ALLOWANCE = 80;
+const AUDIO_DIR = ".data/eval-audio";
 const SAMPLE_RATE = 16000;
 const MODELS = {
   speech: "saaras:v4",
@@ -75,7 +76,7 @@ function message(err: unknown): string {
   return err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 200) : "unknown error";
 }
 
-async function runLive(data: Dataset, items: Item[], includesUnseen: boolean): Promise<RawRun> {
+async function runLive(data: Dataset, items: Item[], includesUnseen: boolean, sound: Sound): Promise<RawRun> {
   const ledger = new LocalLedger();
   const seen = new Set((await ledger.entries()).map((e) => e.id));
   mkdirSync(AUDIO_DIR, { recursive: true });
@@ -92,7 +93,13 @@ async function runLive(data: Dataset, items: Item[], includesUnseen: boolean): P
 
   const listenRecords: ListenRecord[] = [];
   for (const item of items) {
-    const bytes = new Uint8Array(readFileSync(audioPath(item)));
+    let file = audioPath(item);
+    if (sound !== "clean") {
+      const heard = file.replace(/\.wav$/, `-${sound}.wav`);
+      if (!existsSync(heard)) throughPhone(file, heard, sound);
+      file = heard;
+    }
+    const bytes = new Uint8Array(readFileSync(file));
     const pcm = readWav(bytes);
     const audioMs = msOf(pcm.sampleRate, pcm.samples.length);
     const trace: ListenTrace = { verdicts: [] };
@@ -112,7 +119,8 @@ async function runLive(data: Dataset, items: Item[], includesUnseen: boolean): P
   }
 
   const supportRecords: SupportRecord[] = [];
-  for (const item of items) {
+  // The planted translations are text only, so the sound of the call cannot change them.
+  for (const item of sound === "clean" ? items : []) {
     for (const [index, planted] of item.planted.entries()) {
       const start = performance.now();
       let support: SupportRecord["support"] = null;
@@ -132,7 +140,7 @@ async function runLive(data: Dataset, items: Item[], includesUnseen: boolean): P
 
   return {
     format: "tiffin-eval-raw-1", source: "live", synthetic: true, startedAt: new Date().toISOString(), includesUnseen,
-    models: MODELS, audioCost, listen: listenRecords, support: supportRecords,
+    sound: SOUNDS[sound].label, models: MODELS, audioCost, listen: listenRecords, support: supportRecords,
   };
 }
 
@@ -148,7 +156,7 @@ function write(run: RawRun, data: Dataset, dir: string) {
 async function main() {
   // Scripts always spend through the shared local ledger, labelled with who ran them.
   process.env.STORE = "local";
-  process.env.SPEND_ACTOR ||= "C";
+  process.env.SPEND_ACTOR ||= "eval";
   const args = process.argv.slice(2);
   const data = loadDataset();
   const from = args.includes("--from") ? args[args.indexOf("--from") + 1] : undefined;
@@ -158,6 +166,8 @@ async function main() {
     return;
   }
   const includesUnseen = args.includes("--final");
+  const sound = (args.includes("--sound") ? args[args.indexOf("--sound") + 1] : "clean") as Sound;
+  if (!(sound in SOUNDS)) throw new Error(`--sound must be one of ${Object.keys(SOUNDS).join(", ")}`);
   const items = data.items.filter((i) => includesUnseen || i.split === "dev");
   const e = estimate(items);
   const worst = e.audio + e.listen + e.support;
@@ -168,7 +178,7 @@ async function main() {
     console.log("Estimate only. Add --yes to run.");
     return;
   }
-  const run = await runLive(data, items, includesUnseen);
+  const run = await runLive(data, items, includesUnseen, sound);
   write(run, data, path.join("eval/results", run.startedAt.replace(/[:.]/g, "-")));
 }
 

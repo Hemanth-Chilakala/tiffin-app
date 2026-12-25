@@ -11,7 +11,7 @@ const cell = (s: string | null) => (s ?? "").replace(/\|/g, "\\|").replace(/\n/g
 
 export const SYNTHETIC_BANNER =
   "**Synthetic data.** The utterances were written for this evaluation and spoken by Bulbul v4 Flash, not by a real grandmother. " +
-  "A real, older voice on a phone speaker will be harder. These numbers are replaced once the real recording arrives (26 December).";
+  "No real grandparent has been recorded for it. A real, older voice will be harder.";
 
 export const SAME_COMPANY =
   "**One company on every side.** Sarvam's Bulbul spoke the audio, Sarvam's Saaras transcribed it, Sarvam 105B translated it and wrote the questions, " +
@@ -36,6 +36,8 @@ export function markdownReport(run: RawRun, data: Dataset, s: Scores): string {
       (run.includesUnseen
         ? `Includes the ${unseenTotal} unseen items, reported separately.`
         : `The ${unseenTotal} unseen items were not run; they are scored only in the final run.`),
+    "",
+    `Sound: ${run.sound}.`,
     "",
     `Models: ${Object.entries(run.models).map(([k, v]) => `${k} \`${v}\``).join(", ")}.`,
     "",

@@ -324,7 +324,7 @@ export function isKind(te: string, heardTe: string): boolean {
 /** For someone who has gone, "what were they like?" rather than "how did you feel then?". */
 export function aboutThem(heardTe: string, elder: Elder): { te: string; roman: string; en: string } | null {
   if (!LOSS.test(heardTe)) return null;
-  return { te: `${elder.te}, వారు ఎలా ఉండేవారు?`, roman: `${elder.roman}, vaaru elaa undevaaru?`, en: `${elder.roman}, what were they like?` };
+  return { te: `${elder.te}, వాళ్ళు ఎలా ఉండేవారు?`, roman: `${elder.roman}, vaallu elaa undevaaru?`, en: `${elder.roman}, what were they like?` };
 }
 
 /**
@@ -368,9 +368,17 @@ export function rejectionNotes(verdicts: CandidateVerdict[]): string[] {
 
 const strangeness = (v: CandidateVerdict) => (v.scores.grammar ?? 0) + (v.scores.strange ?? 0);
 
-/** The most natural-sounding candidate that passed, preferring 3 to 6 spoken words. */
+/** "ఎలా ఉండేది?" leaves her asking "how was what?". Better when the question names what it follows up on. */
+function namesDetail(c: Candidate): boolean {
+  const question = letters(c.te);
+  return words(c.detail).map(letters).some((w) => [...w].length >= 3 && question.includes([...w].slice(0, Math.max(3, [...w].length - 2)).join("")));
+}
+const VAGUE = 0.35;
+const rank = (v: CandidateVerdict) => strangeness(v) + (namesDetail(v.candidate) ? 0 : VAGUE);
+
+/** The most natural-sounding candidate that passed, preferring one that names its subject, in 3 to 6 spoken words. */
 export function pickQuestion(verdicts: CandidateVerdict[]): Candidate | null {
-  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => strangeness(a) - strangeness(b));
+  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => rank(a) - rank(b));
   const ideal = passing.find((v) => {
     const n = words(v.candidate.te).length;
     return n >= 3 && n <= 6;

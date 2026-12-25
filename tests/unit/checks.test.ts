@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { codeReasons, numbersMatch, unmatchedNames } from "../../src/lib/server/checks/meaning";
 import { guardQuestion, isBrokenTelugu, openQuestion, pickPlainer, pickQuestion, rejectionNotes } from "../../src/lib/server/checks/question";
 import { codeVerdict } from "../../src/lib/server/practice";
-import { addressed, chooseRoman, isSaneRoman, plainLetters, readingPasses, restoreAddressEn, roughReading, setOffAddress } from "../../src/lib/server/roman";
+import { addressed, chooseRoman, isSaneRoman, lengthenVowels, plainLetters, readingPasses, restoreAddressEn, roughReading, setOffAddress } from "../../src/lib/server/roman";
 import { buildSegments } from "../../src/lib/server/story/segments";
 import { englishNumbers, teluguNumbers } from "../../src/lib/server/text/numbers";
 
@@ -243,10 +243,18 @@ describe("question guards", () => {
 describe("roman reading", () => {
   const te = "అమ్మమ్మ, ఆ సైకిల్ ఎలా ఉండేది?";
 
+  it("writes long vowels where the Telugu has them, and leaves the family's own word alone", () => {
+    expect(lengthenVowels("Ammamma, mokalu noppi enduku vachindi?", "అమ్మమ్మ, మోకాలు నొప్పి ఎందుకు వచ్చింది?", "Ammamma")).toBe("Ammamma, mokaalu noppi enduku vachindi?");
+    expect(lengthenVowels("Pillalaki pathalu ela cheppevaru?", "పిల్లలకి పాఠాలు ఎలా చెప్పేవారు?")).toBe("Pillalaki paathaalu elaa cheppevaaru?");
+    // "cycle" has no syllables to line up with, so it stays as people write it.
+    expect(lengthenVowels("aekkade", "అక్కడే")).toBe("akkade");
+    expect(lengthenVowels("Mi cycle", "మీ సైకిల్")).toBe("Mee cycle");
+  });
+
   it("is easy to say: numbers as words, ఏ as ye, and the name set off", async () => {
     const say = async (te: string, roman: string) => (await chooseRoman(te, elder, roman, async () => null)).roman;
-    expect(await say("ఆ 3 రోజులు ఎలా గడిచాయి?", "Aa 3 rojulu ela gadichayi?")).toBe("Aa moodu rojulu ela gadichayi?");
-    expect(await say("ఏ మందులు ఇచ్చారు?", "Ee mandulu ichcharu?")).toBe("Ye mandulu ichcharu?");
+    expect(await say("ఆ 3 రోజులు ఎలా గడిచాయి?", "Aa 3 rojulu ela gadichayi?")).toBe("Aa moodu rojulu elaa gadichaayi?");
+    expect(await say("ఏ మందులు ఇచ్చారు?", "Ee mandulu ichcharu?")).toBe("Ye mandulu ichchaaru?");
     expect(setOffAddress("అమ్మమ్మ ఏం వేసుకుని వెళ్ళేవారు?", "అమ్మమ్మ")).toBe("అమ్మమ్మ, ఏం వేసుకుని వెళ్ళేవారు?");
     expect(setOffAddress("ఎక్కడ జరిగింది అమ్మమ్మ?", "అమ్మమ్మ")).toBe("ఎక్కడ జరిగింది, అమ్మమ్మ?");
     expect(setOffAddress("Ammamma, em chesaaru?", "Ammamma")).toBe("Ammamma, em chesaaru?");
@@ -272,6 +280,7 @@ describe("roman reading", () => {
 
   it("joins a name written apart", async () => {
     const te = "అమ్మమ్మ, ఆ బడి ఎక్కడ ఉండేది?";
+    expect((await chooseRoman("ఆ పాత పాట ఎక్కడ విన్నారు?", elder, "Aa pata pata ekkada vinnaru?", async () => null)).roman).toBe("Aa paatha paata ekkada vinnaaru?");
     const r = await chooseRoman(te, elder, "Amma amma, aa badi ekkada undedi?", async () => null);
     expect(r).toEqual({ roman: "Ammamma, aa badi ekkada undedi?", source: "model" });
   });
@@ -305,9 +314,9 @@ describe("roman reading", () => {
       asked++;
       return "Amma, aa saikil ela undedi?";
     };
-    expect(await chooseRoman(te, elder, "Ammamma, aa saikil ela undedi?", transliterate)).toEqual({ roman: "Ammamma, aa saikil ela undedi?", source: "model" });
+    expect(await chooseRoman(te, elder, "Ammamma, aa saikil ela undedi?", transliterate)).toEqual({ roman: "Ammamma, aa saikil elaa undedi?", source: "model" });
     expect(asked).toBe(0);
-    expect(await chooseRoman(te, elder, "Aa cycle eselaa kaatuundi?", transliterate)).toEqual({ roman: "Ammamma, aa saikil ela undedi?", source: "transliteration" });
+    expect(await chooseRoman(te, elder, "Aa cycle eselaa kaatuundi?", transliterate)).toEqual({ roman: "Ammamma, aa saikil elaa undedi?", source: "transliteration" });
     expect(asked).toBe(1);
     expect(await chooseRoman(te, elder, null, async () => null)).toEqual({ roman: "Ammamma, aa saikil elaa undedi?", source: "letters" });
   });

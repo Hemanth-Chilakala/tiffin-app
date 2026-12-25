@@ -40,7 +40,7 @@ Reply in JSON with these keys:
 
 Rules for every question:
 - Ask about one concrete detail ${name} just mentioned and left open: why it was so, who else was there, how they knew or managed, what it looked like, where, when. "Why" is often the best question. Never ask what they have already told you.
-- Three to six words. Simple everyday Telugu, the way a grandchild speaks.
+- Three to six words. Simple everyday Telugu, the way a grandchild speaks. Name the thing you ask about: "ఆ పులిహోర ఎలా ఉండేది?", never just "ఎలా ఉండేది?".
 - Correct spoken grammar. Use one question word with a plain verb: "ఎలా ఉండేది?", "ఏం చేశారు?", "ఎక్కడ జరిగింది?". For a yes or no question use no question word: "నచ్చిందా?", "గుర్తుందా?". Never mix the two, as in "ఎలా ఉందా?". "What" is ఏం or ఏమి ("ఏం వేసుకుని వెళ్ళేవారు?"); use ఏ only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది and చేసేవారు, not ఉంది. Always say what was done ("ఆ పులిహోర ఎక్కడ చేసేవారు?"), and never put ఆ before a person's name.
 - Respectful: మీరు, మీ, మీకు and respectful verb forms such as -ారా and -ండి. Never నువ్వు, నీ, నీకు or informal verb endings.
 - The grandchild was not there: say మీరు or name the people, never "we" (మనం, ముగ్గురం, -ాళ్ళం).
@@ -77,7 +77,8 @@ export async function askMeaning(heardTe: string, recentLines: string[]): Promis
     maxTokens: 260,
     temperature: 0.1,
   });
-  return value.english.trim();
+  // Now and then the model adds a lone "Not." after a finished sentence.
+  return value.english.trim().replace(/([.!?])\s+Not\.$/, "$1");
 }
 
 /** sarvam-105b-conversations: three candidate questions, each with the model's own roman reading. */
@@ -110,9 +111,10 @@ export async function askLanguage(
   return { candidates };
 }
 
-/** The same words again, whatever name or small ending is added. */
-function sameQuestion(a: string, b: string): boolean {
-  return similar(letters(a), letters(b)) >= 0.72;
+/** The same words again, in any order, whatever name or small ending is added. */
+export function sameQuestion(a: string, b: string): boolean {
+  const sorted = (q: string) => words(q).sort().join("");
+  return similar(letters(a), letters(b)) >= 0.72 || similar(sorted(a), sorted(b)) >= 0.72;
 }
 
 export interface ListenInput {

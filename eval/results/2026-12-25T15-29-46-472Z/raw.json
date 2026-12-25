@@ -1,0 +1,704 @@
+{
+  "format": "tiffin-eval-raw-1",
+  "source": "live",
+  "synthetic": true,
+  "startedAt": "2026-12-25T15:29:46.472Z",
+  "includesUnseen": false,
+  "sound": "phone call on speaker, quiet room",
+  "models": {
+    "speech": "saaras:v4",
+    "language": "sarvam-105b-conversations",
+    "checks": "sarvam-prism",
+    "test voice": "bulbul:v4-flash kavitha_te_narration"
+  },
+  "audioCost": 0,
+  "listen": [
+    {
+      "id": "u01",
+      "audioMs": 5747,
+      "response": {
+        "heardTe": "మా ఊర్లో ఒకటే బడి ఉండేది, అది కూడా 5వ తరగతి వరకే.",
+        "heardEn": "There was only one school in our village, and that too only up to 5th grade.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ బడి ఎక్కడ ఉండేది?",
+          "roman": "Aa badi ekkada undedi?",
+          "en": "Where was that school?"
+        },
+        "timingsMs": {
+          "speech": 504,
+          "language": 631,
+          "checks": 250,
+          "total": 1410
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ బడి ఎక్కడ ఉండేది?",
+          "en": "Where was that school?",
+          "detail": "మా ఊర్లో ఒకటే బడి ఉండేది, అది కూడా 5వ తరగతి వరకే.",
+          "failures": []
+        },
+        {
+          "te": "మీరు అక్కడికి ఎలా వెళ్ళేవారు?",
+          "en": "How did you go there?",
+          "detail": "మా ఊర్లో ఒకటే బడి ఉండేది, అది కూడా 5వ తరగతి వరకే.",
+          "failures": []
+        },
+        {
+          "te": "ఆ బడిలో ఎవరు చదువుకునేవారు?",
+          "en": "Who studied in that school?",
+          "detail": "మా ఊర్లో ఒకటే బడి ఉండేది, అది కూడా 5వ తరగతి వరకే.",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.10616700000000001,
+        "prism": 0.019884,
+        "chat_sarvam-105b-conversations": 0.034205
+      }
+    },
+    {
+      "id": "u02",
+      "audioMs": 4307,
+      "response": {
+        "heardTe": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను.",
+        "heardEn": "I saw your grandfather for the first time at the wedding itself.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "అమ్మమ్మ, అప్పుడు మీకు ఎలా అనిపించింది?",
+          "roman": "Ammamma, appudu meeku elaa anipinchindi?",
+          "en": "Ammamma, how did you feel then?"
+        },
+        "timingsMs": {
+          "speech": 190,
+          "language": 1114,
+          "checks": 111,
+          "total": 1422
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ పెళ్ళిలో అమ్మమ్మ మీరు ఎలా కలుసుకున్నారు?",
+          "en": "How did you meet at that wedding, Ammamma?",
+          "detail": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను",
+          "failures": [
+            "broken"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళిలో అమ్మమ్మ ఇంకెవరు ఉన్నారు?",
+          "en": "Who else was there at that wedding, Ammamma?",
+          "detail": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను",
+          "failures": [
+            "broken"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళి అమ్మమ్మ మీకు ఎలా అనిపించింది?",
+          "en": "How did that wedding feel to you, Ammamma?",
+          "detail": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను",
+          "failures": [
+            "broken"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళిలో అమ్మమ్మ మీ తాతయ్య ఎలా కనిపించారు?",
+          "en": "How did your grandfather look at that wedding?",
+          "detail": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను",
+          "failures": [
+            "broken",
+            "mirrored"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళిలో అమ్మమ్మ ఇంకెవరు వచ్చారు?",
+          "en": "Who else came to that wedding?",
+          "detail": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను",
+          "failures": [
+            "broken"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళిలో అమ్మమ్మ మీ కుటుంబ సభ్యులు ఎంతమంది ఉన్నారు?",
+          "en": "How many family members were there at that wedding?",
+          "detail": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను",
+          "failures": [
+            "broken"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.089833,
+        "chat_sarvam-105b-conversations": 0.103475,
+        "prism": 0.007235999999999999
+      }
+    },
+    {
+      "id": "u03",
+      "audioMs": 3967,
+      "response": {
+        "heardTe": "మా అమ్మ రోజూ 4-ఇంటికే లేచి నీళ్ళు తెచ్చేది.",
+        "heardEn": "My mother used to wake up at home at 4 every day and bring water.</arg_key>",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ నీళ్ళు దేనికి వాడేవారు?",
+          "roman": "Aa neellu deniki vaadevaaru?",
+          "en": "What did she use those waters for?"
+        },
+        "timingsMs": {
+          "speech": 236,
+          "language": 538,
+          "checks": 277,
+          "total": 1057
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ నాలుగుంటికే ఎందుకు లేచేది?",
+          "en": "Why did she get up at four itself?",
+          "detail": "4-ఇంటికే లేచి",
+          "failures": [
+            "number"
+          ]
+        },
+        {
+          "te": "ఆ నీళ్ళు ఎక్కడ నుంచి తెచ్చేవారు?",
+          "en": "From where did she bring those waters?",
+          "detail": "నీళ్ళు తెచ్చేది",
+          "failures": []
+        },
+        {
+          "te": "ఆ నీళ్ళు దేనికి వాడేవారు?",
+          "en": "What did she use those waters for?",
+          "detail": "నీళ్ళు తెచ్చేది",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.1225,
+        "prism": 0.011479999999999999,
+        "chat_sarvam-105b-conversations": 0.08292
+      }
+    },
+    {
+      "id": "u04",
+      "audioMs": 3927,
+      "response": {
+        "heardTe": "మా అన్నయ్య సైన్యంలో 15 ఏళ్ళు పనిచేశాడు.",
+        "heardEn": "My elder brother worked in the army for 15 years. We are not there.",
+        "support": {
+          "status": "listen",
+          "reasons": [
+            "added",
+            "changed"
+          ]
+        },
+        "question": {
+          "te": "ఆ సైన్యంలో ఏం చేసేవారు?",
+          "roman": "Aa sainyamlo em chesevaaru?",
+          "en": "What did he do in the army?"
+        },
+        "timingsMs": {
+          "speech": 192,
+          "language": 635,
+          "checks": 275,
+          "total": 1106
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ సైన్యంలో ఏం చేసేవారు?",
+          "en": "What did he do in the army?",
+          "detail": "సైన్యంలో 15 ఏళ్ళు పనిచేశాడు",
+          "failures": []
+        },
+        {
+          "te": "మీ అన్నయ్యకు అక్కడ ఎలా ఉండేది?",
+          "en": "How was it for your brother there?",
+          "detail": "సైన్యంలో 15 ఏళ్ళు పనిచేశాడు",
+          "failures": []
+        },
+        {
+          "te": "మీ అన్నయ్యతో పాటు ఇంకెవరు ఉండేవారు?",
+          "en": "Who else used to be with your brother?",
+          "detail": "మా అన్నయ్య సైన్యంలో 15 ఏళ్ళు పనిచేశాడు",
+          "failures": [
+            "generic",
+            "assumes",
+            "assumes_outcome"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.032667,
+        "chat_sarvam-105b-conversations": 0.037615,
+        "prism": 0.019124000000000002
+      }
+    },
+    {
+      "id": "u05",
+      "audioMs": 3027,
+      "response": {
+        "heardTe": "ఆ రోజుల్లో సినిమా టికెట్ 2 అణాలు.",
+        "heardEn": "In those days, a movie ticket was 2 annas.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ టికెట్ ధర ఎందుకు అంత తక్కువగా ఉండేది?",
+          "roman": "Aa ticket dhara enduku antha thakkuvagaa undedi?",
+          "en": "Why was the price of that ticket so low back then?"
+        },
+        "timingsMs": {
+          "speech": 153,
+          "language": 618,
+          "checks": 271,
+          "total": 1047
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ టికెట్ ధర ఎందుకు అంత తక్కువగా ఉండేది?",
+          "en": "Why was the price of that ticket so low back then?",
+          "detail": "ఆ రోజుల్లో సినిమా టికెట్ 2 అణాలు.",
+          "failures": []
+        },
+        {
+          "te": "మీరు ఆ టికెట్ ఎప్పుడు కొనేవారు?",
+          "en": "When did you buy that ticket?",
+          "detail": "ఆ రోజుల్లో సినిమా టికెట్ 2 అణాలు.",
+          "failures": [
+            "assumes_outcome"
+          ]
+        },
+        {
+          "te": "ఆ రోజుల్లో ఇంకేం వి వినే వారు?",
+          "en": "What else did you listen to in those days?",
+          "detail": "ఆ రోజుల్లో సినిమా టికెట్ 2 అణాలు.",
+          "failures": [
+            "wrong_fact",
+            "assumes",
+            "gloss",
+            "assumes_outcome"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.10616700000000001,
+        "chat_sarvam-105b-conversations": 0.088535,
+        "prism": 0.034744
+      }
+    },
+    {
+      "id": "u06",
+      "audioMs": 5787,
+      "response": {
+        "heardTe": "పెళ్ళప్పుడు నాకు 16 ఏళ్ళు, మీ తాతయ్యకి 22.",
+        "heardEn": "I was 16 when we got married, and your grandfather was 22.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ పెళ్ళప్పుడు మీకు ఎలా అనిపించింది?",
+          "roman": "Aa pellappudu meeku elaa anipinchindi?",
+          "en": "How did you feel during that wedding?"
+        },
+        "timingsMs": {
+          "speech": 262,
+          "language": 720,
+          "checks": 228,
+          "total": 1213
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ పెళ్ళప్పుడు మీ తాతయ్య ఎలా ఉండేవారు?",
+          "en": "How was your grandfather during that wedding?",
+          "detail": "మీ తాతయ్యకి 22",
+          "failures": [
+            "mirrored"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళప్పుడు మీకు ఎలా అనిపించింది?",
+          "en": "How did you feel during that wedding?",
+          "detail": "పెళ్ళప్పుడు నాకు 16 ఏళ్ళు",
+          "failures": []
+        },
+        {
+          "te": "ఆ పెళ్ళప్పుడు మీరు ఏం చేసేవారు?",
+          "en": "What did you do during that wedding?",
+          "detail": "పెళ్ళప్పుడు నాకు 16 ఏళ్ళు",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.1225,
+        "prism": 0.01454,
+        "chat_sarvam-105b-conversations": 0.08922
+      }
+    },
+    {
+      "id": "u07",
+      "audioMs": 4587,
+      "response": {
+        "heardTe": "వరదలు వచ్చినప్పుడు మేమంతా గుడిలో 3 రోజులు ఉన్నాం.",
+        "heardEn": "When the floods came, we were all in the temple for 3 days.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ 3 రోజులు అక్కడ ఏం చేసేవారు?",
+          "roman": "Aa moodu rojulu akkada em chesevaaru?",
+          "en": "What did you all do there during those 3 days?"
+        },
+        "timingsMs": {
+          "speech": 249,
+          "language": 966,
+          "checks": 343,
+          "total": 1563
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ 3 రోజులు అక్కడ ఏం చేసేవారు?",
+          "en": "What did you all do there during those 3 days?",
+          "detail": "3 రోజులు",
+          "failures": []
+        },
+        {
+          "te": "ఆ గుడిలో ఎక్కడ ఉండేవారు?",
+          "en": "Where exactly did you stay inside that temple?",
+          "detail": "గుడిలో",
+          "failures": []
+        },
+        {
+          "te": "వరదలు వచ్చినప్పుడు అక్కడ అందరూ ఎలా ఉండేవారు?",
+          "en": "How was everyone there when the floods came?",
+          "detail": "వరదలు వచ్చినప్పుడు",
+          "failures": [
+            "answered"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.11433300000000002,
+        "prism": 0.04198400000000001,
+        "chat_sarvam-105b-conversations": 0.069265
+      }
+    },
+    {
+      "id": "u08",
+      "audioMs": 3647,
+      "response": {
+        "heardTe": "నేను ఎప్పుడూ బడికి చెప్పులు వేసుకుని వెళ్ళలేదు.",
+        "heardEn": "I never went to school wearing slippers.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "అమ్మమ్మ, ఆ బడికి చెప్పులు ఎందుకు వేసుకుని వెళ్ళలేదు?",
+          "roman": "Ammamma, aa badiki cheppulu enduku vesukuni vellaledu?",
+          "en": "Why did you not wear slippers to that school?"
+        },
+        "timingsMs": {
+          "speech": 169,
+          "language": 656,
+          "checks": 344,
+          "total": 1174
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "అమ్మమ్మ, ఆ బడికి చెప్పులు ఎందుకు వేసుకుని వెళ్ళలేదు?",
+          "en": "Why did you not wear slippers to that school?",
+          "detail": "బడికి చెప్పులు వేసుకుని వెళ్ళలేదు",
+          "failures": []
+        },
+        {
+          "te": "అమ్మమ్మ, మీతో పాటు ఇంకెవరు వెళ్ళేవారు?",
+          "en": "Who else used to go with you?",
+          "detail": "నేను ఎప్పుడూ బడికి చెప్పులు వేసుకుని వెళ్ళలేదు",
+          "failures": [
+            "generic",
+            "wrong_fact",
+            "assumes",
+            "assumes_outcome"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సమయంలో ఏం వేసుకుని వెళ్ళేవారు?",
+          "en": "What did you wear at that time?",
+          "detail": "బడికి చెప్పులు వేసుకుని వెళ్ళలేదు",
+          "failures": [
+            "generic"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.065334,
+        "chat_sarvam-105b-conversations": 0.047295000000000004,
+        "prism": 0.040196
+      }
+    },
+    {
+      "id": "u09",
+      "audioMs": 4427,
+      "response": {
+        "heardTe": "మా నానమ్మ చేసిన పులిహోర రుచి ఇంకా గుర్తుంది.",
+        "heardEn": "I still remember the taste of the pulihora my grandmother made.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "అది ఎందుకు అంత రుచిగా ఉండేది?",
+          "roman": "Adi enduku anta ruchigaa undedi?",
+          "en": "Why was it so tasty?"
+        },
+        "timingsMs": {
+          "speech": 176,
+          "language": 513,
+          "checks": 395,
+          "total": 1089
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ పులిహోర ఎలా ఉండేది?",
+          "en": "How was that pulihora?",
+          "detail": "పులిహోర",
+          "failures": []
+        },
+        {
+          "te": "మీ నానమ్మ దాన్ని ఎక్కడ చేసేవారు?",
+          "en": "Where did your grandmother make it?",
+          "detail": "చేసిన పులిహోర",
+          "failures": []
+        },
+        {
+          "te": "అది ఎందుకు అంత రుచిగా ఉండేది?",
+          "en": "Why was it so tasty?",
+          "detail": "పులిహోర రుచి",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.13883299999999998,
+        "chat_sarvam-105b-conversations": 0.088445,
+        "prism": 0.032080000000000004
+      }
+    },
+    {
+      "id": "u10",
+      "audioMs": 4407,
+      "response": {
+        "heardTe": "మా చెల్లెలు సుశీల పట్నంలో టీచర్గా పనిచేసింది.",
+        "heardEn": "My younger sister Susheela worked as a teacher in the city.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "అమ్మమ్మ, అప్పుడు మీకు ఎలా అనిపించింది?",
+          "roman": "Ammamma, appudu meeku elaa anipinchindi?",
+          "en": "Ammamma, how did you feel then?"
+        },
+        "timingsMs": {
+          "speech": 183,
+          "language": 1212,
+          "checks": 251,
+          "total": 1653
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారు ఎలా ఉండేవారు?",
+          "en": "What was that Susheela like?",
+          "detail": "మా చెల్లెలు సుశీల పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారు ఎక్కడ పనిచేసేవారు?",
+          "en": "Where did that Susheela work?",
+          "detail": "మా చెల్లెలు సుశీల పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారికి పట్నం నచ్చిందా?",
+          "en": "Did that Susheela like the city?",
+          "detail": "మా చెల్లెలు సుశీల పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, మీ చెల్లెలు సుశీల గారికి ఆ పట్నం ఎందుకు నచ్చేది?",
+          "en": "Ammamma, why did your sister Susheela like that city?",
+          "detail": "పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "length"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, మీ చెల్లెలు సుశీల గారు అక్కడ ఏం చేసేవారు?",
+          "en": "Ammamma, what did your sister Susheela do there?",
+          "detail": "పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "answered"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, మీ చెల్లెలు సుశీల గారికి ఆ టీచర్ ఉద్యోగం ఎలా ఉండేది?",
+          "en": "Ammamma, how was that teaching job for your sister Susheela?",
+          "detail": "టీచర్గా పనిచేసింది",
+          "failures": [
+            "length"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.155166,
+        "prism": 0.017172,
+        "chat_sarvam-105b-conversations": 0.09125
+      }
+    },
+    {
+      "id": "u11",
+      "audioMs": 5867,
+      "response": {
+        "heardTe": "మా ఇంటి ముందు పెద్ద వేప చెట్టు ఉండేది, దాని కింద అందరం ఆడుకునే వాళ్ళం.",
+        "heardEn": "There was a big neem tree in front of our house, and we used to play under it, all of us.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ వేప చెట్టు కింద మీరు ఎలా ఆడేవారు?",
+          "roman": "Aa vepa chettu kinda meeru elaa aadhevaaru?",
+          "en": "How did you all play under that neem tree?"
+        },
+        "timingsMs": {
+          "speech": 261,
+          "language": 567,
+          "checks": 343,
+          "total": 1176
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ వేప చెట్టు కింద మీరు ఎలా ఆడేవారు?",
+          "en": "How did you all play under that neem tree?",
+          "detail": "మా ఇంటి ముందు పెద్ద వేప చెట్టు ఉండేది, దాని కింద అందరం ఆడుకునే వాళ్ళం.",
+          "failures": []
+        },
+        {
+          "te": "ఆ చెట్టు కింద ఎవరు ఆడేవారు?",
+          "en": "Who all played under that tree?",
+          "detail": "మా ఇంటి ముందు పెద్ద వేప చెట్టు ఉండేది, దాని కింద అందరం ఆడుకునే వాళ్ళం.",
+          "failures": [
+            "answered"
+          ]
+        },
+        {
+          "te": "ఆ వేప చెట్టు ముందు మీ ఇల్లు ఎక్కడ ఉండేది?",
+          "en": "Where was your house in front of that neem tree?",
+          "detail": "మా ఇంటి ముందు పెద్ద వేప చెట్టు ఉండేది, దాని కింద అందరం ఆడుకునే వాళ్ళం.",
+          "failures": [
+            "answered",
+            "gloss"
+          ]
+        }
+      ],
+      "cost": {
+        "prism": 0.038864,
+        "stt_rest": 0.049,
+        "chat_sarvam-105b-conversations": 0.032525
+      }
+    },
+    {
+      "id": "u12",
+      "audioMs": 4467,
+      "response": {
+        "heardTe": "మీ అమ్మ పుట్టినప్పుడు కరెంటు లేదు, లాంతరు వెలుగులోనే.",
+        "heardEn": "When your mom was born, there was no electricity, it was in the light of a lantern.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ లాంతరు వెలుగు ఎలా ఉండేది?",
+          "roman": "Aa laantharu velugu elaa undedi?",
+          "en": "How was that lantern light?"
+        },
+        "timingsMs": {
+          "speech": 213,
+          "language": 554,
+          "checks": 199,
+          "total": 969
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ లాంతరు వెలుగు ఎలా ఉండేది?",
+          "en": "How was that lantern light?",
+          "detail": "లాంతరు వెలుగులోనే",
+          "failures": []
+        },
+        {
+          "te": "ఆ సమయంలో మీ అమ్మగారు ఏం చేసేవారు?",
+          "en": "What did your mother do at that time?",
+          "detail": "ఆ లాంతరు వెలుగులోనే",
+          "failures": [
+            "not_anchored",
+            "mirrored"
+          ]
+        },
+        {
+          "te": "ఆ కరెంటు ఎప్పుడు వచ్చేది?",
+          "en": "When did the electricity come?",
+          "detail": "కరెంటు లేదు",
+          "failures": [
+            "assumes_outcome"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.081666,
+        "prism": 0.008472,
+        "chat_sarvam-105b-conversations": 0.03846
+      }
+    }
+  ],
+  "support": []
+}
