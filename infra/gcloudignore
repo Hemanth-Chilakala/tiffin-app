@@ -1,0 +1,26 @@
+# Files gcloud must not upload to Cloud Build. Used with --ignore-file=infra/gcloudignore.
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+reference/
+.scratch/
+.data/
+*.xlsx
+~$*
+node_modules/
+.next/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.log
+eval/
+tests/
+docs/
+.github/
+# Root-level notes, including files a dev server writes; none are needed to build.
+/*.md

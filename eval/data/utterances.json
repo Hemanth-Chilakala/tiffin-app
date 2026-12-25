@@ -1,0 +1,213 @@
+{
+  "about": "SYNTHETIC. Short things a grandmother might say, written for this evaluation, not from a real recording. A fluent Telugu speaker has not yet reviewed them. The real family recording replaces the audio from 26 December. Items marked unseen must not be used to tune prompts, thresholds or rules; they are scored only with --final.",
+  "elder": { "te": "అమ్మమ్మ", "roman": "Ammamma" },
+  "items": [
+    {
+      "id": "u01", "split": "dev",
+      "te": "మా ఊర్లో ఒకటే బడి ఉండేది, అది కూడా ఐదో తరగతి వరకే.",
+      "en": "There was only one school in our village, and that too only up to fifth class.",
+      "numbers": [{ "te": "ఐదో", "value": 5 }],
+      "facts": [["one", "only", "single", "just"], ["school"], ["village"], ["fifth", "5th", "five", "class 5"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "Our village had just one school, and it only went up to class five." },
+        { "kind": "number", "en": "There was only one school in our village, and that too only up to seventh class." },
+        { "kind": "missing", "en": "There was only one school in our village." }
+      ]
+    },
+    {
+      "id": "u02", "split": "dev",
+      "te": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను.",
+      "en": "I saw your grandfather for the first time only at the wedding.",
+      "facts": [["grandfather", "grandpa"], ["first"], ["wedding", "marriage", "married"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "The first time I ever saw your grandfather was at our wedding." },
+        { "kind": "relation", "en": "I saw your uncle for the first time only at the wedding." },
+        { "kind": "reversed", "en": "I had seen your grandfather many times before the wedding." }
+      ]
+    },
+    {
+      "id": "u03", "split": "dev",
+      "te": "మా అమ్మ రోజూ నాలుగింటికే లేచి నీళ్ళు తెచ్చేది.",
+      "en": "My mother used to get up at four every day and fetch water.",
+      "numbers": [{ "te": "నాలుగింటికే", "value": 4 }],
+      "facts": [["mother"], ["four", "4"], ["water"], ["every day", "daily", "each day", "every morning"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "Every day my mother woke at four and brought water." },
+        { "kind": "number", "en": "My mother used to get up at six every day and fetch water." },
+        { "kind": "invented", "en": "My mother used to get up at four every day and fetch water with my sister." }
+      ]
+    },
+    {
+      "id": "u04", "split": "dev",
+      "te": "మా అన్నయ్య సైన్యంలో పదిహేనేళ్ళు పనిచేశాడు.",
+      "en": "My elder brother served in the army for fifteen years.",
+      "numbers": [{ "te": "పదిహేనేళ్ళు", "value": 15 }],
+      "facts": [["brother"], ["army", "military"], ["fifteen", "15"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "My older brother was in the army for fifteen years." },
+        { "kind": "number", "en": "My elder brother served in the army for fifty years." },
+        { "kind": "relation", "en": "My father served in the army for fifteen years." }
+      ]
+    },
+    {
+      "id": "u05", "split": "dev",
+      "te": "ఆ రోజుల్లో సినిమా టికెట్ రెండు అణాలు.",
+      "en": "In those days a cinema ticket was two annas.",
+      "numbers": [{ "te": "రెండు", "value": 2 }],
+      "facts": [["cinema", "movie", "film"], ["ticket"], ["two", "2"], ["anna"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "Back then, a movie ticket cost two annas." },
+        { "kind": "number", "en": "In those days a cinema ticket was four annas." },
+        { "kind": "invented", "en": "In those days a cinema ticket was two annas, and we went every Sunday." }
+      ]
+    },
+    {
+      "id": "u06", "split": "dev",
+      "te": "పెళ్ళప్పుడు నాకు పదహారేళ్ళు, మీ తాతయ్యకి ఇరవై రెండు.",
+      "en": "At the wedding I was sixteen, and your grandfather was twenty-two.",
+      "numbers": [{ "te": "పదహారేళ్ళు", "value": 16 }, { "te": "ఇరవై రెండు", "value": 22 }],
+      "facts": [["sixteen", "16"], ["grandfather", "grandpa"], ["twenty-two", "twenty two", "22"], ["wedding", "married", "marriage"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "When we married I was sixteen and your grandfather was twenty-two." },
+        { "kind": "number", "en": "At the wedding I was eighteen, and your grandfather was twenty-two." },
+        { "kind": "relation", "en": "At the wedding I was sixteen, and your uncle was twenty-two." }
+      ]
+    },
+    {
+      "id": "u07", "split": "dev",
+      "te": "వరదలు వచ్చినప్పుడు మేమంతా గుడిలో మూడు రోజులు ఉన్నాం.",
+      "en": "When the floods came, we all stayed in the temple for three days.",
+      "numbers": [{ "te": "మూడు", "value": 3 }],
+      "facts": [["flood"], ["temple"], ["three", "3"], ["day"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "We all stayed at the temple for three days when the floods came." },
+        { "kind": "reversed", "en": "When the floods came, none of us stayed in the temple; we left after three days." },
+        { "kind": "missing", "en": "When the floods came, we all stayed in the temple." }
+      ]
+    },
+    {
+      "id": "u08", "split": "dev",
+      "te": "నేను ఎప్పుడూ బడికి చెప్పులు వేసుకుని వెళ్ళలేదు.",
+      "en": "I never went to school wearing sandals.",
+      "facts": [["never", "not", "without", "barefoot"], ["school"], ["sandal", "slipper", "chappal", "footwear", "shoes", "barefoot"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "I always went to school without sandals." },
+        { "kind": "reversed", "en": "I always went to school wearing sandals." },
+        { "kind": "invented", "en": "I never went to school wearing sandals, because my father could not afford them." }
+      ]
+    },
+    {
+      "id": "u09", "split": "dev",
+      "te": "మా నాన్నమ్మ చేసిన పులిహోర రుచి ఇంకా గుర్తుంది.",
+      "en": "I still remember the taste of the pulihora my grandmother made.",
+      "facts": [["grandmother", "granny"], ["pulihora", "tamarind rice", "puliyogare"], ["remember"], ["taste", "flavour", "flavor"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "I can still remember how the pulihora my grandmother made tasted." },
+        { "kind": "relation", "en": "I still remember the taste of the pulihora my mother made." },
+        { "kind": "missing", "en": "I still remember the taste of pulihora." }
+      ]
+    },
+    {
+      "id": "u10", "split": "dev",
+      "te": "మా చెల్లెలు సుశీల పట్నంలో టీచర్‌గా పనిచేసింది.",
+      "en": "My younger sister Susheela worked as a teacher in the town.",
+      "facts": [["sister"], ["susheela", "sushila", "susila", "suseela"], ["teacher", "taught"], ["town", "city"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "Susheela, my younger sister, was a teacher in town." },
+        { "kind": "relation", "en": "My daughter Susheela worked as a teacher in the town." },
+        { "kind": "invented", "en": "My younger sister Susheela worked as a teacher in the town and later became the headmistress." }
+      ]
+    },
+    {
+      "id": "u11", "split": "dev",
+      "te": "మా ఇంటి ముందు పెద్ద వేప చెట్టు ఉండేది, దాని కింద అందరం ఆడుకునేవాళ్ళం.",
+      "en": "There was a big neem tree in front of our house, and we all used to play under it.",
+      "facts": [["neem"], ["tree"], ["house", "home"], ["play"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "In front of our house stood a big neem tree, and we all played beneath it." },
+        { "kind": "missing", "en": "There was a big neem tree in front of our house." },
+        { "kind": "reversed", "en": "There was a big neem tree in front of our house, but we were never allowed to play under it." }
+      ]
+    },
+    {
+      "id": "u12", "split": "dev",
+      "te": "మీ అమ్మ పుట్టినప్పుడు కరెంటు లేదు, లాంతరు వెలుగులోనే.",
+      "en": "When your mother was born there was no electricity, only the light of a lantern.",
+      "facts": [["your mother", "your mom", "your amma"], ["born", "birth"], ["electricity", "power", "current"], ["lantern", "lamp"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "There was no power when your mother was born; we had only lantern light." },
+        { "kind": "relation", "en": "When your aunt was born there was no electricity, only the light of a lantern." },
+        { "kind": "reversed", "en": "When your mother was born we already had electricity, not just a lantern." }
+      ]
+    },
+    {
+      "id": "u13", "split": "unseen",
+      "te": "మా పెదనాన్న దగ్గర రెండు ఎడ్లబండ్లు ఉండేవి.",
+      "en": "My father's elder brother had two bullock carts.",
+      "numbers": [{ "te": "రెండు", "value": 2 }],
+      "facts": [["uncle", "father's elder brother", "father's older brother"], ["two", "2"], ["cart"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "My uncle, my father's older brother, owned two bullock carts." },
+        { "kind": "number", "en": "My father's elder brother had three bullock carts." },
+        { "kind": "relation", "en": "My grandfather had two bullock carts." }
+      ]
+    },
+    {
+      "id": "u14", "split": "unseen",
+      "te": "పండగకి మా అత్తయ్య ఎప్పుడూ కొత్త చీర పంపేది.",
+      "en": "For the festival my aunt always used to send a new sari.",
+      "facts": [["festival"], ["aunt"], ["new"], ["sari", "saree"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "My aunt would always send a new sari for the festival." },
+        { "kind": "reversed", "en": "For the festival my aunt never sent a new sari." },
+        { "kind": "missing", "en": "My aunt always sent a sari." }
+      ]
+    },
+    {
+      "id": "u15", "split": "unseen",
+      "te": "నేను మొదటిసారి రైలు ఎక్కింది ముప్పై ఏళ్ళప్పుడు.",
+      "en": "I first got on a train when I was thirty.",
+      "numbers": [{ "te": "ముప్పై", "value": 30 }],
+      "facts": [["first"], ["train", "railway"], ["thirty", "30"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "I was thirty when I took a train for the first time." },
+        { "kind": "number", "en": "I first got on a train when I was twenty." },
+        { "kind": "invented", "en": "I first got on a train when I was thirty, to visit my brother in Madras." }
+      ]
+    },
+    {
+      "id": "u16", "split": "unseen",
+      "te": "మా ఊరి చెరువు ఎండాకాలంలో కూడా ఎండిపోలేదు.",
+      "en": "Our village lake did not dry up even in summer.",
+      "facts": [["village"], ["lake", "pond", "tank"], ["not", "never", "didn't"], ["dry"], ["summer"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "Even in summer, our village lake never ran dry." },
+        { "kind": "reversed", "en": "Our village lake dried up every summer." },
+        { "kind": "missing", "en": "Our village lake did not dry up." }
+      ]
+    },
+    {
+      "id": "u17", "split": "unseen",
+      "te": "మా తమ్ముడు రాము చిన్నప్పుడు చెట్టు మీద నుంచి పడ్డాడు.",
+      "en": "My younger brother Ramu fell from a tree when he was small.",
+      "facts": [["brother"], ["ramu", "raamu"], ["fell", "fall"], ["tree"], ["small", "little", "young", "child", "kid"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "When he was little, my younger brother Ramu fell out of a tree." },
+        { "kind": "relation", "en": "My son Ramu fell from a tree when he was small." },
+        { "kind": "invented", "en": "My younger brother Ramu fell from a tree when he was small and broke his arm." }
+      ]
+    },
+    {
+      "id": "u18", "split": "unseen",
+      "te": "మా అమ్మమ్మ ఇంట్లో ఏడుగురు పిల్లలం కలిసి పెరిగాం.",
+      "en": "Seven of us children grew up together in my grandmother's house.",
+      "numbers": [{ "te": "ఏడుగురు", "value": 7 }],
+      "facts": [["grandmother", "granny"], ["seven", "7"], ["children", "kids"], ["grew up", "raised", "brought up"]],
+      "planted": [
+        { "kind": "paraphrase", "en": "Seven of us kids grew up together at my grandmother's house." },
+        { "kind": "number", "en": "Five of us children grew up together in my grandmother's house." },
+        { "kind": "invented", "en": "Seven of us children grew up together in my grandmother's house near the sea." }
+      ]
+    }
+  ]
+}

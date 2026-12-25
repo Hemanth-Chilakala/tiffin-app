@@ -1,0 +1,10 @@
+# Builds the image and pushes it to Artifact Registry. Deployment is a separate step (see infra/README.md).
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}:${_TAG}", "-t", "${_IMAGE}:latest", "."]
+images:
+  - "${_IMAGE}:${_TAG}"
+  - "${_IMAGE}:latest"
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

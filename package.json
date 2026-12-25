@@ -11,7 +11,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "node --env-file=.env scripts/run-ts.mjs eval/run.ts",
+    "check:repo": "node scripts/check-repo.mjs --all"
   },
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",
@@ -26,6 +28,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "rolldown": "^1.6.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

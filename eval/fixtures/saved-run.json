@@ -1,0 +1,65 @@
+{
+  "format": "tiffin-eval-raw-1",
+  "source": "fixture",
+  "synthetic": true,
+  "startedAt": "2026-12-25T00:00:00.000Z",
+  "includesUnseen": false,
+  "models": { "speech": "saaras:v4", "language": "sarvam-105b-conversations", "checks": "sarvam-prism" },
+  "audioCost": 0.1,
+  "listen": [
+    {
+      "id": "u01", "audioMs": 4200, "error": null,
+      "response": {
+        "heardTe": "మా ఊర్లో ఒకటే బడి ఉండేది, అది కూడా ఐదో తరగతి వరకే.",
+        "heardEn": "There was only one school in our village, and it went only up to fifth class.",
+        "support": { "status": "ok", "reasons": [] },
+        "question": { "te": "ఆ బడి ఎక్కడ ఉండేది, అమ్మమ్మా?", "roman": "Aa badi ekkada undedi, Ammamma?", "en": "Where was that school, Ammamma?" },
+        "timingsMs": { "speech": 700, "language": 1300, "checks": 600, "total": 2600 }
+      },
+      "candidates": [
+        { "te": "ఆ బడి ఎక్కడ ఉండేది, అమ్మమ్మా?", "en": "Where was that school, Ammamma?", "detail": "బడి", "failures": [] },
+        { "te": "నువ్వు ఏ తరగతి వరకు చదివావు?", "en": "Up to which class did you study?", "detail": "తరగతి", "failures": ["informal"] }
+      ],
+      "cost": { "stt_rest": 0.035, "chat_sarvam-105b-conversations": 0.02, "prism": 0.004, "transliterate": 0.06 }
+    },
+    {
+      "id": "u02", "audioMs": 3900, "error": null,
+      "response": {
+        "heardTe": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలో చూశాను.",
+        "heardEn": "I first saw your grandfather at the wedding.",
+        "support": { "status": "ok", "reasons": [] },
+        "question": null,
+        "timingsMs": { "speech": 650, "language": 1500, "checks": 900, "total": 3050 }
+      },
+      "candidates": [
+        { "te": "మీరు ఎంత గొప్పవారు!", "en": "How great you are!", "detail": "", "failures": ["not_a_question", "praise", "not_anchored"] }
+      ],
+      "cost": { "stt_rest": 0.033, "chat_sarvam-105b-conversations": 0.02, "prism": 0.002 }
+    },
+    {
+      "id": "u03", "audioMs": 4100, "error": null,
+      "response": {
+        "heardTe": "మా అమ్మ రోజూ ఆరింటికే లేచి నీళ్ళు తెచ్చేది.",
+        "heardEn": "My mother used to get up at six every day and fetch water.",
+        "support": { "status": "listen", "reasons": ["number"] },
+        "question": { "te": "నీళ్ళు ఎక్కడి నుంచి తెచ్చేవారు?", "roman": "Neellu ekkadi nunchi tecchevaaru?", "en": "Where did she bring the water from?" },
+        "timingsMs": { "speech": 720, "language": 1400, "checks": 2100, "total": 4220 }
+      },
+      "candidates": [
+        { "te": "నీళ్ళు ఎక్కడి నుంచి తెచ్చేవారు?", "en": "Where did she bring the water from?", "detail": "నీళ్ళు", "failures": [] }
+      ],
+      "cost": { "stt_rest": 0.034, "chat_sarvam-105b-conversations": 0.02, "prism": 0.004, "transliterate": 0.06 }
+    }
+  ],
+  "support": [
+    { "id": "u01", "index": 0, "kind": "paraphrase", "en": "Our village had just one school, and it only went up to class five.", "support": { "status": "ok", "reasons": [] }, "error": null, "ms": 900, "cost": { "prism": 0.0012 } },
+    { "id": "u01", "index": 1, "kind": "number", "en": "There was only one school in our village, and that too only up to seventh class.", "support": { "status": "listen", "reasons": ["number", "changed"] }, "error": null, "ms": 950, "cost": { "prism": 0.0012 } },
+    { "id": "u01", "index": 2, "kind": "missing", "en": "There was only one school in our village.", "support": { "status": "ok", "reasons": [] }, "error": null, "ms": 880, "cost": { "prism": 0.0011 } },
+    { "id": "u02", "index": 0, "kind": "paraphrase", "en": "The first time I ever saw your grandfather was at our wedding.", "support": { "status": "listen", "reasons": ["added"] }, "error": null, "ms": 1000, "cost": { "prism": 0.0012 } },
+    { "id": "u02", "index": 1, "kind": "relation", "en": "I saw your uncle for the first time only at the wedding.", "support": { "status": "listen", "reasons": ["changed"] }, "error": null, "ms": 920, "cost": { "prism": 0.0012 } },
+    { "id": "u02", "index": 2, "kind": "reversed", "en": "I had seen your grandfather many times before the wedding.", "support": null, "error": "SarvamError: Sarvam answered 503", "ms": 15000, "cost": {} },
+    { "id": "u03", "index": 0, "kind": "paraphrase", "en": "Every day my mother woke at four and brought water.", "support": { "status": "ok", "reasons": [] }, "error": null, "ms": 870, "cost": { "prism": 0.0011 } },
+    { "id": "u03", "index": 1, "kind": "number", "en": "My mother used to get up at six every day and fetch water.", "support": { "status": "listen", "reasons": ["changed"] }, "error": null, "ms": 930, "cost": { "prism": 0.0012 } },
+    { "id": "u03", "index": 2, "kind": "invented", "en": "My mother used to get up at four every day and fetch water with my sister.", "support": { "status": "listen", "reasons": ["added"] }, "error": null, "ms": 940, "cost": { "prism": 0.0012 } }
+  ]
+}

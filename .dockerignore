@@ -1,0 +1,22 @@
+# Never send secrets, private notes or local data into an image.
+.env
+.env.*
+!.env.example
+reference/
+.scratch/
+.data/
+*.xlsx
+~$*
+.git/
+.github/
+node_modules/
+.next/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.log
+eval/results/
+infra/
