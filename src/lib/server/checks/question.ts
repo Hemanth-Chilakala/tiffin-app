@@ -1,5 +1,6 @@
 import { decide, probability, type PrismQuestion } from "../sarvam";
 import { englishNumbers, missingNumbers, teluguNumbers } from "../text/numbers";
+import { wordAgrees } from "../roman";
 import { letters, words } from "../text/telugu";
 
 export interface Elder {
@@ -37,15 +38,20 @@ const PRAISE_EN = /\b(great|amazing|wonderful|inspir\w*|brave|proud|awesome|incr
 
 export type GuardFailure =
   | "not_a_question" | "length" | "informal" | "address" | "praise" | "number" | "not_anchored" | "english" | "first_person"
-  | "mirrored";
+  | "mirrored" | "broken" | "gloss" | "disrespectful";
 
 /** Checks that need no paid call. Returns every rule the candidate breaks. */
-export function guardQuestion(c: Candidate, heardTe: string, elder: Elder): GuardFailure[] {
+export function guardQuestion(candidate: Candidate, heardTe: string, family: Elder): GuardFailure[] {
+  // A name of two words ("గంగ అమ్మ") is handled as one, so its parts are not taken for other relatives.
+  const oneWord = family.te.replace(/\s+/g, "");
+  const elder = { ...family, te: oneWord };
+  const c = { ...candidate, te: candidate.te.replaceAll(family.te, oneWord) };
   const failures: GuardFailure[] = [];
   const tokens = words(c.te);
   if (!c.te.trim().endsWith("?") || !c.en.trim().endsWith("?")) failures.push("not_a_question");
   if (tokens.length < 2 || tokens.length > 8) failures.push("length");
   if (tokens.some(isInformal)) failures.push("informal");
+  if (isBrokenTelugu(c.te, elder)) failures.push("broken");
   if (!addressIsRight(c.te, words(heardTe), elder)) failures.push("address");
   if (PRAISE_TE.some((p) => c.te.includes(p)) || PRAISE_EN.test(c.en)) failures.push("praise");
   if (missingNumbers(teluguNumbers(c.te), teluguNumbers(heardTe), heardTe).length > 0) failures.push("number");
@@ -55,10 +61,78 @@ export function guardQuestion(c: Candidate, heardTe: string, elder: Elder): Guar
   if (!isAnchored(c, heardTe)) failures.push("not_anchored");
   // The elder's "I fell" copied into the grandchild's mouth: "how did I fall?".
   // Plural too: her "మేమంతా ... ఉన్నాం" copied as "ఏం చేశాం?" ("what did we do?").
-  if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || /(ాను|ాం)$/u.test(t))) failures.push("first_person");
+  if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || /(ాను|ాం|ాళ్ళం|ాళ్లం|ేదాన్ని|ేవాడిని|గ్గురం|లుగురం|ద్దరం)$/u.test(t))) failures.push("first_person");
   if (mirrorsPossessive(tokens, words(heardTe))) failures.push("mirrored");
+  if (!sameQuestionWord(tokens, c.en)) failures.push("gloss");
+  // "ఆ పద్మ" ("that Padma") sounds dismissive about a person.
+  if (pointsAtPerson(tokens, c.en, words(heardTe))) failures.push("disrespectful");
   if (!c.en.trim() || /[\u0C00-\u0C7F]/u.test(c.en)) failures.push("english");
   return [...new Set(failures)];
+}
+
+const ASKING = /^(ఎలా|ఏం|ఏమి|ఏమిటి|ఎవరు|ఎవరిని|ఎవరికి|ఎవరితో|ఎవరి|ఎక్కడ|ఎక్కడికి|ఎక్కడి|ఎప్పుడు|ఎందుకు|ఎంత|ఎంతమంది|ఎన్ని|ఏ)$/u;
+/** A verb that already asks yes or no: ఉందా, చేశారా, ఉన్నాయా, ఉండేదా. */
+const YES_NO_VERB = /(ారా|ేరా|ందా|ాయా|ేదా|ాడా|లేదా|ాళ్ళా|ాళ్లా)$/u;
+/** A verb left hanging, as in "ఏం జరిగి?". */
+const UNFINISHED_VERB = /^(జరిగి|వెళ్ళి|వెళ్లి|వచ్చి|చేసి|చూసి|తిని|తీసి|ఇచ్చి|ఉండి|అని)$|(ుకుని|ుకొని)$/u;
+
+/**
+ * Telugu that no one would say, whatever it is about. Seen in testing and called wrong by a family member:
+ * "ఆ లాంతరు ఎలా ఉందా?" (a question word with a yes/no verb) and "బడికి ఏ వేసుకుని వెళ్ళేవారు?" (ఏ with no noun).
+ */
+export function isBrokenTelugu(te: string, elder: Elder): boolean {
+  const own = letters(elder.te).replace(/ా$/u, "");
+  const isAddress = (t: string) => letters(t).replace(/ా$/u, "") === own;
+  const all = words(te);
+  const tokens = all.filter((t) => !isAddress(t));
+  if (all.length - tokens.length > 1) return true; // called by name twice
+  // The name comes first (or after one word, "మరి అమ్మమ్మ, ...") or last, never inside: "ఆ రోజుల్లో అమ్మమ్మ సినిమా టికెట్ ఎంత?".
+  const at = all.findIndex(isAddress);
+  if (at > 0 && at < all.length - 1 && (at > 1 || ASKING.test(all[0]!))) return true;
+  const last = tokens.at(-1) ?? "";
+  // "ఎలా ఉండేవారో గుర్తుందా?" is right: the -ో clause sits inside a yes/no question.
+  const holdsClause = tokens.slice(0, -1).some((t) => t.endsWith("ో"));
+  if (YES_NO_VERB.test(last) && !holdsClause && tokens.some((t) => ASKING.test(t))) return true;
+  if (tokens.some((t, i) => t === "ఏ" && (i === tokens.length - 1 || /(ుకుని|ుకొని|ేవారు|ేవాళ్ళు|ేవాళ్లు|ారు|ింది)$/u.test(tokens[i + 1]!)))) return true;
+  if (UNFINISHED_VERB.test(last)) return true;
+  // "పెళ్ళప్పుడు ఎక్కడ జరిగింది?": "at the time of the wedding" cannot be what took place.
+  if (last === "జరిగింది" && tokens.length <= 3 && /ళప్పుడు$/u.test(tokens[0]!)) return true;
+  // Many of something take ఉండేవి or గడిచాయి: "ఆ 15 ఏళ్ళు ఎలా ఉండేది?".
+  if (last === "ఉండేది" && tokens.some((t) => /^(రోజులు|ఏళ్ళు|ఏళ్లు|సంవత్సరాలు|పిల్లలు|నీళ్ళు|నీళ్లు)$/u.test(t))) return true;
+  // "మీ నానమ్మ ఎప్పుడు చేసేవారు?" never says what she did.
+  if (/^(చేసేవారు|చేశారు|చేసేది|చేసింది)$/u.test(last) && /^(ఎప్పుడు|ఎక్కడ)$/u.test(tokens.at(-2) ?? "") &&
+    tokens.slice(0, -2).every((t) => t === "మీ" || t === "మీరు" || kinOf(t))) return true;
+  if (/(ారో|ిందో|ేదో|ాడో|ాయో)$/u.test(last)) return true; // "ఎక్కడ పనిచేశారో?" stops half way
+  // "ఏమైనా గుర్తుంది?" needs గుర్తుందా.
+  return tokens.some((t) => /ైనా$/u.test(t)) && !tokens.some((t) => ASKING.test(t)) && /(ంది|ారు|ాయి)$/u.test(last);
+}
+
+/** The English must ask the same thing. Seen in testing: "ఎలా వేసుకుని వెళ్ళేవారు?" (how) given as "What did you wear?". */
+const QUESTION_WORDS: [RegExp, RegExp][] = [
+  [/^ఎక్కడ(ికి|ి)?$/u, /\b(where|which|what (place|town|village|city))\b/i],
+  [/^ఎప్పుడు$/u, /\b(when|what (time|age|year)|how (old|long))\b/i],
+  [/^ఎందుకు$/u, /\b(why|what for|how come|for what|reason)\b/i],
+  [/^ఎలా$/u, /\b(how|like|look|looked|taste|tasted|feel|felt|sound|sounded)\b/i],
+  [/^(ఎవరు|ఎవరిని|ఎవరికి|ఎవరితో|ఎవరి|ఎవరెవరు)$/u, /\b(who|whom|whose|which)\b/i],
+];
+function sameQuestionWord(tokens: string[], en: string): boolean {
+  return QUESTION_WORDS.every(([te, english]) => !tokens.some((t) => te.test(t)) || english.test(en));
+}
+
+/** "ఆ పద్మ" ("that Padma") is dismissive, and "మీ రమణమ్మ" makes a neighbour family unless the elder said "మా". */
+function pointsAtPerson(tokens: string[], en: string, heard: string[]): boolean {
+  if (/\bthat (?!Ammamma)[A-Z][a-z]+/.test(en) && tokens.includes("ఆ")) return true;
+  // A capital inside the sentence marks a name; the Telugu word after ఆ is that name when the two sound alike.
+  const names = en.split(/\s+/).slice(1).map((w) => w.replace(/[^A-Za-z]/g, "")).filter((w) => /^[A-Z][a-z]{2,}/.test(w));
+  const pointer = (t: string | undefined) => t === "ఆ" || (t === "మీ" && !heard.includes("మా"));
+  const bare = (t: string) => t.replace(/(గారికి|గారు|కి|కు|తో|ని|ను)$/u, "");
+  return tokens.some((t, i) => pointer(tokens[i - 1]) && names.some((n) => wordAgrees(n, t) || wordAgrees(n, bare(t))));
+}
+
+/** Words with which an elder gives a reason. Without one, "why" is still open, whatever Prism says about it. */
+const REASON = /(ఎందుకంటే|అందుకే|అందుకని|కాబట్టి|కనుక|వల్ల|వలన|కోసం|ందని|ారని|లేదని|లేక)$/u;
+function asksOpenWhy(c: Candidate, heardTe: string): boolean {
+  return words(c.te).includes("ఎందుకు") && !words(heardTe).some((t) => REASON.test(t));
 }
 
 /** Relatives, longest first so అమ్మమ్మ is not read as అమ్మ. */
@@ -147,8 +221,16 @@ const PRISM_RULES = [
   // Chosen 25 Dec on 21 hand-written questions about the dev sentences: answered ones scored 0.96 to 0.98, open ones 0.09 or less.
   { key: "answered", failure: "answered", rejectAt: 0.5, ask: (q: string) => `Does WHAT THE ELDER SAID already give the answer to ${q}?` },
   // Asked the other way round on purpose: "is it respectful?" scored good and rude Telugu questions in overlapping ranges.
+  // Chosen 25 Dec on 24 good and 24 broken questions: good ones scored 0.61 or less, and 11 broken ones 0.71 or more.
+  // It misses many, so isBrokenTelugu catches the usual patterns and pickQuestion prefers the least strange wording.
+  { key: "grammar", failure: "broken", rejectAt: 0.7, ask: (q: string) => `Does ${q} contain a Telugu grammar mistake, such as a verb that does not agree, a wrong or missing word ending, or a missing word?` },
   { key: "rude", failure: "disrespectful", rejectAt: 0.5, ask: (q: string) => `Is ${q} rude, curt, or too informal for a grandchild to say to an elder of their family?` },
 ] as const;
+/** Never a reason to reject on its own (good questions reach 0.84); only used to choose between questions that passed. */
+const PRISM_STRANGE = {
+  key: "strange",
+  ask: (q: string) => `Would a native Telugu speaker find the Telugu wording of ${q} wrong or strange?`,
+} as const;
 /** Asked for the combined outcome rule below, not judged on its own. */
 const PRISM_OUTCOME = {
   key: "after",
@@ -167,14 +249,14 @@ const PRISM_REQUIRED = [
 function prismQuestionsFor(n: number): Record<string, PrismQuestion> {
   const q = `QUESTION ${n}`;
   const out: Record<string, PrismQuestion> = {};
-  for (const rule of [...PRISM_RULES, PRISM_OUTCOME, ...PRISM_REQUIRED]) {
+  for (const rule of [...PRISM_RULES, PRISM_OUTCOME, PRISM_STRANGE, ...PRISM_REQUIRED]) {
     out[`q${n}_${rule.key}`] = { type: "noul", instructions: rule.ask(q) };
   }
   return out;
 }
 
 export type VerdictFailure =
-  | GuardFailure | "generic" | "wrong_fact" | "assumes" | "assumes_outcome" | "disrespectful" | "gloss" | "praise_model" | "answered";
+  | GuardFailure | "generic" | "wrong_fact" | "assumes" | "assumes_outcome" | "praise_model" | "answered";
 
 export interface CandidateVerdict {
   candidate: Candidate;
@@ -202,36 +284,49 @@ export async function judgeCandidates(
   for (const { v, n } of survivors) {
     for (const rule of PRISM_RULES) {
       const p = (v.scores[rule.key] = probability(answers, `q${n}_${rule.key}`));
+      // "Everyone laughed." "Why did everyone laugh?" scored as already answered, and is the best thing to ask.
+      if (rule.key === "answered" && asksOpenWhy(v.candidate, heardTe)) continue;
       if (p >= rule.rejectAt) v.failures.push(rule.failure);
     }
     for (const rule of PRISM_REQUIRED) {
       const p = (v.scores[rule.key] = probability(answers, `q${n}_${rule.key}`));
       if (p < rule.passAt) v.failures.push(rule.failure);
     }
+    v.scores.strange = probability(answers, `q${n}_strange`);
     v.scores.after = probability(answers, `q${n}_after`);
     if ((v.scores.presupposes ?? 0) + v.scores.after >= OUTCOME_REJECT_AT) v.failures.push("assumes_outcome");
   }
   return verdicts;
 }
 
-/** Failures that make a question plainer, or a repeat of what was said, but never wrong. Everything else is never shown. */
-const SOFT: VerdictFailure[] = ["generic", "answered"];
+/** Failures that make a question plainer but never wrong. Everything else is never shown, including asking what was just said. */
+const SOFT: VerdictFailure[] = ["generic"];
 
 /**
- * When nothing passes: a candidate whose only faults are soft, preferring "general" to "already answered", then the
- * least general. It still follows a detail the elder said (anchoring is not soft), with no wrong fact, informality or assumption.
+ * When nothing passes: a candidate whose only fault is being general, the least general and most natural first. It still follows a detail the elder said (anchoring is not soft), with no wrong fact, informality or assumption.
  */
 export function pickPlainer(verdicts: CandidateVerdict[]): Candidate | null {
   const soft = verdicts.filter((v) => v.failures.length > 0 && v.failures.every((f) => SOFT.includes(f)));
-  const rank = (v: CandidateVerdict) => (v.failures.includes("answered") ? 1 : 0) + (v.scores.generic ?? 1);
+  const rank = (v: CandidateVerdict) => (v.scores.generic ?? 1) + strangeness(v) / 2;
   soft.sort((a, b) => rank(a) - rank(b));
   return soft[0]?.candidate ?? null;
+}
+
+/**
+ * Written by hand for the turns where no suggestion is good enough: true after anything an elder remembers, and
+ * better than asking what they just said. Two of them, so two such turns in a row do not repeat.
+ */
+export function openQuestion(elder: Elder, turn: number): { te: string; roman: string; en: string } {
+  return turn % 2 === 0
+    ? { te: `${elder.te}, అప్పుడు మీకు ఎలా అనిపించింది?`, roman: `${elder.roman}, appudu meeku elaa anipinchindi?`, en: `${elder.roman}, how did you feel then?` }
+    : { te: `${elder.te}, మీకు ఇంకా ఏం గుర్తుంది?`, roman: `${elder.roman}, meeku inkaa em gurtundi?`, en: `${elder.roman}, what else do you remember?` };
 }
 
 const REASON_TEXT: Record<VerdictFailure, string> = {
   not_a_question: "it is not a question",
   length: "it is too long; use three to six words",
   informal: "it is informal; use మీరు and respectful verb forms",
+  broken: "its Telugu is broken; use one question word with a plain verb, as in ఎలా ఉండేది or ఏం చేశారు",
   address: "it calls the elder by another word",
   praise: "it praises instead of asking",
   praise_model: "it praises instead of asking",
@@ -256,12 +351,14 @@ export function rejectionNotes(verdicts: CandidateVerdict[]): string[] {
     .map((v) => `${v.candidate.te}: ${[...new Set(v.failures.map((f) => REASON_TEXT[f]))].join("; ")}`);
 }
 
-/** The first passing candidate, preferring 3 to 6 spoken words. */
+const strangeness = (v: CandidateVerdict) => (v.scores.grammar ?? 0) + (v.scores.strange ?? 0);
+
+/** The most natural-sounding candidate that passed, preferring 3 to 6 spoken words. */
 export function pickQuestion(verdicts: CandidateVerdict[]): Candidate | null {
-  const passing = verdicts.filter((v) => v.failures.length === 0).map((v) => v.candidate);
-  const ideal = passing.find((c) => {
-    const n = words(c.te).length;
+  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => strangeness(a) - strangeness(b));
+  const ideal = passing.find((v) => {
+    const n = words(v.candidate.te).length;
     return n >= 3 && n <= 6;
   });
-  return ideal ?? passing[0] ?? null;
+  return (ideal ?? passing[0])?.candidate ?? null;
 }

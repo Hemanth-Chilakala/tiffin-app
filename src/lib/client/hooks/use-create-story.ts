@@ -9,7 +9,7 @@ type Elder = Story["elder"];
 export type CreatedStory = { storyId: string; ownerToken: string; recordToken: string; elder: Elder };
 
 /** Telugu here needs a fluent check. The WhatsApp message that carries her recording link. */
-export const elderMessage = (elder: Elder, link: string) => `${elder.te}, మీకు గుర్తున్న ఒక కథ మీ గొంతులో రికార్డ్ చేసి పంపండి. ఒక్క బటన్ చాలు.\n${link}`;
+export const elderMessage = (elder: Elder, link: string) => `${elder.te}, మీకు గుర్తున్న కథ ఒకటి రికార్డ్ చేసి పంపండి. ఒక్క బటన్ నొక్కితే చాలు.\n${link}`;
 
 /**
  * Starting a private story with an invite code. On success the owner token is saved in this browser,

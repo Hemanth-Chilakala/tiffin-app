@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Segment, Story } from "../../contracts";
 import { checkMeaning } from "../checks/meaning";
 import { judgeCandidates, pickPlainer, type Candidate } from "../checks/question";
-import { chooseRoman, restoreAddressEn, transliterateOrNull } from "../roman";
+import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "../roman";
 import { chatJson } from "../sarvam";
 import type { DraftSegment } from "./segments";
 
@@ -96,7 +96,7 @@ Reply in JSON with, for each question n from 1 to ${QUESTION_CANDIDATES}:
 - qn_roman: the question in easy English letters
 - qn_detail: the words of that line it follows up on, copied exactly in Telugu script
 - qn_why: one short English sentence on what was left open, for the grandchild
-Rules: respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. Use lines from different parts of the story.`,
+Rules: correct spoken grammar, with one question word and a plain verb ("ఎలా ఉండేది?", "ఏం చేశారు?"), or for a yes or no question no question word at all ("నచ్చిందా?"); "what" is ఏం or ఏమి, and ఏ comes only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది, not ఉంది. Respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. Use lines from different parts of the story.`,
       },
       { role: "user", content: usable.map((s) => `${s.id}: ${s.te}\n${s.id} English: ${s.en}`).join("\n") },
     ],
@@ -112,7 +112,7 @@ Rules: respectful Telugu with మీరు, మీ, మీకు and respectful 
   const drafts = Array.from({ length: QUESTION_CANDIDATES }, (_, i) => {
     const get = (f: string) => (value[`q${i + 1}_${f}`] ?? "").trim();
     const en = restoreAddressEn(get("en"), elder);
-    return { segmentId: get("segment"), te: get("te"), en, roman: get("roman"), detail: get("detail"), why: get("why") };
+    return { segmentId: get("segment"), ...addressed(get("te"), get("roman"), elder), en, detail: get("detail"), why: get("why") };
   }).filter((d) => byId.has(d.segmentId) && d.te && d.en && d.why);
 
   // Each candidate is judged against its own line.

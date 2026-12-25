@@ -1,7 +1,7 @@
 import { ElderRecorder } from "@/components/private/ElderRecorder";
 
 export const metadata = {
-  title: "కథ రికార్డ్ - Tiffin",
+  title: "కథ రికార్డింగ్ - Tiffin",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

@@ -16,7 +16,8 @@ const ACCENTS: Record<string, string> = {
 
 /** Scholarly accents (ā, ḍ, ś) are hard to read aloud for a learner; they become plain letters. */
 export function plainLetters(roman: string): string {
-  return roman.normalize("NFC").replace(/[āīūēōṛṝḍṭṇṅñṃṁḥśṣḷḻṟ\u2019]/gu, (ch) => ACCENTS[ch] ?? ch)
+  // Capitals inside a word ("neeLLu", "ekkaDi") mark sounds for scholars; a learner reads them as shouting.
+  return roman.replace(/([a-z])\1{2,}/gi, "$1$1").replace(/\b([A-Za-z])([A-Za-z]+)\b/g, (_, first: string, rest: string) => first + rest.toLowerCase()).normalize("NFC").replace(/[āīūēōṛṝḍṭṇṅñṃṁḥśṣḷḻṟ\u2019]/gu, (ch) => ACCENTS[ch] ?? ch)
     .replace(/[ĀĪŪĒŌḌṬṆŚṢḶ]/gu, (ch) => {
       const lower = ACCENTS[ch.toLowerCase()] ?? ch;
       return lower.charAt(0).toUpperCase() + lower.slice(1);
@@ -68,6 +69,8 @@ export function wordAgrees(romanWord: string, teWord: string): boolean {
   if (/^[aeiou]/.test(rough) && !initialVowels(romanWord).includes(rough[0]!)) return false;
   // And the whole spelling, vowels included, must be roughly the same word.
   if (similar(spoken(romanWord), spoken(rough)) < 0.5) return false;
+  // An extra syllable makes another name: "Ramanammamma" for రమణమ్మ. A silent final e ("office") is not one.
+  if (syllables(rough.endsWith("e") ? romanWord : romanWord.replace(/([^aeiou])e$/i, "$1")) > syllables(rough)) return false;
   const a = skeleton(romanWord);
   const b = skeleton(rough);
   if (a === b) return true;
@@ -126,6 +129,8 @@ function initialVowels(romanWord: string): string[] {
   return [run[0]!];
 }
 
+const syllables = (w: string) => (w.match(/[aeiou]+/gi) ?? []).length;
+
 /** A spelling reduced to how it sounds: long vowels short, doubled letters single, no h. */
 function spoken(w: string): string {
   return w.toLowerCase().replace(/[^a-z]/g, "").replace(/h/g, "").replace(/ee/g, "i").replace(/oo/g, "u").replace(/(.)\1+/g, "$1");
@@ -133,12 +138,68 @@ function spoken(w: string): string {
 
 /** A reading prepared for the check and for display: plain letters, and the family's word for the elder. */
 function prepared(option: string, te: string, elder: Elder): string {
-  return restoreAddress(plainLetters(option.trim()), te, elder);
+  return restoreAddress(joinAddress(plainLetters(option.trim()), elder), te, elder);
+}
+
+/** The model sometimes writes the elder's name apart ("amma amma"), which reads as someone else. */
+function joinAddress(roman: string, elder: Elder): string {
+  return roman.replace(/([A-Za-z]+)[\s-]+(?=([A-Za-z]+))/g, (pair, first: string, second: string) =>
+    spoken(first) === spoken(second) && spoken(first + second) === spoken(elder.roman) ? first : pair);
 }
 
 /** True when this reading, once prepared, may be shown. */
 export function readingPasses(option: string | null, te: string, elder: Elder): boolean {
   return !!option && isSaneRoman(prepared(option, te, elder), te, elder);
+}
+
+/** "పంపించారమ్మమ్మ?" runs the verb and the name together, which a learner cannot read: both forms come apart. */
+export function partAddress(te: string, roman: string, elder: Elder): { te: string; roman: string } {
+  const joined = new RegExp(`ార${elder.te.slice(1)}ా?\\s*\\?$`, "u");
+  if (!elder.te.startsWith("అ") || !joined.test(te)) return { te, roman };
+  return {
+    te: te.replace(joined, `ారు, ${elder.te}?`),
+    roman: roman.replace(new RegExp(`([a-z])${elder.roman}a?\\s*\\?$`, "i"), `$1u, ${elder.roman}?`),
+  };
+}
+
+/** Without its comma, "అమ్మమ్మ ఏం వేసుకుని వెళ్ళేవారు?" asks someone else about her. */
+export function setOffAddress(text: string, name: string): string {
+  let out = text.trim();
+  if (out.toLowerCase().startsWith(`${name.toLowerCase()} `)) out = `${out.slice(0, name.length)},${out.slice(name.length)}`;
+  const end = new RegExp(`([^\\s,])\\s+(${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\u0C3E|a)?\\s*[?.!]?)$`, "iu");
+  return out.replace(end, "$1, $2");
+}
+
+/** A question and its reading with the name of the elder clearly apart from the rest. */
+export function addressed(te: string, roman: string, elder: Elder): { te: string; roman: string } {
+  const parted = partAddress(te.trim(), roman.trim(), elder);
+  return { te: setOffAddress(parted.te, elder.te), roman: setOffAddress(parted.roman, elder.roman) };
+}
+
+const NUMBER_WORDS: Record<number, string> = {
+  2: "rendu", 3: "moodu", 4: "naalugu", 5: "aidu", 6: "aaru", 7: "edu", 8: "enimidi", 9: "tommidi", 10: "padi", 11: "padakondu",
+  12: "pannendu", 13: "padamoodu", 14: "padnaalugu", 15: "padihenu", 16: "padahaaru", 17: "padihedu", 18: "paddenimidi",
+  19: "pandommidi", 20: "iravai", 30: "muppai", 40: "nalabhai", 50: "yaabhai", 60: "aravai", 70: "debbai", 80: "enabhai",
+  90: "tombhai", 100: "vanda", 1000: "veyyi",
+};
+
+/** "ee" is read as in "mee" (మీ), so it stays only where the Telugu has that sound: లేదు is "ledu", not "leedu". */
+function easyVowels(roman: string, te: string): string {
+  const teWords = words(te);
+  const tokens = roman.replace(/ii/g, "ee").split(/\s+/);
+  if (tokens.length !== teWords.length) return tokens.join(" ");
+  return tokens.map((t, i) => (/[ఈీ]/u.test(teWords[i]!) || !/[ఏే]/u.test(teWords[i]!) ? t : t.replace(/ee/g, "e"))).join(" ");
+}
+
+/** For saying aloud, after the reading has passed its check: numbers as words, and ఏ ("which") as "ye", since "ee" is ఈ ("this"). */
+function forSaying(roman: string, te: string): string {
+  const spelled = roman.replace(/\b\d+\b/g, (d) => {
+    const n = Number(d);
+    return NUMBER_WORDS[n] ?? (n > 20 && n < 100 ? `${NUMBER_WORDS[n - (n % 10)]} ${n % 10 === 1 ? "okati" : NUMBER_WORDS[n % 10]}` : d);
+  });
+  const eased = easyVowels(spelled, te);
+  if (!words(te).includes("ఏ")) return eased;
+  return eased.replace(/(^|\s)(e|ee|ae|ay)(?=\s)/i, (_, gap: string, w: string) => gap + (w[0] === w[0]!.toUpperCase() ? "Ye" : "ye"));
 }
 
 /**
@@ -148,12 +209,12 @@ export function readingPasses(option: string | null, te: string, elder: Elder): 
 export async function chooseRoman(
   te: string, elder: Elder, fromModel: string | null, transliterate: () => Promise<string | null>,
 ): Promise<{ roman: string; source: "model" | "transliteration" | "letters" }> {
-  if (fromModel && readingPasses(fromModel, te, elder)) return { roman: prepared(fromModel, te, elder), source: "model" };
+  if (fromModel && readingPasses(fromModel, te, elder)) return { roman: forSaying(prepared(fromModel, te, elder), te), source: "model" };
   const transliterated = await transliterate();
   if (transliterated && readingPasses(transliterated, te, elder)) {
-    return { roman: prepared(transliterated, te, elder), source: "transliteration" };
+    return { roman: forSaying(prepared(transliterated, te, elder), te), source: "transliteration" };
   }
-  return { roman: roughReading(te, elder), source: "letters" };
+  return { roman: forSaying(roughReading(te, elder), te), source: "letters" };
 }
 
 /** Transliteration that gives up quietly: a failed reading falls back, it never fails the request. */

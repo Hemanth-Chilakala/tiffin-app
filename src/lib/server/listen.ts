@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
 import { checkMeaning } from "./checks/meaning";
 import {
-  judgeCandidates, pickPlainer, pickQuestion, rejectionNotes, type Candidate, type CandidateVerdict, type Elder,
+  judgeCandidates, openQuestion, pickPlainer, pickQuestion, rejectionNotes, type Candidate, type CandidateVerdict, type Elder,
 } from "./checks/question";
-import { chooseRoman, restoreAddressEn, transliterateOrNull } from "./roman";
+import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "./roman";
 import { chatJson, transcribeClip } from "./sarvam";
 import { hasTelugu, words } from "./text/telugu";
 
@@ -13,6 +13,8 @@ const ROMAN_TIMEOUT_MS = 1500;
 /** A second attempt starts only this early, and its model call may take only so long, so the turn stays inside 4 s. */
 const RETRY_IF_BEFORE_MS = 1800;
 const RETRY_CHAT_TIMEOUT_MS = 1400;
+/** "How did you feel then?" needs something told; a greeting or a question to the grandchild gets no such reply. */
+const OPEN_QUESTION_FROM_WORDS = 4;
 
 const keys = ["english", ...Array.from({ length: CANDIDATES }, (_, i) => [`q${i + 1}_te`, `q${i + 1}_en`, `q${i + 1}_roman`, `q${i + 1}_detail`]).flat()];
 /** Flat on purpose: nested arrays made structured output stall in testing. */
@@ -37,9 +39,11 @@ Reply in JSON with these keys:
 - q1_detail, q2_detail, q3_detail: the words from what ${name} just said that each question follows up on, copied exactly in Telugu script.
 
 Rules for every question:
-- Ask about one concrete detail ${name} just mentioned and left open: who, where, when, what it looked like, what happened next.
+- Ask about one concrete detail ${name} just mentioned and left open: why it was so, who else was there, how they knew or managed, what it looked like, where, when. "Why" is often the best question. Never ask what they have already told you.
 - Three to six words. Simple everyday Telugu, the way a grandchild speaks.
+- Correct spoken grammar. Use one question word with a plain verb: "ఎలా ఉండేది?", "ఏం చేశారు?", "ఎక్కడ జరిగింది?". For a yes or no question use no question word: "నచ్చిందా?", "గుర్తుందా?". Never mix the two, as in "ఎలా ఉందా?". "What" is ఏం or ఏమి ("ఏం వేసుకుని వెళ్ళేవారు?"); use ఏ only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది and చేసేవారు, not ఉంది. Always say what was done ("ఆ పులిహోర ఎక్కడ చేసేవారు?"), and never put ఆ before a person's name.
 - Respectful: మీరు, మీ, మీకు and respectful verb forms such as -ారా and -ండి. Never నువ్వు, నీ, నీకు or informal verb endings.
+- The grandchild was not there: say మీరు or name the people, never "we" (మనం, ముగ్గురం, -ాళ్ళం).
 - To address ${name}, use exactly ${elder.te}, or do not address them at all. Never any other word for them.
 - Only a question. No praise, no admiration, no comment on them.
 - Do not assume anything ${name} did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event ("what happened after Ramu fell in?").
@@ -69,10 +73,9 @@ export async function askLanguage(
     timeoutMs,
   });
   const candidates = Array.from({ length: CANDIDATES }, (_, i) => ({
-    te: (value[`q${i + 1}_te`] ?? "").trim(),
+    ...addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder),
     // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
     en: restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder),
-    roman: (value[`q${i + 1}_roman`] ?? "").trim(),
     detail: (value[`q${i + 1}_detail`] ?? "").trim(),
   })).filter((c) => c.te && c.en);
   return { heardEn: (value.english ?? "").trim(), candidates };
@@ -146,6 +149,8 @@ export async function respond(
     const pick = chosen as ListenCandidate;
     const { roman } = await timed("checks", chooseRoman(pick.te, elder, pick.roman, () => transliterateOrNull(pick.te, ROMAN_TIMEOUT_MS)));
     question = { te: pick.te, roman, en: pick.en };
+  } else if (words(heardTe).length >= OPEN_QUESTION_FROM_WORDS && !heardTe.trim().endsWith("?")) {
+    question = openQuestion(elder, recent.length);
   }
   return result(heardTe, heardEn || null, support, question, timings, start);
 }

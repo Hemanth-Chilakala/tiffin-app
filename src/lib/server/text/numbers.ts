@@ -21,7 +21,7 @@ const SCALES: Record<string, number> = {
 const PEOPLE: Record<string, number> = { ఇద్దరు: 2, ఇద్దరం: 2, ముగ్గురు: 3, ముగ్గురం: 3, నలుగురు: 4, నలుగురం: 4 };
 
 /** Endings after the whole number word: people, times, and a half ("రెండున్నర"). */
-const WHOLE_ENDINGS = /^(మంది|గురు|గురం|సార్లు|న్నర|న్నరకి|న్నరకే)$/u;
+const WHOLE_ENDINGS = /^(మంది|మందిలో|మందికి|మందితో|మందిని|గురు|గురం|సార్లు|న్నర|న్నరకి|న్నరకే)$/u;
 /**
  * Endings after the word without its last vowel: ordinals (ఐదో, ఐదవ), years (పదిహేనేళ్ళు), o'clock
  * (నాలుగింటికే) and contracted hundreds (రెండొందలు). For ఇరవై-type words they follow "య్య" (ఇరవయ్యో).
