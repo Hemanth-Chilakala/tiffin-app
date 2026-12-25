@@ -1,0 +1,80 @@
+.carrier {
+  display: block;
+  overflow: visible;
+}
+
+.handle,
+.lid {
+  transform-box: view-box;
+  transition: transform 0.7s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.lid {
+  transform-origin: 36px 90px;
+  transition-delay: 0.12s;
+}
+
+.steam {
+  opacity: 0;
+}
+
+.tier rect,
+.tier path {
+  transition: fill 0.5s ease;
+}
+
+.open .handle {
+  transform: translateY(-10px);
+}
+
+.open .lid {
+  transform: translate(-6px, -26px) rotate(-11deg);
+}
+
+.open .steam {
+  animation: steam 3.6s ease-out 0.5s 2 both;
+}
+
+.open .steam path {
+  stroke-dasharray: 70;
+  animation: rise 3.6s ease-out 0.5s 2 both;
+}
+
+.open .steam path:nth-child(2) {
+  animation-delay: 0.9s;
+}
+
+.open .steam path:nth-child(3) {
+  animation-delay: 1.3s;
+}
+
+@keyframes steam {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    stroke-dashoffset: 70;
+    transform: translateY(8px);
+  }
+  to {
+    stroke-dashoffset: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .open .steam,
+  .open .steam path {
+    animation: none;
+    opacity: 0;
+  }
+}

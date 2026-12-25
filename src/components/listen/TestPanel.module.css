@@ -1,0 +1,76 @@
+.panel {
+  margin-top: 2.5rem;
+  padding: 1.25rem;
+  border: 2px dashed var(--steel-3);
+  border-radius: var(--radius);
+  background: #fffdf8;
+}
+
+.panel h2 {
+  font-size: 1.3rem;
+}
+
+.summary {
+  white-space: pre-wrap;
+  font: 0.85rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  background: var(--paper-deep);
+  padding: 0.75rem;
+  border-radius: 8px;
+  margin: 0 0 1rem;
+}
+
+.turns {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.turn {
+  border-top: 1px solid var(--paper-edge);
+  padding-top: 0.75rem;
+}
+
+.turn p {
+  margin: 0 0 0.35rem;
+}
+
+.head {
+  font-size: 0.9rem;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.markBtn {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 0.8rem;
+  border-radius: 8px;
+  border: 2px solid var(--steel-3);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.markBtn[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.text {
+  width: 100%;
+  font: 0.8rem/1.4 ui-monospace, Consolas, monospace;
+}

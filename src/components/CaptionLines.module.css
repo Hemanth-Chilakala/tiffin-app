@@ -1,0 +1,75 @@
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.subtitles {
+  min-height: 7.5rem;
+}
+
+.line {
+  animation: line-in 0.35s ease both;
+}
+
+.seek {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem 0.6rem;
+  border: 0;
+  border-left: 4px solid transparent;
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.seek:hover {
+  background: rgba(211, 146, 39, 0.1);
+}
+
+.en {
+  font: 500 clamp(1.1rem, 3.8vw, 1.3rem)/1.35 var(--font-display);
+}
+
+.te {
+  font-size: 1rem;
+  line-height: 1.9;
+  color: var(--ink-soft);
+}
+
+.current .seek {
+  border-left-color: var(--turmeric);
+  background: var(--turmeric-wash);
+}
+
+.current .en {
+  font-weight: 600;
+}
+
+.past .en {
+  color: var(--ink-soft);
+}
+
+.doubt {
+  margin: 0.2rem 0 0.4rem 1rem;
+  font-size: 0.92rem;
+  color: var(--kumkum-deep);
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

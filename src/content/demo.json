@@ -1,0 +1,231 @@
+{
+  "voice": "synthetic",
+  "opening": {
+    "audioUrl": "/demo/opening.mp3",
+    "durationMs": 10800,
+    "segments": [
+      {
+        "id": "o1",
+        "startMs": 400,
+        "endMs": 3000,
+        "te": "ఆ రోజు వాన ఆగలేదు.",
+        "en": "That day the rain would not stop.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      },
+      {
+        "id": "o2",
+        "startMs": 3500,
+        "endMs": 7800,
+        "te": "చైను జారిపోయింది, సైకిల్ తోసుకుంటూ ఇంటి దాకా నడిచాను.",
+        "en": "The chain slipped off, and I pushed the bicycle all the way home.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      },
+      {
+        "id": "o3",
+        "startMs": 8300,
+        "endMs": 10400,
+        "te": "పుస్తకాలన్నీ తడిసిపోయాయి.",
+        "en": "All my books were soaked.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      }
+    ]
+  },
+  "story": {
+    "id": "demo",
+    "elder": {
+      "te": "అమ్మమ్మ",
+      "roman": "Ammamma"
+    },
+    "titleEn": "The second-hand bicycle",
+    "status": "ready",
+    "failure": null,
+    "audioUrl": "/demo/story.mp3",
+    "durationMs": 28800,
+    "segments": [
+      {
+        "id": "s1",
+        "startMs": 400,
+        "endMs": 5200,
+        "te": "నాకు పన్నెండేళ్ళప్పుడు, మా నాన్న నాకు ఒక పాత సైకిల్ కొనిచ్చారు.",
+        "en": "When I was twelve, my father bought me an old bicycle.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      },
+      {
+        "id": "s2",
+        "startMs": 5700,
+        "endMs": 10300,
+        "te": "ఎరుపు రంగు, కానీ సగం రంగు పోయింది. బెల్లు మోగేది కాదు.",
+        "en": "It was red, but half the paint had gone. The bell did not ring.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      },
+      {
+        "id": "s3",
+        "startMs": 10800,
+        "endMs": 14800,
+        "te": "ఒక రోజు బడి నుంచి వస్తుంటే, పెద్ద వాన పడింది.",
+        "en": "One day, on my way back from school, it rained hard.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      },
+      {
+        "id": "s4",
+        "startMs": 15300,
+        "endMs": 18600,
+        "te": "చెరువు గట్టు దగ్గర చైను జారిపోయింది.",
+        "en": "Near the bank of the lake, the chain slipped off.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      },
+      {
+        "id": "s5",
+        "startMs": 19100,
+        "endMs": 24100,
+        "te": "నేను సైకిల్ తోసుకుంటూ ఇంటికి నడిచాను. పుస్తకాలన్నీ తడిసిపోయాయి.",
+        "en": "I pushed the bicycle and walked home. All my books were soaked.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      },
+      {
+        "id": "s6",
+        "startMs": 24600,
+        "endMs": 28400,
+        "te": "అమ్మ ఏమీ అనలేదు. వేడి వేడి పాలు ఇచ్చింది.",
+        "en": "My mother did not say a word. She gave me hot milk.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        }
+      }
+    ],
+    "questions": [
+      {
+        "id": "owner",
+        "te": "ఆ సైకిల్ ఇంతకు ముందు ఎవరిది, అమ్మమ్మా?",
+        "roman": "Aa cycle intaku mundu evaridi, Ammamma?",
+        "en": "Whose was the bicycle before it was yours, Ammamma?",
+        "segmentId": "s1",
+        "whyEn": "She said the bicycle was old, but not whose it was.",
+        "slowAudioUrl": "/demo/q-owner-slow.mp3",
+        "answer": {
+          "audioUrl": "/demo/answer-owner.mp3",
+          "durationMs": 9400,
+          "segments": [
+            {
+              "id": "a1",
+              "startMs": 400,
+              "endMs": 2800,
+              "te": "అది పోస్ట్‌మాన్ గారి అమ్మాయిది.",
+              "en": "It belonged to the postman's daughter.",
+              "support": {
+                "status": "ok",
+                "reasons": []
+              }
+            },
+            {
+              "id": "a2",
+              "startMs": 3300,
+              "endMs": 6000,
+              "te": "ఆమె కాలేజీ కోసం పట్నం వెళ్ళిపోయింది.",
+              "en": "She had gone to the city for college.",
+              "support": {
+                "status": "ok",
+                "reasons": []
+              }
+            },
+            {
+              "id": "a3",
+              "startMs": 6500,
+              "endMs": 9000,
+              "te": "యాభై రూపాయలకి ఇచ్చేశారు.",
+              "en": "They let us have it for fifty rupees.",
+              "support": {
+                "status": "ok",
+                "reasons": []
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "feeling",
+        "te": "వానలో నడుస్తుంటే మీకు భయం వేసిందా?",
+        "roman": "Vaanalo nadustunte meeku bhayam vesindaa?",
+        "en": "Were you scared, walking home in the rain?",
+        "segmentId": "s5",
+        "whyEn": "She told you what happened, not how it felt.",
+        "slowAudioUrl": "/demo/q-feeling-slow.mp3",
+        "answer": {
+          "audioUrl": "/demo/answer-feeling.mp3",
+          "durationMs": 9400,
+          "segments": [
+            {
+              "id": "b1",
+              "startMs": 400,
+              "endMs": 2300,
+              "te": "భయమా? లేదు.",
+              "en": "Scared? No.",
+              "support": {
+                "status": "ok",
+                "reasons": []
+              }
+            },
+            {
+              "id": "b2",
+              "startMs": 2800,
+              "endMs": 5100,
+              "te": "లక్ష్మి నాతో పాటు నడిచింది.",
+              "en": "Lakshmi walked with me.",
+              "support": {
+                "status": "ok",
+                "reasons": []
+              }
+            },
+            {
+              "id": "b3",
+              "startMs": 5600,
+              "endMs": 9000,
+              "te": "ఇద్దరం దారంతా పాటలు పాడుకుంటూ వచ్చాం.",
+              "en": "The two of us sang songs all the way home.",
+              "support": {
+                "status": "ok",
+                "reasons": []
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "createdAt": "2026-12-25T00:00:00.000Z"
+  },
+  "next": {
+    "id": "next",
+    "te": "ఆ సైకిల్ ఇప్పుడు ఎక్కడ ఉంది, అమ్మమ్మా?",
+    "roman": "Aa cycle ippudu ekkada undi, Ammamma?",
+    "en": "Where is that bicycle now, Ammamma?",
+    "segmentId": "s1",
+    "whyEn": "Nobody has said what became of it.",
+    "slowAudioUrl": "/demo/q-next-slow.mp3",
+    "answer": null
+  }
+}

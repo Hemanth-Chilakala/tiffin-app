@@ -1,0 +1,187 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Question, Segment, Story } from "../../contracts";
+import { approve, deleteStory, describeFailure, getAudioBlob, getStatus, getStory, putAudio, questionAudioPath, storyAudioPath } from "../api";
+import { seekTimeFor } from "../captions";
+import { forgetStory, ownerTokenFor, saveStory, telHref, tokenFromHash, whatsappNumber } from "../links";
+import { useAudio } from "../use-audio";
+
+export const WORKING_STATUSES: Story["status"][] = ["queued", "transcribing", "translating", "checking"];
+const POLL_MS = 4000;
+
+/**
+ * The owner's story page with no markup: reads the token from the link (or this browser),
+ * loads the story, looks again every few seconds while it is being processed, and deletes it.
+ * token: undefined while reading, null when there is none.
+ */
+export function useStory(storyId: string) {
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [story, setStory] = useState<Story | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setToken(tokenFromHash(window.location.hash) ?? ownerTokenFor(storyId));
+  }, [storyId]);
+
+  const reload = useCallback(async () => {
+    if (!token) return;
+    try {
+      const s = await getStory(storyId, token);
+      setStory(s);
+      setError(null);
+      saveStory({ id: storyId, ownerToken: token, elder: s.elder, savedAt: s.createdAt });
+    } catch (err) {
+      setError(describeFailure(err).message);
+    }
+  }, [storyId, token]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  useEffect(() => {
+    if (!story || !WORKING_STATUSES.includes(story.status)) return;
+    const t = window.setTimeout(() => void reload(), POLL_MS);
+    return () => window.clearTimeout(t);
+  }, [story, reload]);
+
+  const run = async (work: () => Promise<void>): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      return true;
+    } catch (err) {
+      setError(describeFailure(err).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return {
+    token,
+    story,
+    /** Plain words for the last failure, or null. */
+    error,
+    deleted,
+    busy,
+    reload,
+    /** Adds a voice note the family already has. Processing starts only after `sendForProcessing`. */
+    upload: (file: File) => token && run(async () => {
+      await putAudio(storyId, token, file);
+      await reload();
+    }),
+    sendForProcessing: () => token && run(async () => {
+      await approve(storyId, token);
+      await reload();
+    }),
+    /** Removes the story from Tiffin and forgets it in this browser. Resolves true when done. */
+    remove: async () => {
+      if (!token) return false;
+      const ok = await run(() => deleteStory(storyId, token));
+      if (ok) {
+        forgetStory(storyId);
+        setDeleted(true);
+      }
+      return ok;
+    },
+  };
+}
+
+/**
+ * Playing a ready story: her original audio (fetched with the token, played from a local URL),
+ * captions in step, tap a line to hear it, and the slow reading of a question.
+ */
+export function useStoryPlayback(story: Story, token: string) {
+  const audio = useAudio();
+  const [storyUrl, setStoryUrl] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+  const urls = useRef<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAudioBlob(storyAudioPath(story.id), token).then(
+      (blob) => {
+        if (cancelled) return;
+        const url = URL.createObjectURL(blob);
+        urls.current.push(url);
+        setStoryUrl(url);
+      },
+      (err) => !cancelled && setProblem(describeFailure(err).message),
+    );
+    getStatus().then(
+      (s) => !cancelled && setLive(s.live),
+      () => !cancelled && setLive(false),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [story.id, token]);
+
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  const isStory = storyUrl !== null && audio.src === storyUrl;
+  const playing = isStory && audio.status === "playing";
+  const total = audio.durationMs ?? story.durationMs ?? 0;
+
+  return {
+    ready: storyUrl !== null,
+    playing,
+    /** 0 to 1 through her story. */
+    progress: isStory && total ? Math.min(1, audio.timeMs / total) : 0,
+    /** Where her story is up to, or null when something else is playing. Feed this to the captions. */
+    timeMs: isStory ? audio.timeMs : null,
+    problem,
+    live,
+    toggle: () => {
+      if (!storyUrl) return;
+      if (playing) audio.pause();
+      else if (isStory && audio.status === "paused") void audio.resume();
+      else void audio.play(storyUrl);
+    },
+    seek: (s: Segment) => storyUrl && void audio.play(storyUrl, { fromMs: seekTimeFor(s) }),
+    playSlow: async (q: Question) => {
+      try {
+        const blob = await getAudioBlob(questionAudioPath(story.id, q.id), token);
+        const url = URL.createObjectURL(blob);
+        urls.current.push(url);
+        void audio.play(url);
+      } catch (err) {
+        setProblem(describeFailure(err).message);
+      }
+    },
+  };
+}
+
+const PHONE_KEY = "tiffin.phone.";
+
+/** Her number, kept only in this browser, and the call links built from it (null when the number is not usable). */
+export function useCallLinks(storyId: string) {
+  const [phone, setPhoneState] = useState("");
+  useEffect(() => {
+    try {
+      setPhoneState(localStorage.getItem(PHONE_KEY + storyId) ?? "");
+    } catch {
+      // Storage unavailable: the number is just not remembered.
+    }
+  }, [storyId]);
+  const wa = whatsappNumber(phone);
+  return {
+    phone,
+    setPhone: (v: string) => {
+      setPhoneState(v);
+      try {
+        localStorage.setItem(PHONE_KEY + storyId, v);
+      } catch {
+        // Not remembered; still works for this visit.
+      }
+    },
+    telHref: telHref(phone),
+    whatsappHref: wa ? `https://wa.me/${wa}` : null,
+  };
+}

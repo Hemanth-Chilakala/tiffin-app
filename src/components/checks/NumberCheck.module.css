@@ -1,0 +1,62 @@
+.box {
+  padding: 1.25rem;
+  border: 1px solid var(--paper-edge);
+  border-radius: var(--radius);
+  background: #fbf6ee;
+}
+
+.box p {
+  margin: 0 0 0.4rem;
+}
+
+.label {
+  display: block;
+  margin: 1rem 0 0.35rem !important;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.label:first-child {
+  margin-top: 0 !important;
+}
+
+.te {
+  font-size: 1.4rem;
+}
+
+.input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.6em 0.8em;
+  border: 2px solid var(--steel-3);
+  border-radius: 10px;
+  background: #fffdf9;
+  color: var(--ink);
+  font: 500 1.15rem/1.4 var(--font-display);
+  resize: vertical;
+}
+
+.result {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0 10px 10px 0;
+  border-left: 5px solid;
+}
+
+.agrees {
+  border-color: var(--leaf);
+  background: var(--leaf-wash);
+}
+
+.flagged {
+  border-color: var(--kumkum);
+  background: #f6dcd3;
+}
+
+.verdict {
+  font-weight: 700;
+  font-size: 1.1rem;
+}

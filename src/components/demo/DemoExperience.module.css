@@ -1,0 +1,232 @@
+.demo {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 5rem;
+}
+
+.labelBar {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  margin: 0.25rem 0 1.25rem;
+  pointer-events: none;
+}
+
+.labelBar > * {
+  pointer-events: auto;
+}
+
+.layout {
+  display: grid;
+  gap: 1rem;
+}
+
+.side {
+  display: flex;
+  justify-content: center;
+}
+
+.carrierWrap {
+  width: 210px;
+  transition: width 0.7s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+.carrierWrap svg {
+  width: 100%;
+  height: auto;
+}
+
+.isOpen .carrierWrap {
+  width: 96px;
+}
+
+.main {
+  min-width: 0;
+  max-width: var(--column);
+}
+
+.hero {
+  margin-bottom: 1.75rem;
+}
+
+.kicker {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--kumkum);
+}
+
+.title {
+  font-size: clamp(2rem, 6.4vw, 3.5rem);
+  max-width: 18ch;
+  transition: font-size 0.5s ease;
+}
+
+.title em {
+  display: block;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.isOpen .title {
+  font-size: clamp(1.5rem, 4.4vw, 2.1rem);
+  max-width: 28ch;
+}
+
+.isOpen .title em {
+  display: inline;
+}
+
+.lede {
+  max-width: 34rem;
+  font-size: 1.12rem;
+}
+
+.start {
+  margin-top: 0.5rem;
+  min-height: 60px;
+  padding: 0.8em 2em;
+  font-size: 1.2rem;
+}
+
+/* Keeps a scrolled-to tier clear of the sticky label. */
+.anchor {
+  scroll-margin-top: 4.5rem;
+}
+
+.choices {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.choice {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border: 2px solid var(--steel-2);
+  border-radius: 12px;
+  background: #fffdf8;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.choice:hover:not(:disabled) {
+  border-color: var(--turmeric);
+  background: #fffaf0;
+}
+
+.choice:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.chosen,
+.chosen:disabled {
+  opacity: 1;
+  border-color: var(--turmeric);
+  background: var(--turmeric-wash);
+}
+
+.choiceRoman {
+  font: 600 1.3rem/1.25 var(--font-display);
+}
+
+.choiceEn {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.choiceWhy {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.sayRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0 0.75rem;
+}
+
+.through {
+  margin-top: 1rem;
+}
+
+.end {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--steel-2);
+  animation: fade 1.2s ease 0.6s both;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 959px) {
+  .carrierWrap {
+    width: 104px;
+  }
+  .isOpen .carrierWrap {
+    width: 72px;
+  }
+  .layout {
+    gap: 0.5rem;
+  }
+  .title {
+    font-size: clamp(1.75rem, 8vw, 2.6rem);
+  }
+  .lede {
+    font-size: 1.02rem;
+  }
+}
+
+@media (min-width: 960px) {
+  .layout {
+    grid-template-columns: 300px minmax(0, var(--column));
+    gap: 3.5rem;
+    justify-content: center;
+  }
+
+  .side {
+    position: sticky;
+    top: 5rem;
+    align-self: start;
+    justify-content: flex-end;
+    padding-top: 0.5rem;
+  }
+
+  .carrierWrap,
+  .isOpen .carrierWrap {
+    width: 250px;
+  }
+
+  .isClosed .layout {
+    align-items: center;
+    min-height: 70vh;
+  }
+}

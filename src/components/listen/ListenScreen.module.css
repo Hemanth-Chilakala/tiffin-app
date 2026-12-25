@@ -1,0 +1,118 @@
+.wrap {
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem 4rem;
+  min-height: 60vh;
+}
+
+.intro h1 {
+  font-size: clamp(1.9rem, 6vw, 2.6rem);
+}
+
+.intro p {
+  max-width: 36rem;
+}
+
+.setup {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: #fbf6ee;
+  border: 1px solid var(--paper-edge);
+}
+
+.setup h2 {
+  font-size: 1.3rem;
+}
+
+.who {
+  text-align: center;
+  margin: 1.5rem 0 1.25rem;
+}
+
+.help {
+  text-align: center;
+  min-height: 1.6em;
+  margin: 1.1rem 0 1.5rem;
+  color: var(--ink-soft);
+}
+
+.warn {
+  color: var(--kumkum);
+  font-weight: 700;
+}
+
+.result {
+  min-height: 4rem;
+  outline: none;
+}
+
+.result:focus,
+.result:focus-visible {
+  outline: none;
+}
+
+.stale {
+  opacity: 0.45;
+}
+
+.kicker {
+  margin: 0 0 0.35rem !important;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.ask {
+  padding: 1.25rem 1.25rem 1.4rem;
+  border-radius: var(--radius);
+  background: #fffaf0;
+  border: 2px solid var(--turmeric);
+  margin-bottom: 1.25rem;
+}
+
+.heard {
+  padding: 0 0.25rem;
+}
+
+.heard p {
+  margin: 0 0 0.35rem;
+}
+
+.audio {
+  margin: 2.5rem 0 0;
+  padding: 1rem 1.25rem 1.1rem;
+  border: 1px solid var(--paper-edge);
+  border-radius: var(--radius);
+}
+
+.audio legend {
+  padding: 0 0.4rem;
+  font-weight: 700;
+}
+
+.choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+
+.choice input {
+  width: 22px;
+  height: 22px;
+  margin-top: 0.15rem;
+  accent-color: var(--kumkum);
+  flex: none;
+}
+
+.micOn {
+  margin-top: 2rem;
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}

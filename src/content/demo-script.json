@@ -1,0 +1,89 @@
+{
+  "about": "Script for the synthetic stand-in demo: a fictional grandmother, a second-hand bicycle and a rainy day. Every Telugu line still needs review by a fluent speaker before anything is rendered for the public demo.",
+  "howToRender": [
+    "Render each clip to public/demo/<file>, mono MP3, 44.1 kHz, keeping the file names below so demo.json does not need new paths.",
+    "Leave about 0.4 s of silence at the start and end of each clip, and about 0.5 s between lines inside a clip.",
+    "After rendering, update demo.json: durationMs of each clip, and startMs/endMs of each line from where it really starts and ends in the audio. Captions follow those numbers.",
+    "Keep voice set to \"synthetic\" in demo.json. Only the real family recording may use \"real_family_recording\"."
+  ],
+  "voices": {
+    "ammamma": "Elderly woman, warm and unhurried, plain spoken Telugu, small natural pauses. Slower than a newsreader. Never theatrical.",
+    "learner": "Clear, slow reading of the grandchild's question, used for 'hear it slowly'. A different voice from Ammamma, so nobody mistakes it for her."
+  },
+  "clips": [
+    {
+      "file": "opening.mp3",
+      "use": "demo.opening: her best moment, played first with captions",
+      "voice": "ammamma",
+      "estimatedMs": 9800,
+      "lines": [
+        { "id": "o1", "te": "ఆ రోజు వాన ఆగలేదు.", "roman": "Aa roju vaana aagaledu.", "en": "That day the rain would not stop.", "estimatedMs": 2600, "note": "Quiet, remembering." },
+        { "id": "o2", "te": "చైను జారిపోయింది, సైకిల్ తోసుకుంటూ ఇంటి దాకా నడిచాను.", "roman": "Chainu jaaripoyindi, cycle tosukuntu inti daaka nadichaanu.", "en": "The chain slipped off, and I pushed the bicycle all the way home.", "estimatedMs": 4300, "note": "A small pause after the comma." },
+        { "id": "o3", "te": "పుస్తకాలన్నీ తడిసిపోయాయి.", "roman": "Pustakaalannee tadisipoyaayi.", "en": "All my books were soaked.", "estimatedMs": 2100, "note": "Half a smile in the voice." }
+      ]
+    },
+    {
+      "file": "story.mp3",
+      "use": "demo.story: the whole story the opening comes from",
+      "voice": "ammamma",
+      "estimatedMs": 26500,
+      "lines": [
+        { "id": "s1", "te": "నాకు పన్నెండేళ్ళప్పుడు, మా నాన్న నాకు ఒక పాత సైకిల్ కొనిచ్చారు.", "roman": "Naaku pannendellappudu, maa naanna naaku oka paata cycle konichchaaru.", "en": "When I was twelve, my father bought me an old bicycle.", "estimatedMs": 4800 },
+        { "id": "s2", "te": "ఎరుపు రంగు, కానీ సగం రంగు పోయింది. బెల్లు మోగేది కాదు.", "roman": "Erupu rangu, kaani sagam rangu poyindi. Bellu mogedi kaadu.", "en": "It was red, but half the paint had gone. The bell did not ring.", "estimatedMs": 4600 },
+        { "id": "s3", "te": "ఒక రోజు బడి నుంచి వస్తుంటే, పెద్ద వాన పడింది.", "roman": "Oka roju badi nunchi vastunte, pedda vaana padindi.", "en": "One day, on my way back from school, it rained hard.", "estimatedMs": 4000 },
+        { "id": "s4", "te": "చెరువు గట్టు దగ్గర చైను జారిపోయింది.", "roman": "Cheruvu gattu daggara chainu jaaripoyindi.", "en": "Near the bank of the lake, the chain slipped off.", "estimatedMs": 3300 },
+        { "id": "s5", "te": "నేను సైకిల్ తోసుకుంటూ ఇంటికి నడిచాను. పుస్తకాలన్నీ తడిసిపోయాయి.", "roman": "Nenu cycle tosukuntu intiki nadichaanu. Pustakaalannee tadisipoyaayi.", "en": "I pushed the bicycle and walked home. All my books were soaked.", "estimatedMs": 5000 },
+        { "id": "s6", "te": "అమ్మ ఏమీ అనలేదు. వేడి వేడి పాలు ఇచ్చింది.", "roman": "Amma emee analedu. Vedi vedi paalu ichchindi.", "en": "My mother did not say a word. She gave me hot milk.", "estimatedMs": 3800 }
+      ]
+    },
+    {
+      "file": "answer-owner.mp3",
+      "use": "demo.story.questions[0].answer: her answer to 'Whose was the bicycle before?'",
+      "voice": "ammamma",
+      "estimatedMs": 8600,
+      "lines": [
+        { "id": "a1", "te": "అది పోస్ట్‌మాన్ గారి అమ్మాయిది.", "roman": "Adi postman gaari ammaayidi.", "en": "It belonged to the postman's daughter.", "estimatedMs": 2400, "note": "Fond, as if she can see her." },
+        { "id": "a2", "te": "ఆమె కాలేజీ కోసం పట్నం వెళ్ళిపోయింది.", "roman": "Aame college kosam patnam vellipoyindi.", "en": "She had gone to the city for college.", "estimatedMs": 2700 },
+        { "id": "a3", "te": "యాభై రూపాయలకి ఇచ్చేశారు.", "roman": "Yaabhai roopaayalaki ichcheshaaru.", "en": "They let us have it for fifty rupees.", "estimatedMs": 2500 }
+      ]
+    },
+    {
+      "file": "answer-feeling.mp3",
+      "use": "demo.story.questions[1].answer: her answer to 'Were you scared, walking home in the rain?'",
+      "voice": "ammamma",
+      "estimatedMs": 8800,
+      "lines": [
+        { "id": "b1", "te": "భయమా? లేదు.", "roman": "Bhayamaa? Ledu.", "en": "Scared? No.", "estimatedMs": 1900, "note": "A short laugh before 'ledu' is fine." },
+        { "id": "b2", "te": "లక్ష్మి నాతో పాటు నడిచింది.", "roman": "Lakshmi naato paatu nadichindi.", "en": "Lakshmi walked with me.", "estimatedMs": 2300 },
+        { "id": "b3", "te": "ఇద్దరం దారంతా పాటలు పాడుకుంటూ వచ్చాం.", "roman": "Iddaram daarantaa paatalu paadukuntu vachchaam.", "en": "The two of us sang songs all the way home.", "estimatedMs": 3400, "note": "Warmest line of the demo. Let it end softly." }
+      ]
+    },
+    {
+      "file": "q-owner-slow.mp3",
+      "use": "slow reading of question 1",
+      "voice": "learner",
+      "estimatedMs": 3600,
+      "lines": [
+        { "id": "q1", "te": "ఆ సైకిల్ ఇంతకు ముందు ఎవరిది, అమ్మమ్మా?", "roman": "Aa cycle intaku mundu evaridi, Ammamma?", "en": "Whose was the bicycle before it was yours, Ammamma?", "estimatedMs": 3200 }
+      ]
+    },
+    {
+      "file": "q-feeling-slow.mp3",
+      "use": "slow reading of question 2",
+      "voice": "learner",
+      "estimatedMs": 3800,
+      "lines": [
+        { "id": "q2", "te": "వానలో నడుస్తుంటే మీకు భయం వేసిందా?", "roman": "Vaanalo nadustunte meeku bhayam vesindaa?", "en": "Were you scared, walking home in the rain?", "estimatedMs": 3400 }
+      ]
+    },
+    {
+      "file": "q-next-slow.mp3",
+      "use": "slow reading of the next question worth asking",
+      "voice": "learner",
+      "estimatedMs": 3400,
+      "lines": [
+        { "id": "q3", "te": "ఆ సైకిల్ ఇప్పుడు ఎక్కడ ఉంది, అమ్మమ్మా?", "roman": "Aa cycle ippudu ekkada undi, Ammamma?", "en": "Where is that bicycle now, Ammamma?", "estimatedMs": 3000 }
+      ]
+    }
+  ]
+}
