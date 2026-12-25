@@ -1,0 +1,5 @@
+{
+  "about": "Pictures that belong to this demo's story. Change them with the story: motif is drawn on the bottom tier of her tiffin (bicycle or flowers); icons are the pictures on the question buttons, by question id (bicycle, rain or none).",
+  "motif": "bicycle",
+  "icons": { "owner": "bicycle", "feeling": "rain" }
+}

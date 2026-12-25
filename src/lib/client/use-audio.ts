@@ -7,12 +7,13 @@ export type AudioStatus = "idle" | "loading" | "playing" | "paused" | "ended" | 
 /**
  * One audio element for a whole page. Reusing it matters on phones: once a tap has let it play,
  * later clips on the same element can start without another tap.
+ * React state changes only when the status or clip changes; read the clock with `currentMs()` inside a frame.
+ * The element is never connected to Web Audio, which can silence playback on some iPhones.
  */
 export function useAudio() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const endRef = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<AudioStatus>("idle");
-  const [timeMs, setTimeMs] = useState(0);
   const [durationMs, setDurationMs] = useState<number | null>(null);
   const [src, setSrc] = useState<string | null>(null);
 
@@ -22,33 +23,21 @@ export function useAudio() {
       a.preload = "auto";
       a.addEventListener("ended", () => {
         setStatus("ended");
-        setTimeMs(a.duration * 1000 || 0);
-        endRef.current?.();
+        const done = endRef.current;
+        endRef.current = null;
+        done?.();
       });
-      a.addEventListener("error", () => setStatus("error"));
+      a.addEventListener("error", () => setStatus((s) => (s === "idle" ? s : "error")));
       a.addEventListener("loadedmetadata", () => setDurationMs(Number.isFinite(a.duration) ? a.duration * 1000 : null));
       audioRef.current = a;
     }
     return audioRef.current;
   }, []);
 
-  // Captions follow the audio clock every frame while playing; timeupdate alone is too coarse.
-  useEffect(() => {
-    if (status !== "playing") return;
-    let frame = 0;
-    const tick = () => {
-      const a = audioRef.current;
-      if (a) setTimeMs(a.currentTime * 1000);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [status]);
-
   useEffect(
     () => () => {
-      audioRef.current?.pause();
       endRef.current = null;
+      audioRef.current?.pause();
     },
     [],
   );
@@ -59,6 +48,7 @@ export function useAudio() {
       await a.play();
       setStatus("playing");
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
       setStatus(error instanceof DOMException && error.name === "NotAllowedError" ? "blocked" : "error");
     }
   }, [element]);
@@ -73,8 +63,11 @@ export function useAudio() {
         setSrc(url);
         setDurationMs(null);
       }
-      a.currentTime = (opts.fromMs ?? 0) / 1000;
-      setTimeMs(opts.fromMs ?? 0);
+      try {
+        a.currentTime = (opts.fromMs ?? 0) / 1000;
+      } catch {
+        // Not seekable yet; it starts from the beginning.
+      }
       setStatus("loading");
       await resume();
     },
@@ -92,5 +85,10 @@ export function useAudio() {
     setStatus("idle");
   }, []);
 
-  return { play, pause, resume, stop, status, timeMs, durationMs, src };
+  /** Where the current clip is, in ms. Cheap; call it every frame. */
+  const currentMs = useCallback(() => (audioRef.current ? audioRef.current.currentTime * 1000 : 0), []);
+
+  return { play, pause, resume, stop, status, durationMs, src, currentMs };
 }
+
+export type AudioPlayer = ReturnType<typeof useAudio>;

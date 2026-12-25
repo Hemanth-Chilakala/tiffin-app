@@ -1,35 +1,36 @@
-.wrap {
-  max-width: var(--column);
-  margin: 0 auto;
-  padding: 0.5rem 1.25rem 4rem;
+.rest {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 56px 7vw;
+  padding: clamp(48px, 10vh, 104px) var(--edge) calc(clamp(48px, 10vh, 104px) + var(--safe-b));
 }
 
-.wrap h1 {
-  font-size: clamp(1.9rem, 6vw, 2.6rem);
-}
-
-.wrap h2 {
-  margin-top: 2.25rem;
-  font-size: 1.35rem;
-}
-
-.lede {
-  font-size: 1.12rem;
+.rest section {
   max-width: 38rem;
 }
 
+.rest h2 {
+  font-weight: 800;
+  font-stretch: 108%;
+  font-size: clamp(1.875rem, 3.4vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.rest p,
 .list {
-  padding-left: 1.2rem;
+  margin-top: 20px;
+  font-size: 1.1875rem;
+  line-height: 1.5;
 }
 
-.list li {
-  margin-bottom: 0.6rem;
+.list dt {
+  font-weight: 800;
+  color: var(--pinkd);
 }
 
-.limit {
-  padding: 1rem 1.2rem;
-  border-left: 5px solid var(--ink);
-  background: var(--paper-deep);
-  border-radius: 0 12px 12px 0;
-  margin-bottom: 1rem;
+.list dd {
+  margin: 0 0 16px;
 }

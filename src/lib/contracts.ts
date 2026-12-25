@@ -69,7 +69,10 @@ export const Demo = z.object({
   voice: z.enum(["real_family_recording", "synthetic"]),
   opening: Answer,
   story: Story,
+  /** The next question worth asking when no question-specific one is given. */
   next: Question,
+  /** Optional: the next question after each question, keyed by that question's id. Falls back to `next`. */
+  nextAfter: z.record(z.string(), Question).optional(),
 });
 
 /** POST /api/stories  { inviteCode, elder } */

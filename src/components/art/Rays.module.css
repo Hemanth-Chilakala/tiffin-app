@@ -1,0 +1,22 @@
+.back {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ray {
+  fill: var(--ray);
+  transition: fill 0.6s;
+}
+
+.rain {
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.raining {
+  opacity: 1;
+}

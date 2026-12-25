@@ -2,12 +2,12 @@
   "voice": "synthetic",
   "opening": {
     "audioUrl": "/demo/opening.mp3",
-    "durationMs": 10800,
+    "durationMs": 11960,
     "segments": [
       {
         "id": "o1",
         "startMs": 400,
-        "endMs": 3000,
+        "endMs": 2530,
         "te": "ఆ రోజు వాన ఆగలేదు.",
         "en": "That day the rain would not stop.",
         "support": {
@@ -17,8 +17,8 @@
       },
       {
         "id": "o2",
-        "startMs": 3500,
-        "endMs": 7800,
+        "startMs": 3030,
+        "endMs": 8610,
         "te": "చైను జారిపోయింది, సైకిల్ తోసుకుంటూ ఇంటి దాకా నడిచాను.",
         "en": "The chain slipped off, and I pushed the bicycle all the way home.",
         "support": {
@@ -28,8 +28,8 @@
       },
       {
         "id": "o3",
-        "startMs": 8300,
-        "endMs": 10400,
+        "startMs": 9110,
+        "endMs": 11560,
         "te": "పుస్తకాలన్నీ తడిసిపోయాయి.",
         "en": "All my books were soaked.",
         "support": {
@@ -49,12 +49,12 @@
     "status": "ready",
     "failure": null,
     "audioUrl": "/demo/story.mp3",
-    "durationMs": 28800,
+    "durationMs": 33160,
     "segments": [
       {
         "id": "s1",
         "startMs": 400,
-        "endMs": 5200,
+        "endMs": 6960,
         "te": "నాకు పన్నెండేళ్ళప్పుడు, మా నాన్న నాకు ఒక పాత సైకిల్ కొనిచ్చారు.",
         "en": "When I was twelve, my father bought me an old bicycle.",
         "support": {
@@ -64,8 +64,8 @@
       },
       {
         "id": "s2",
-        "startMs": 5700,
-        "endMs": 10300,
+        "startMs": 7460,
+        "endMs": 12930,
         "te": "ఎరుపు రంగు, కానీ సగం రంగు పోయింది. బెల్లు మోగేది కాదు.",
         "en": "It was red, but half the paint had gone. The bell did not ring.",
         "support": {
@@ -75,8 +75,8 @@
       },
       {
         "id": "s3",
-        "startMs": 10800,
-        "endMs": 14800,
+        "startMs": 13430,
+        "endMs": 17800,
         "te": "ఒక రోజు బడి నుంచి వస్తుంటే, పెద్ద వాన పడింది.",
         "en": "One day, on my way back from school, it rained hard.",
         "support": {
@@ -86,8 +86,8 @@
       },
       {
         "id": "s4",
-        "startMs": 15300,
-        "endMs": 18600,
+        "startMs": 18300,
+        "endMs": 22050,
         "te": "చెరువు గట్టు దగ్గర చైను జారిపోయింది.",
         "en": "Near the bank of the lake, the chain slipped off.",
         "support": {
@@ -97,8 +97,8 @@
       },
       {
         "id": "s5",
-        "startMs": 19100,
-        "endMs": 24100,
+        "startMs": 22550,
+        "endMs": 28350,
         "te": "నేను సైకిల్ తోసుకుంటూ ఇంటికి నడిచాను. పుస్తకాలన్నీ తడిసిపోయాయి.",
         "en": "I pushed the bicycle and walked home. All my books were soaked.",
         "support": {
@@ -108,8 +108,8 @@
       },
       {
         "id": "s6",
-        "startMs": 24600,
-        "endMs": 28400,
+        "startMs": 28850,
+        "endMs": 32760,
         "te": "అమ్మ ఏమీ అనలేదు. వేడి వేడి పాలు ఇచ్చింది.",
         "en": "My mother did not say a word. She gave me hot milk.",
         "support": {
@@ -129,12 +129,12 @@
         "slowAudioUrl": "/demo/q-owner-slow.mp3",
         "answer": {
           "audioUrl": "/demo/answer-owner.mp3",
-          "durationMs": 9400,
+          "durationMs": 9530,
           "segments": [
             {
               "id": "a1",
               "startMs": 400,
-              "endMs": 2800,
+              "endMs": 2870,
               "te": "అది పోస్ట్‌మాన్ గారి అమ్మాయిది.",
               "en": "It belonged to the postman's daughter.",
               "support": {
@@ -144,8 +144,8 @@
             },
             {
               "id": "a2",
-              "startMs": 3300,
-              "endMs": 6000,
+              "startMs": 3370,
+              "endMs": 6570,
               "te": "ఆమె కాలేజీ కోసం పట్నం వెళ్ళిపోయింది.",
               "en": "She had gone to the city for college.",
               "support": {
@@ -155,8 +155,8 @@
             },
             {
               "id": "a3",
-              "startMs": 6500,
-              "endMs": 9000,
+              "startMs": 7070,
+              "endMs": 9130,
               "te": "యాభై రూపాయలకి ఇచ్చేశారు.",
               "en": "They let us have it for fifty rupees.",
               "support": {
@@ -177,12 +177,12 @@
         "slowAudioUrl": "/demo/q-feeling-slow.mp3",
         "answer": {
           "audioUrl": "/demo/answer-feeling.mp3",
-          "durationMs": 9400,
+          "durationMs": 9760,
           "segments": [
             {
               "id": "b1",
               "startMs": 400,
-              "endMs": 2300,
+              "endMs": 2260,
               "te": "భయమా? లేదు.",
               "en": "Scared? No.",
               "support": {
@@ -192,8 +192,8 @@
             },
             {
               "id": "b2",
-              "startMs": 2800,
-              "endMs": 5100,
+              "startMs": 2760,
+              "endMs": 5040,
               "te": "లక్ష్మి నాతో పాటు నడిచింది.",
               "en": "Lakshmi walked with me.",
               "support": {
@@ -203,8 +203,8 @@
             },
             {
               "id": "b3",
-              "startMs": 5600,
-              "endMs": 9000,
+              "startMs": 5540,
+              "endMs": 9360,
               "te": "ఇద్దరం దారంతా పాటలు పాడుకుంటూ వచ్చాం.",
               "en": "The two of us sang songs all the way home.",
               "support": {
@@ -227,5 +227,27 @@
     "whyEn": "Nobody has said what became of it.",
     "slowAudioUrl": "/demo/q-next-slow.mp3",
     "answer": null
+  },
+  "nextAfter": {
+    "owner": {
+      "id": "next-owner",
+      "te": "ఆ పోస్ట్‌మాన్ గారి అమ్మాయిని మళ్ళీ ఎప్పుడైనా చూశారా?",
+      "roman": "Aa postman gaari ammaayini malli eppudainaa choosaaraa?",
+      "en": "Did you ever see the postman's daughter again?",
+      "segmentId": "s1",
+      "whyEn": "She said who had the bicycle, not what became of her.",
+      "slowAudioUrl": null,
+      "answer": null
+    },
+    "feeling": {
+      "id": "next-feeling",
+      "te": "మీరు, లక్ష్మి ఏ పాటలు పాడుకున్నారు?",
+      "roman": "Meeru, Lakshmi e paatalu paadukunnaaru?",
+      "en": "Which songs did you and Lakshmi sing?",
+      "segmentId": "s5",
+      "whyEn": "She said they sang all the way home, not which songs.",
+      "slowAudioUrl": null,
+      "answer": null
+    }
   }
 }

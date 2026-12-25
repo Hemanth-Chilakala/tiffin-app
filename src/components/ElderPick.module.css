@@ -1,0 +1,13 @@
+.pick {
+  --carrier: min(80vw, 45vh);
+}
+
+@media (min-width: 761px) and (min-aspect-ratio: 901/1000) {
+  .pick {
+    --carrier: min(33vw, 58vh);
+  }
+}
+
+.own {
+  max-width: 34rem;
+}

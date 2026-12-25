@@ -113,6 +113,8 @@ export function useElderRecorder(storyId: string) {
     onPlaybackEnded: () => setPlaying(false),
     start,
     stop: () => void stop(false),
+    /** Her loudness 0 to 1 while recording; call it inside a frame. */
+    level: () => recRef.current?.level() ?? 0,
     send,
     togglePlay,
   };

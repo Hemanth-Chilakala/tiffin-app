@@ -8,9 +8,5 @@ export const metadata = {
 
 export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return (
-    <main>
-      <ElderRecorder storyId={id} />
-    </main>
-  );
+  return <ElderRecorder storyId={id} />;
 }

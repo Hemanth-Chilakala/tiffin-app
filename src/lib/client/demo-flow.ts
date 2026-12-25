@@ -1,14 +1,15 @@
+import type { Demo, Question } from "../contracts";
+
 /**
- * The judge demo, one tier of the tiffin per step:
- * hear her -> choose a question -> say it (or tap through) -> her answer -> the next question, ending on her voice.
+ * The judge demo, one full screen per step:
+ * open -> hear her (captions follow her voice) -> pick a question -> say it (or skip) -> her answer -> the next question.
+ * Her answer plays to the end before the final screen, so the demo ends on her voice.
  */
 export type DemoStep = "closed" | "opening" | "choose" | "say" | "answer" | "end";
 
 export type DemoState = {
   step: DemoStep;
   questionId: string | null;
-  /** The next question appears while her answer is still finishing, so the demo ends on her voice. */
-  nextShown: boolean;
   /** Question ids already heard, so the end can offer the other one. */
   heard: string[];
 };
@@ -18,16 +19,20 @@ export type DemoEvent =
   | { type: "opening_done" }
   | { type: "choose"; questionId: string }
   | { type: "hear_answer" }
-  | { type: "answer_tail" }
   | { type: "answer_done" }
   | { type: "try_other"; questionId: string };
 
-export const initialDemo: DemoState = { step: "closed", questionId: null, nextShown: false, heard: [] };
+export const initialDemo: DemoState = { step: "closed", questionId: null, heard: [] };
 
-/** The next question shows this long before her answer ends. */
-export const NEXT_LEAD_MS = 2500;
-
-export const STEP_ORDER: readonly DemoStep[] = ["closed", "opening", "choose", "say", "answer", "end"];
+/** The names the design uses for each screen, also used as the scene's data attribute. */
+export const SCENE: Record<DemoStep, "open" | "hear" | "pick" | "say" | "ans" | "next"> = {
+  closed: "open",
+  opening: "hear",
+  choose: "pick",
+  say: "say",
+  answer: "ans",
+  end: "next",
+};
 
 export function demoReducer(state: DemoState, event: DemoEvent): DemoState {
   switch (event.type) {
@@ -39,27 +44,18 @@ export function demoReducer(state: DemoState, event: DemoEvent): DemoState {
       return state.step === "choose" ? { ...state, step: "say", questionId: event.questionId } : state;
     case "hear_answer":
       return state.step === "say" && state.questionId
-        ? { ...state, step: "answer", nextShown: false, heard: addOnce(state.heard, state.questionId) }
+        ? { ...state, step: "answer", heard: addOnce(state.heard, state.questionId) }
         : state;
-    case "answer_tail":
-      return state.step === "answer" ? { ...state, nextShown: true } : state;
     case "answer_done":
-      return state.step === "answer" ? { ...state, step: "end", nextShown: true } : state;
+      return state.step === "answer" ? { ...state, step: "end" } : state;
     case "try_other":
-      return state.step === "end" && event.questionId !== state.questionId
-        ? { ...state, step: "say", questionId: event.questionId, nextShown: false }
-        : state;
+      return state.step === "end" && event.questionId !== state.questionId ? { ...state, step: "say", questionId: event.questionId } : state;
   }
 }
 
-/** Whether a tier has been reached, for drawing the carrier open up to the current step. */
-export function isReached(state: DemoState, step: DemoStep): boolean {
-  return STEP_ORDER.indexOf(state.step) >= STEP_ORDER.indexOf(step);
-}
-
-/** When to reveal the next question during an answer of `durationMs`. */
-export function nextRevealMs(durationMs: number): number {
-  return Math.max(0, durationMs - NEXT_LEAD_MS);
+/** The next question worth asking after `questionId`: its own if the demo has one, otherwise the shared one. */
+export function nextQuestionFor(demo: Demo, questionId: string | null): Question {
+  return (questionId ? demo.nextAfter?.[questionId] : undefined) ?? demo.next;
 }
 
 function addOnce(list: string[], id: string): string[] {

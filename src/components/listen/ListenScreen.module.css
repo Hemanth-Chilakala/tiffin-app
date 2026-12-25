@@ -1,118 +1,119 @@
-.wrap {
-  max-width: var(--column);
-  margin: 0 auto;
-  padding: 0.5rem 1.25rem 4rem;
-  min-height: 60vh;
+/* The tiffin is the control: big enough for a thumb, always on screen. */
+.carrier {
+  --carrier: min(84vw, 48vh);
 }
 
-.intro h1 {
-  font-size: clamp(1.9rem, 6vw, 2.6rem);
+.working {
+  --carrier: min(80vw, 45vh);
 }
 
-.intro p {
-  max-width: 36rem;
+@media (min-width: 761px) and (min-aspect-ratio: 901/1000) {
+  .carrier {
+    --carrier: min(33vw, 62vh);
+  }
+  .working {
+    --carrier: min(34vw, 66vh);
+  }
 }
 
-.setup {
-  margin: 1.5rem 0;
-  padding: 1.25rem;
-  border-radius: var(--radius);
-  background: #fbf6ee;
-  border: 1px solid var(--paper-edge);
+/* Short phones: the question matters more than the bottom tier. */
+@media (max-width: 760px) and (max-height: 700px) {
+  .working {
+    --carrier: min(72vw, 40vh);
+  }
+  .working > :last-child {
+    display: none;
+  }
+  .result :global(.big) {
+    font-size: 1.75rem;
+  }
+  .heard {
+    margin-top: 0.6rem;
+  }
 }
 
-.setup h2 {
-  font-size: 1.3rem;
-}
-
-.who {
-  text-align: center;
-  margin: 1.5rem 0 1.25rem;
-}
-
-.help {
-  text-align: center;
-  min-height: 1.6em;
-  margin: 1.1rem 0 1.5rem;
-  color: var(--ink-soft);
-}
-
-.warn {
-  color: var(--kumkum);
-  font-weight: 700;
-}
-
-.result {
-  min-height: 4rem;
-  outline: none;
-}
-
-.result:focus,
+.result,
 .result:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
-.stale {
-  opacity: 0.45;
+.te {
+  display: block;
+  margin-top: 4px;
 }
 
-.kicker {
-  margin: 0 0 0.35rem !important;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
+.change {
+  text-decoration: underline;
+  text-decoration-color: var(--mari);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
 }
 
-.ask {
-  padding: 1.25rem 1.25rem 1.4rem;
-  border-radius: var(--radius);
-  background: #fffaf0;
-  border: 2px solid var(--turmeric);
-  margin-bottom: 1.25rem;
+.clock {
+  margin-top: 0.4em;
+  font-weight: 800;
+  font-size: clamp(1.75rem, min(4vw, 7vh), 3.5rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
+/* What was heard: there to glance at, never competing with the question. */
 .heard {
-  padding: 0 0.25rem;
+  margin-top: 1.4rem;
+  padding-left: 14px;
+  border-left: 5px solid var(--mari);
+  max-width: 36rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
 }
 
-.heard p {
-  margin: 0 0 0.35rem;
+.note,
+.off {
+  margin-top: 1.25rem;
+}
+
+.off {
+  font-size: 1.0625rem;
+}
+
+/* Test mode is a tool for the tester: plain, on milk, below the screen. */
+.test {
+  position: relative;
+  z-index: 3;
+  padding: 28px var(--edge) 40px;
+  background: var(--milk);
+  color: var(--aub);
+  font-size: 1rem;
+  line-height: 1.45;
 }
 
 .audio {
-  margin: 2.5rem 0 0;
-  padding: 1rem 1.25rem 1.1rem;
-  border: 1px solid var(--paper-edge);
-  border-radius: var(--radius);
+  border: 2px solid var(--aub);
+  padding: 12px 14px;
+  margin-bottom: 16px;
 }
 
 .audio legend {
-  padding: 0 0.4rem;
-  font-weight: 700;
+  font-weight: 800;
+  padding: 0 6px;
+}
+
+.audio p {
+  margin: 6px 0;
 }
 
 .choice {
   display: flex;
-  gap: 0.6rem;
+  gap: 10px;
   align-items: flex-start;
   min-height: 44px;
-  padding: 0.35rem 0;
-  cursor: pointer;
+  padding: 6px 0;
 }
 
 .choice input {
   width: 22px;
   height: 22px;
-  margin-top: 0.15rem;
-  accent-color: var(--kumkum);
   flex: none;
-}
-
-.micOn {
-  margin-top: 2rem;
-  text-align: center;
-  font-size: 0.95rem;
-  color: var(--ink-soft);
+  accent-color: var(--pink);
 }

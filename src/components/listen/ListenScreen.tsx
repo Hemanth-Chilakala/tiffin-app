@@ -1,181 +1,222 @@
 "use client";
 
 import { useRef } from "react";
-import type { HoldOutcome } from "@/lib/client/hold-machine";
+import type { HoldOutcome, HoldPhase } from "@/lib/client/hold-machine";
 import { useHoldToListen } from "@/lib/client/hooks/use-hold-to-listen";
-import { ElderName } from "../ElderName";
-import { PhraseView } from "../PhraseView";
-import { HoldButton } from "./HoldButton";
+import { captionSize, sayLineSize } from "@/lib/client/text-fit";
+import { Carrier } from "../art/Carrier";
+import { LidButton, type LidHandle } from "../art/LidButton";
+import { ElderPick, OwnName, useElderPick } from "../ElderPick";
+import { Scene } from "../Scene";
 import { TestPanel } from "./TestPanel";
 import styles from "./ListenScreen.module.css";
 
+function lidLabel(phase: HoldPhase): string {
+  switch (phase) {
+    case "off":
+    case "ready":
+      return "Hold";
+    case "asking":
+      return "Allow the microphone";
+    case "recording":
+      return "Listening";
+    case "sending":
+      return "One moment";
+  }
+}
+
+const ONLY_WHILE_HELD =
+  "Nothing is heard unless the button is held. Each clip is sent to Sarvam, a speech company, to be processed, and Sarvam may keep it for some time.";
+
+/** During a call: hold the tiffin's lid while they speak, let go, and the question to ask fills the screen. */
 export function ListenScreen() {
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const lid = useRef<LidHandle | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const l = useHoldToListen({
-    onLevel: (level) => buttonRef.current?.style.setProperty("--level", level.toFixed(3)),
+    onLevel: (level) => lid.current?.level(level),
     onResult: () => resultRef.current?.focus({ preventScroll: true }),
   });
-  const { state } = l;
+  const pick = useElderPick(l.saveElder);
+  const { phase } = l.state;
+  const busy = phase === "recording" || phase === "sending";
 
-  if (!l.loaded) return <div className={styles.wrap} />;
+  if (!l.loaded) return <Scene theme="pea">{null}</Scene>;
 
-  const recording = state.phase === "recording";
+  if (!l.told)
+    return (
+      <Scene theme="pea" figure={<Carrier className={styles.carrier} tiers={[{ key: "a", colour: "pink" }, { key: "b", colour: "aub" }]} />}>
+        <h1 className="big">Before the first call</h1>
+        <p className="mid">
+          Tell the person you are calling that Tiffin will hear short parts of the call while you hold the button. Those clips are sent to Sarvam, a speech company, to be written down and translated, and Sarvam may keep them for some time.
+        </p>
+        <p className="mid">If they would rather not, do not use this during the call.</p>
+        <button type="button" className="tier go" onClick={l.confirmTold}>
+          <b>I have told them</b>
+        </button>
+      </Scene>
+    );
+
+  if (!l.elder || l.editingElder)
+    return (
+      <Scene theme="pea" figure={pick.own ? undefined : <ElderPick pick={pick} />}>
+        {pick.own ? (
+          <OwnName pick={pick} submitLabel="Start" />
+        ) : (
+          <>
+            <h1 className="big">Who are you calling?</h1>
+            <button type="button" className="txt" onClick={pick.openOwn}>
+              Someone else
+            </button>
+          </>
+        )}
+      </Scene>
+    );
+
+  const name = l.elder.roman;
+  // Her turn is green, as in the demo; your turn, with the question to say, is aubergine.
+  const yours = !busy && l.state.outcome?.kind === "question";
 
   return (
-    <div className={styles.wrap}>
-      <div className={styles.intro}>
-        <h1>During a call</h1>
-        <p>Put the call on speaker, with the phone beside this screen. Hold the button while she speaks and let go when she stops. You get one question to ask back.</p>
-        <p className="small muted">
-          Nothing is heard unless the button is held. Each clip is sent to Sarvam, a speech company, to be processed, and Sarvam may keep it for some time.
-        </p>
-      </div>
-
-      {!l.told ? (
-        <div className={styles.setup}>
-          <h2>Before the first call</h2>
-          <p>
-            Tell the person you are calling that Tiffin will hear short parts of the call while you hold the button. Those clips are sent to Sarvam, a speech company, to be written down and translated, and Sarvam may keep them for some time.
-          </p>
-          <p>If they would rather not, do not use this during the call.</p>
-          <button
-            type="button"
-            className="btn"
-            onClick={l.confirmTold}
-          >
-            I have told them
-          </button>
+    <>
+      <Scene
+        fixed
+        theme={yours ? "aub" : phase === "recording" ? "brick" : "pea"}
+        bar={ONLY_WHILE_HELD}
+        figure={
+          <Carrier
+            className={`${styles.carrier} ${styles.working}`}
+            top={
+              <LidButton
+                ref={lid}
+                mode="hold"
+                label={lidLabel(phase)}
+                ariaLabel={phase === "recording" ? `Let go when ${name} stops` : `Hold while ${name} speaks`}
+                active={phase === "recording"}
+                disabled={phase === "sending"}
+                onPress={l.press}
+                onRelease={l.release}
+              />
+            }
+            tiers={[
+              { key: "who", colour: "pea", te: l.elder.te, label: <span className={styles.change}>change</span>, onClick: l.startEditingElder, disabled: busy, ariaLabel: `Talking with ${name}. Change` },
+              { key: "flowers", colour: yours ? "brick" : "aub" },
+            ]}
+          />
+        }
+      >
+        <div ref={resultRef} tabIndex={-1} className={styles.result} aria-live="polite">
+          {phase === "recording" ? (
+            <>
+              <h1 className="big">Let go when {name} stops.</h1>
+              <p className={styles.clock}>{l.secondsLeft !== null ? `${l.secondsLeft} seconds left` : `${Math.floor(l.elapsedMs / 1000)} s`}</p>
+            </>
+          ) : phase === "sending" ? (
+            <h1 className="big">Finding a question.</h1>
+          ) : (
+            <Outcome outcome={l.state.outcome} capped={l.state.capped} name={name} onRetry={l.retry} />
+          )}
         </div>
-      ) : !l.elder || l.editingElder ? (
-        <div className={styles.setup}>
-          <h2>Who are you talking to?</h2>
-          <ElderName initial={l.elder} onSave={l.saveElder} submitLabel="Start" />
-        </div>
-      ) : (
-        <>
-          <p className={styles.who}>
-            Talking with <strong>{l.elder.roman}</strong> <span lang="te">({l.elder.te})</span>{" "}
-            <button type="button" className="btn-plain" onClick={l.startEditingElder} disabled={state.phase === "recording" || state.phase === "sending"}>
-              change
-            </button>
-          </p>
-
-          <HoldButton ref={buttonRef} phase={state.phase} name={l.elder.roman} onPress={l.press} onRelease={l.release} />
-
-          <p id="hold-help" className={styles.help}>
-            {recording ? (
-              <span className={l.secondsLeft !== null ? styles.warn : undefined}>
-                {l.secondsLeft !== null ? `${l.secondsLeft} seconds left. It stops at 30.` : `${(l.elapsedMs / 1000).toFixed(0)} s of 30`}
-              </span>
-            ) : (
-              "Press and hold with a finger, the mouse, or the space bar."
-            )}
-          </p>
-
-          <div ref={resultRef} tabIndex={-1} className={styles.result} aria-live="polite">
-            <Outcome outcome={state.outcome} capped={state.capped} busy={state.phase === "recording" || state.phase === "sending"} onRetry={l.retry} />
-          </div>
-        </>
-      )}
-
-      {l.applied && !l.testMode ? (
-        <p className={styles.micOn}>
-          Microphone on.{" "}
-          <button type="button" className="btn-plain" onClick={l.closeMic} disabled={state.phase === "recording" || state.phase === "sending"}>
-            Turn it off
+        {l.applied && !busy && !yours ? (
+          <button type="button" className={`txt ${styles.off}`} onClick={l.closeMic}>
+            Turn the microphone off
           </button>
-        </p>
-      ) : null}
+        ) : null}
+      </Scene>
 
       {l.testMode ? (
-        <fieldset className={styles.audio}>
-          <legend>Microphone sound</legend>
-          <p className="small muted">If her voice comes through a phone on speaker, try both and keep the one that hears her better.</p>
-          {(["default", "off"] as const).map((m) => (
-            <label key={m} className={styles.choice}>
-              <input type="radio" name="mode" value={m} checked={l.mode === m} onChange={() => l.changeMode(m)} disabled={state.phase === "recording" || state.phase === "sending"} />
-              <span>
-                {m === "default" ? "Browser default" : "Echo cancellation, noise suppression and gain control all off"}
-              </span>
-            </label>
-          ))}
-          <p className="small">
-            <strong>What the browser applied:</strong> {l.applied ? l.appliedText : "shown once the microphone is on"}
-          </p>
-          {l.applied ? (
-            <button type="button" className="btn-plain small" onClick={l.closeMic} disabled={state.phase === "recording" || state.phase === "sending"}>
-              Turn the microphone off
-            </button>
-          ) : null}
-        </fieldset>
+        <section className={styles.test} aria-label="Test panel">
+          <fieldset className={styles.audio}>
+            <legend>Microphone sound</legend>
+            <p>If her voice comes through a phone on speaker, try both and keep the one that hears her better.</p>
+            {(["default", "off"] as const).map((m) => (
+              <label key={m} className={styles.choice}>
+                <input type="radio" name="mode" value={m} checked={l.mode === m} onChange={() => l.changeMode(m)} disabled={busy} />
+                <span>{m === "default" ? "Browser default" : "Echo cancellation, noise suppression and gain control all off"}</span>
+              </label>
+            ))}
+            <p>
+              <strong>What the browser applied:</strong> {l.applied ? l.appliedText : "shown once the microphone is on"}
+            </p>
+          </fieldset>
+          <TestPanel turns={l.turns} onMark={l.mark} onClear={l.clearTurns} settings={l.appliedText} mode={l.modeName} />
+        </section>
       ) : null}
-
-      {l.testMode ? (
-        <TestPanel turns={l.turns} onMark={l.mark} onClear={l.clearTurns} settings={l.appliedText} mode={l.modeName} />
-      ) : null}
-    </div>
+    </>
   );
 }
 
-function Outcome({ outcome, capped, busy, onRetry }: { outcome: HoldOutcome | null; capped: boolean; busy: boolean; onRetry: () => void }) {
-  if (!outcome) return null;
-  // While a new turn is under way, only an earlier question stays on screen, faded.
-  if (busy && outcome.kind !== "question" && outcome.kind !== "no_question") return null;
-  const cappedNote = capped ? <p className="note small">It stopped at 30 seconds and used what it had.</p> : null;
+function Outcome({ outcome, capped, name, onRetry }: { outcome: HoldOutcome | null; capped: boolean; name: string; onRetry: () => void }) {
+  const cappedNote = capped ? <p className={`sm ${styles.note}`}>It stopped after about 30 seconds and used what it had.</p> : null;
+  if (!outcome)
+    return (
+      <>
+        <h1 className="big">Hold the lid while {name} talks.</h1>
+        <p className="mid">Put the call on speaker, next to this screen. Let go when {name} stops, and you get one question to ask back.</p>
+      </>
+    );
   switch (outcome.kind) {
     case "question":
     case "no_question": {
       const r = outcome.response;
       return (
-        <div className={busy ? styles.stale : undefined}>
-          {cappedNote}
+        <>
           {outcome.kind === "question" && r.question ? (
-            <div className={styles.ask}>
-              <p className={styles.kicker}>You could ask</p>
-              <PhraseView phrase={r.question} />
-            </div>
+            <>
+              <h1 className="big" data-size={sayLineSize(r.question.roman)}>
+                {r.question.roman}
+              </h1>
+              <p className="mid">
+                {r.question.en}
+                <span className={`te ${styles.te}`} lang="te">
+                  {r.question.te}
+                </span>
+              </p>
+            </>
           ) : (
-            <p className="note">Tiffin heard her, but no question it found passed its checks, so it is showing none. Let her say a little more and try again.</p>
+            <h1 className="big" data-size="s">
+              No question passed its checks. Let {name} say a little more.
+            </h1>
           )}
           <div className={styles.heard}>
-            <p className={styles.kicker}>What Tiffin understood her to say</p>
-            <p>{r.heardEn ?? "No English meaning for this one."}</p>
-            <p lang="te" className="small">
-              {r.heardTe}
+            {r.support.status === "listen" ? <p>This meaning may be wrong. Trust what you heard.</p> : null}
+            <p>
+              {name} said: {r.heardEn ?? "no English meaning for this one."}
             </p>
-            {r.support.status === "listen" ? (
-              <p className="small muted">This meaning may be wrong. Trust what you heard from her.</p>
-            ) : null}
           </div>
-        </div>
+          {cappedNote}
+        </>
       );
     }
     case "no_speech":
-      return <p className="note">No speech came through. Check the phone is on speaker and close to this screen, then hold again while she speaks.</p>;
+      return <Say text="No speech came through." more="Check the phone is on speaker and close to this screen, then hold again." />;
     case "too_short":
-      return <p className="note">That was very short. Keep holding until she finishes her sentence.</p>;
+      return <Say text="That was very short." more={`Keep holding until ${name} finishes the sentence.`} />;
     case "denied":
-      return (
-        <div className="note note-bad">
-          <p>The microphone is blocked for this page.</p>
-          <p className="small" style={{ margin: 0 }}>
-            Allow it from the lock or settings icon next to the address bar, then press the button again.
-          </p>
-        </div>
-      );
+      return <Say text="The microphone is blocked." more="Allow it from the lock or settings icon next to the address bar, then hold the lid again." />;
     case "no_mic":
-      return <p className="note note-bad">{outcome.message}</p>;
+      return <Say text={outcome.message} />;
     case "failed":
       return (
-        <div className="note note-bad">
-          <p>{outcome.message}</p>
+        <>
+          <Say text={outcome.message} />
           {outcome.retryable ? (
-            <button type="button" className="btn btn-quiet" onClick={onRetry}>
+            <button type="button" className="txt" onClick={onRetry}>
               Send that clip again
             </button>
           ) : null}
-        </div>
+          {cappedNote}
+        </>
       );
   }
+}
+
+function Say({ text, more }: { text: string; more?: string }) {
+  return (
+    <>
+      <h1 className="big" data-size={captionSize(text)}>
+        {text}
+      </h1>
+      {more ? <p className="mid">{more}</p> : null}
+    </>
+  );
 }

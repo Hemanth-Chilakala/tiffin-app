@@ -1,0 +1,133 @@
+/* Everything is sized from the carrier's own width, so it keeps its shape at any size. */
+.carrier {
+  position: relative;
+  width: var(--carrier, min(84vw, 340px));
+  container-type: inline-size;
+}
+
+.handle {
+  position: absolute;
+  inset: 0;
+  border: 4.6cqw solid var(--handle, var(--aub));
+  border-bottom: 0;
+  border-radius: 15cqw 15cqw 0 0;
+}
+
+.handle::before {
+  content: "";
+  position: absolute;
+  top: -6.4cqw;
+  left: 50%;
+  width: 30cqw;
+  height: 8.4cqw;
+  margin-left: -15cqw;
+  border-radius: 4.2cqw;
+  background: var(--ver);
+}
+
+/* The lid as a button. Its drawing has a little air under the rim, taken back here. */
+.button {
+  position: relative;
+  z-index: 1;
+  width: 84cqw;
+  margin: 0 auto -3.2cqw;
+  padding-top: 20cqw;
+}
+
+.button > button {
+  width: 100%;
+}
+
+.closed {
+  position: relative;
+  width: 82cqw;
+  margin: 0 auto;
+  padding-top: 13cqw;
+}
+
+.closed svg {
+  display: block;
+  width: 100%;
+}
+
+.tier {
+  --c: var(--pink);
+  --d: var(--pinkd);
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 78cqw;
+  min-height: 25cqw;
+  margin: 2.6cqw auto 0;
+  padding: 4.4cqw 5cqw 2.4cqw;
+  border-radius: 0 0 7cqw 7cqw;
+  background: linear-gradient(94deg, var(--c) 86%, var(--d) 86.3%);
+  color: #fff;
+  text-align: center;
+}
+
+/* The milk rim. */
+.tier::before {
+  content: "";
+  position: absolute;
+  left: -2.6cqw;
+  right: -2.6cqw;
+  top: -2.6cqw;
+  height: 5.2cqw;
+  border-radius: 2.6cqw;
+  background: linear-gradient(94deg, var(--milk) 85%, #e6cf9d 85.3%);
+}
+
+.pink { --c: var(--pink); --d: var(--pinkd); }
+.pea { --c: #0a7a6e; --d: #005a51; }
+.aub { --c: var(--aub); --d: #1a0520; }
+.brick { --c: var(--brick); --d: #8f2207; }
+.mari { --c: var(--mari); --d: var(--marid); color: var(--aub); }
+
+.painted {
+  min-height: 21cqw;
+}
+
+.painted svg {
+  width: 56cqw;
+  height: 11.2cqw;
+}
+
+.te {
+  font-weight: 800;
+  font-size: 12.4cqw;
+  line-height: 1.18;
+  white-space: nowrap;
+}
+
+.te[data-long] {
+  font-size: 8.6cqw;
+}
+
+.label {
+  font-weight: 700;
+  font-size: max(1rem, 5.2cqw);
+  line-height: 1.25;
+}
+
+.press {
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.press:hover:not(:disabled) {
+  transform: translateX(-2.4cqw);
+}
+
+.press:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.press:focus-visible {
+  z-index: 2;
+  border-radius: 0 0 7cqw 7cqw;
+}
+
+.press:disabled {
+  cursor: default;
+}

@@ -1,203 +1,236 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Demo, Question } from "@/lib/contracts";
-import { isReached } from "@/lib/client/demo-flow";
 import { useDemo } from "@/lib/client/hooks/use-demo";
-import { CaptionLines } from "../CaptionLines";
-import { Carrier } from "../Carrier";
-import { PhraseView } from "../PhraseView";
-import { PracticeBox } from "../PracticeBox";
-import { Tier } from "../Tier";
-import { VoiceLabel } from "../VoiceLabel";
+import { useHerMotion, type Mood } from "@/lib/client/hooks/use-her-motion";
+import { usePractice } from "@/lib/client/hooks/use-practice";
+import { useFrame } from "@/lib/client/frame-loop";
+import { captionSize, sayLineSize } from "@/lib/client/text-fit";
+import { iconMarkup, type Icon, type Motif } from "../art/art";
+import { Her } from "../art/Her";
+import { LidButton, type LidHandle } from "../art/LidButton";
+import { Rays } from "../art/Rays";
+import { VoiceBar } from "../VoiceBar";
 import styles from "./DemoExperience.module.css";
 
-const TIERS = 5;
+type Art = { motif: Motif; icons: Record<string, Icon> };
 
-export function DemoExperience({ demo }: { demo: Demo }) {
+const THEME = { open: "mari", hear: "pea", pick: "mari", say: "aub", ans: "brick", next: "mari" } as const;
+const MOOD: Record<keyof typeof THEME, Mood> = { open: "rest", hear: "talk", pick: "curious", say: "listen", ans: "talk", next: "rest" };
+const QUESTION_COLOURS = ["var(--pink)", "var(--pea)"];
+
+export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
   const d = useDemo(demo);
-  const { state, audio, question, answer, other, reachedCount } = d;
-  const tierRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const herRef = useRef<SVGSVGElement | null>(null);
+  const headingRef = useRef<HTMLElement | null>(null);
+  const [wide, setWide] = useState(true);
   const name = demo.story.elder.roman;
+  const scene = d.scene;
 
-  // Each new tier slides into view as it opens.
-  const reveal = useCallback((key: string) => {
-    requestAnimationFrame(() => {
-      const el = tierRefs.current[key];
-      if (!el) return;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    });
+  useEffect(() => {
+    const m = window.matchMedia("(min-width: 761px)");
+    const set = () => setWide(m.matches);
+    set();
+    m.addEventListener("change", set);
+    return () => m.removeEventListener("change", set);
   }, []);
 
-  useEffect(() => {
-    if (state.step !== "closed") reveal(state.step === "end" ? "answer" : state.step);
-  }, [state.step, reveal]);
+  useHerMotion(herRef, { mood: MOOD[scene], open: scene !== "open" && scene !== "next", levelRef: d.levelRef, wide });
 
+  // Each new screen takes the focus, so keyboard and screen reader users start at its words.
+  const first = useRef(true);
   useEffect(() => {
-    if (state.nextShown && state.step === "answer") reveal("next");
-  }, [state.nextShown, state.step, reveal]);
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    headingRef.current?.focus({ preventScroll: true });
+  }, [scene, d.state.questionId]);
 
-  const closed = state.step === "closed";
+  const practiceLive = scene === "say" && d.live;
 
   return (
-    <div className={[styles.demo, closed ? styles.isClosed : styles.isOpen].join(" ")}>
-      <div className={styles.labelBar}>
-        <VoiceLabel voice={demo.voice} />
-      </div>
-
-      <div className={styles.layout}>
-        <aside className={styles.side}>
-          <div className={styles.carrierWrap}>
-            <Carrier tiers={TIERS} reached={reachedCount} open={!closed} width={closed ? 260 : 170} title={`Tiffin carrier, ${reachedCount} of ${TIERS} tiers open`} />
-          </div>
-        </aside>
-
-        <div className={styles.main}>
-          <header className={styles.hero}>
-            <p className={styles.kicker}>Try a conversation with {name}</p>
-            <h1 className={styles.title}>
-              {name} told a story in Telugu. <em>Ask her what happened next.</em>
-            </h1>
-            {closed ? (
-              <>
-                <p className={styles.lede}>
-                  Hear her, choose a question, and hear what she said back. About 30 seconds, with English captions. No sign-up, no microphone needed.
-                </p>
-                <button type="button" className={`btn ${styles.start}`} onClick={d.open}>
-                  Hear {name}
-                </button>
-              </>
-            ) : null}
-          </header>
-
-          {isReached(state, "opening") ? (
-            <div ref={(el) => void (tierRefs.current.opening = el)} className={styles.anchor}>
-              <Tier n={1} label={`${name} remembers`} current={state.step === "opening"}>
-                <CaptionLines
-                  segments={demo.opening.segments}
-                  timeMs={d.clipTime(demo.opening)}
-                  onSeek={d.seekOpening}
-                  reveal={state.step === "opening" ? "started" : "all"}
-                  label={`What ${name} says`}
-                />
-                <PlayerNote status={audio.status} active={audio.src === demo.opening.audioUrl} onResume={() => void audio.resume()} />
-                {state.step === "opening" ? (
-                  <button type="button" className="btn-plain small" onClick={d.skipOpening}>
-                    Skip to the questions
-                  </button>
-                ) : null}
-              </Tier>
-            </div>
+    <div className={styles.scene} data-theme={THEME[scene]} data-s={scene}>
+      <Rays rain={scene === "hear"} />
+      <p className="brand">Tiffin</p>
+      <main className={styles.main}>
+        <section key={`${scene}-${d.state.questionId ?? ""}`} className={styles.st}>
+          {scene === "open" ? (
+            <>
+              <h1 className="big" ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
+                {name} has a story for you.
+              </h1>
+              <p className="mid">It is in Telugu. You will still know what to ask her.</p>
+              <button type="button" className="tier go" style={{ ["--c" as string]: "var(--pink)" }} onClick={d.open}>
+                <svg viewBox="0 0 26 30" aria-hidden="true">
+                  <path d="M3 2 25 15 3 28z" fill="#fff4d9" />
+                </svg>
+                <b>Open it</b>
+              </button>
+            </>
           ) : null}
 
-          {isReached(state, "choose") ? (
-            <div ref={(el) => void (tierRefs.current.choose = el)} className={styles.anchor}>
-              <Tier n={2} label="What would you ask her?" current={state.step === "choose"}>
-                <p className="muted">She left two things open. Pick the one you really want to know.</p>
-                <div className={styles.choices}>
-                  {demo.story.questions.map((q) => (
-                    <Choice
-                      key={q.id}
-                      q={q}
-                      chosen={state.questionId === q.id}
-                      disabled={state.step !== "choose"}
-                      onChoose={() => d.choose(q.id)}
-                    />
-                  ))}
-                </div>
-              </Tier>
-            </div>
-          ) : null}
-
-          {isReached(state, "say") && question ? (
-            <div ref={(el) => void (tierRefs.current.say = el)} className={styles.anchor}>
-              <Tier n={3} label="Say it to her" current={state.step === "say"}>
-                <PhraseView phrase={question} />
-                <div className={styles.sayRow}>
-                  {question.slowAudioUrl ? (
-                    <button type="button" className="btn btn-quiet" onClick={d.playSlow} disabled={state.step !== "say"}>
-                      Hear it slowly
-                    </button>
-                  ) : null}
-                </div>
-                {state.step === "say" ? (
-                  <>
-                    <PracticeBox key={question.id} target={{ demoQuestionId: question.id }} live={d.live} onMatch={d.hearAnswer} />
-                    <button type="button" className={`btn ${styles.through}`} onClick={d.hearAnswer}>
-                      Hear her answer
-                    </button>
-                  </>
-                ) : null}
-              </Tier>
-            </div>
-          ) : null}
-
-          {isReached(state, "answer") && question && answer ? (
-            <div ref={(el) => void (tierRefs.current.answer = el)} className={styles.anchor}>
-              <Tier n={4} label={`${name}'s answer`} current={state.step === "answer" && !state.nextShown}>
-                <p className="small muted">Recorded earlier, in answer to &ldquo;{question.en}&rdquo;</p>
-                <CaptionLines
-                  segments={answer.segments}
-                  timeMs={d.clipTime(answer)}
-                  onSeek={d.seekAnswer}
-                  reveal={state.step === "answer" ? "started" : "all"}
-                  label={`What ${name} answered`}
-                />
-                <PlayerNote status={audio.status} active={audio.src === answer.audioUrl} onResume={() => void audio.resume()} />
-              </Tier>
-            </div>
-          ) : null}
-
-          {state.nextShown ? (
-            <div ref={(el) => void (tierRefs.current.next = el)} className={styles.anchor}>
-              <Tier n={5} label="Next time, you could ask" current={state.nextShown}>
-                <PhraseView phrase={demo.next} size="medium" />
-                <p className="small muted" style={{ marginTop: "0.75rem" }}>
-                  {demo.next.whyEn}
-                </p>
-              </Tier>
-            </div>
-          ) : null}
-
-          {state.step === "end" ? (
-            <footer className={styles.end}>
-              {other ? (
-                <button type="button" className="btn-plain" onClick={d.tryOther}>
-                  Ask the other question instead
+          {(scene === "hear" || scene === "ans") && d.line ? (
+            <>
+              <p className="big" data-size={captionSize(d.line.en)} ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
+                {d.line.en}
+              </p>
+              <p className="mid te" lang="te">
+                {d.line.te}
+              </p>
+              <VoiceHelp d={d} />
+              {scene === "hear" && !d.voiceBlocked && !d.voiceFailed ? (
+                <button type="button" className={`txt ${styles.skip}`} onClick={d.skipOpening}>
+                  Skip
                 </button>
               ) : null}
-              <p className={styles.quiet}>
-                Tiffin does this with your own family&apos;s stories, privately.{" "}
-                <Link href="/start">Try it with yours</Link>
-              </p>
-            </footer>
+            </>
           ) : null}
-        </div>
-      </div>
+
+          {scene === "pick" ? (
+            <div className={styles.pick}>
+              <h2 className="big" ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
+                What would you ask her?
+              </h2>
+              {demo.story.questions.map((q, i) => (
+                <QuestionTier key={q.id} q={q} icon={art.icons[q.id] ?? "none"} colour={QUESTION_COLOURS[i % 2]!} onChoose={() => d.choose(q.id)} />
+              ))}
+            </div>
+          ) : null}
+
+          {scene === "say" && d.question ? <Say d={d} question={d.question} headingRef={headingRef} /> : null}
+
+          {scene === "next" ? (
+            <>
+              <h2 className="big" ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
+                Now ask her something only she knows.
+              </h2>
+              <p className="mid">
+                {d.next.roman}
+                <br />
+                {d.next.en}
+              </p>
+              <Link className="tier go" href="/start" style={{ ["--c" as string]: "var(--pink)" }}>
+                <b>Try it with your family</b>
+              </Link>
+              {d.other ? (
+                <button type="button" className="txt" onClick={d.tryOther}>
+                  Ask the other question
+                </button>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+      </main>
+      <Her ref={herRef} className={styles.her} label={demo.story.elder.te} motif={art.motif} />
+      <div className="grain" aria-hidden="true" />
+      <VoiceBar voice={demo.voice} practiceLive={practiceLive} />
     </div>
   );
 }
 
-function Choice({ q, chosen, disabled, onChoose }: { q: Question; chosen: boolean; disabled: boolean; onChoose: () => void }) {
+function QuestionTier({ q, icon, colour, onChoose }: { q: Question; icon: Icon; colour: string; onChoose: () => void }) {
   return (
-    <button type="button" className={[styles.choice, chosen ? styles.chosen : ""].join(" ")} onClick={onChoose} disabled={disabled} aria-pressed={chosen}>
-      <span className={styles.choiceRoman}>{q.roman}</span>
-      <span className={styles.choiceEn}>{q.en}</span>
-      <span className={styles.choiceWhy}>{q.whyEn}</span>
+    <button type="button" className="tier" style={{ ["--c" as string]: colour }} onClick={onChoose}>
+      {icon !== "none" ? <svg viewBox="-75 -58 150 116" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup(icon) }} /> : null}
+      <span style={{ margin: 0 }}>
+        <b>{q.en}</b>
+        <span className="te" lang="te">
+          {q.te}
+        </span>
+      </span>
     </button>
   );
 }
 
-function PlayerNote({ status, active, onResume }: { status: string; active: boolean; onResume: () => void }) {
-  if (!active) return null;
-  if (status === "blocked" || status === "paused")
+/** A calm way on when her voice cannot play by itself. */
+function VoiceHelp({ d }: { d: ReturnType<typeof useDemo> }) {
+  if (d.voiceFailed)
     return (
-      <button type="button" className="btn btn-quiet" onClick={onResume} style={{ marginTop: "0.75rem" }}>
+      <p className="sm" style={{ marginTop: 18 }}>
+        Her voice did not load, so the words carry on by themselves.{" "}
+        <button type="button" className="txt" onClick={d.goOn}>
+          Go on
+        </button>
+      </p>
+    );
+  if (d.voiceBlocked)
+    return (
+      <button type="button" className="txt" onClick={d.resumeVoice}>
         Play her voice
       </button>
     );
-  if (status === "error") return <p className="note small">Her voice could not load. The words are above.</p>;
   return null;
+}
+
+function Say({ d, question, headingRef }: { d: ReturnType<typeof useDemo>; question: Question; headingRef: React.RefObject<HTMLElement | null> }) {
+  const p = usePractice({ demoQuestionId: question.id }, d.hearAnswer);
+  const lid = useRef<LidHandle | null>(null);
+  useFrame(() => lid.current?.level(p.level()), p.recording);
+  useEffect(() => {
+    if (!p.recording) lid.current?.level(0);
+  }, [p.recording]);
+
+  const words = question.roman.split(/\s+/);
+  const result =
+    p.state.phase === "result"
+      ? p.state.verdict === "match"
+        ? "The words we heard match your question."
+        : p.state.verdict === "try_again"
+          ? "Not quite the same words. Try again, a little slower."
+          : "We could not hear that. Hold the lid and try again."
+      : p.state.phase === "problem"
+        ? p.state.problem === "denied"
+          ? "The microphone is blocked. That is fine: just ask her."
+          : p.state.problem === "unavailable"
+            ? `${p.state.message} You can still just ask her.`
+            : p.state.message || "That did not work. You can still just ask her."
+        : p.state.phase === "checking"
+          ? "Listening to what you said."
+          : "Your recording is sent to Sarvam, a speech company, to be checked. Sarvam may keep it for some time.";
+
+  return (
+    <>
+      <p className="big" data-size={sayLineSize(question.roman)} ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
+        {words.map((w, i) => (
+          <span key={i} className={i === d.slowWord ? "now" : undefined}>
+            {w}
+            {i < words.length - 1 ? " " : ""}
+          </span>
+        ))}
+      </p>
+      <p className="mid te" lang="te">
+        {question.te}
+      </p>
+      <div className={styles.row}>
+        {d.live ? (
+          <LidButton
+            ref={lid}
+            mode="hold"
+            label={p.recording ? "Let go when done" : "Hold and say it"}
+            active={p.recording}
+            disabled={p.state.phase === "checking"}
+            onPress={p.press}
+            onRelease={p.release}
+            describedBy="say-result"
+          />
+        ) : null}
+        <div>
+          {question.slowAudioUrl ? (
+            <button type="button" className="txt" onClick={d.playSlow}>
+              Hear it slowly
+            </button>
+          ) : null}
+          <button type="button" className="txt" onClick={d.hearAnswer}>
+            Skip, just ask her
+          </button>
+        </div>
+      </div>
+      <p id="say-result" className={`sm ${styles.result}`} role="status">
+        {d.live ? result : "Saying it aloud is resting right now. You can still just ask her."}
+      </p>
+    </>
+  );
 }

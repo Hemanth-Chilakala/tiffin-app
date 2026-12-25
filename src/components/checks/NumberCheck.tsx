@@ -21,33 +21,25 @@ export function NumberCheck() {
       <p lang="te" className={styles.te}>
         {TE}
       </p>
-      <p className="small muted">{ROMAN}</p>
+      <p className={styles.roman}>{ROMAN}</p>
 
       <label htmlFor="english" className={styles.label}>
-        The English translation. Change the number.
+        The English. Try &ldquo;forty&rdquo;.
       </label>
       <textarea id="english" className={styles.input} rows={2} value={en} onChange={(e) => setEn(e.target.value)} autoComplete="off" spellCheck={false} />
-      <button type="button" className="btn-plain small" onClick={() => setEn(EN)} disabled={en === EN}>
-        Put it back
-      </button>
 
       <div className={[styles.result, flagged ? styles.flagged : styles.agrees].join(" ")} role="status" aria-live="polite">
         <p className={styles.verdict}>{flagged ? "Flagged: listen to her" : "No number problem found"}</p>
-        <p className="small">
-          Numbers in her words: {list(te)}. Numbers in the English: {list(found)}.
+        <p>
+          Her words: {list(te)}. The English: {list(found)}.{" "}
+          {flagged
+            ? `${lost.length ? `It leaves out ${list(lost)}. ` : ""}${added.length ? `It adds ${list(added)}.` : ""}`
+            : "That does not mean the translation is right."}
         </p>
-        {flagged ? (
-          <p className="small" style={{ margin: 0 }}>
-            {lost.length ? `The English leaves out ${list(lost)}. ` : ""}
-            {added.length ? `The English adds ${list(added)}. ` : ""}
-            On a story page this line would say the translation may be wrong, and offer her own voice.
-          </p>
-        ) : (
-          <p className="small" style={{ margin: 0 }}>
-            The two texts agree on numbers. That is all this says: it does not mean the translation is right.
-          </p>
-        )}
       </div>
+      <button type="button" className={`txt ${styles.back}`} onClick={() => setEn(EN)} disabled={en === EN}>
+        Put it back
+      </button>
     </div>
   );
 }

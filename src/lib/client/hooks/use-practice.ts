@@ -10,7 +10,8 @@ export type PracticeTarget = { demoQuestionId: string } | { target: Phrase };
 
 /**
  * Saying a question aloud and hearing whether the words came through.
- * Tap to start, tap to stop; it stops itself at 15 s. Silent clips are not sent.
+ * Hold to speak, let go to check; it stops itself at 15 s. Silent clips are not sent.
+ * Letting go before the microphone is ready records nothing.
  * `onMatch` runs 1.4 s after a match, so the verdict can be read first.
  */
 export function usePractice(target: PracticeTarget, onMatch?: () => void) {
@@ -18,6 +19,8 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<ClipRecorder | null>(null);
   const timerRef = useRef<number | null>(null);
+  const holdingRef = useRef(false);
+  const busyRef = useRef(false);
   const targetRef = useRef(target);
   targetRef.current = target;
 
@@ -58,11 +61,20 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     }
   }, [cleanup]);
 
-  const start = useCallback(async () => {
+  const press = useCallback(async () => {
+    holdingRef.current = true;
+    if (busyRef.current || recRef.current) return;
+    busyRef.current = true;
     dispatch({ type: "start" });
     try {
       const stream = await openMic("default");
       streamRef.current = stream;
+      if (!holdingRef.current) {
+        // Let go while the browser was asking for the microphone.
+        cleanup();
+        dispatch({ type: "cancel" });
+        return;
+      }
       const rec = new ClipRecorder(stream);
       recRef.current = rec;
       rec.start();
@@ -72,15 +84,24 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
       const denied = error instanceof MicError && error.kind === "denied";
       dispatch({ type: "mic_problem", problem: denied ? "denied" : "no_mic", message: error instanceof Error ? error.message : "" });
       cleanup();
+    } finally {
+      busyRef.current = false;
     }
   }, [cleanup, stop]);
 
-  const recording = state.phase === "recording";
+  const release = useCallback(() => {
+    holdingRef.current = false;
+    if (recRef.current) void stop();
+  }, [stop]);
+
   return {
     /** idle | asking | recording | checking | result (verdict) | problem */
     state,
-    recording,
+    recording: state.phase === "recording",
     busy: state.phase === "asking" || state.phase === "checking",
-    toggle: () => void (recording ? stop() : start()),
+    press: () => void press(),
+    release,
+    /** Loudness 0 to 1 while recording; call it inside a frame. */
+    level: () => recRef.current?.level() ?? 0,
   };
 }

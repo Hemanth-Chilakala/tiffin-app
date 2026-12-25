@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Question, Segment, Story } from "../../contracts";
 import { approve, deleteStory, describeFailure, getAudioBlob, getStatus, getStory, putAudio, questionAudioPath, storyAudioPath } from "../api";
-import { seekTimeFor } from "../captions";
+import { activeSegmentIndex, seekTimeFor } from "../captions";
+import { useFrame } from "../frame-loop";
 import { forgetStory, ownerTokenFor, saveStory, telHref, tokenFromHash, whatsappNumber } from "../links";
 import { useAudio } from "../use-audio";
 
@@ -127,15 +128,24 @@ export function useStoryPlayback(story: Story, token: string) {
 
   const isStory = storyUrl !== null && audio.src === storyUrl;
   const playing = isStory && audio.status === "playing";
-  const total = audio.durationMs ?? story.durationMs ?? 0;
+  const [line, setLine] = useState(-1);
+  /** Attach to an element whose width shows how far through her story we are. */
+  const progressRef = useRef<HTMLElement | null>(null);
+
+  useFrame(() => {
+    const ms = audio.currentMs();
+    const i = activeSegmentIndex(story.segments, ms);
+    setLine((old) => (old === i ? old : i));
+    const total = audio.durationMs ?? story.durationMs ?? 0;
+    if (progressRef.current && total) progressRef.current.style.width = `${Math.min(100, (ms / total) * 100)}%`;
+  }, playing);
 
   return {
     ready: storyUrl !== null,
     playing,
-    /** 0 to 1 through her story. */
-    progress: isStory && total ? Math.min(1, audio.timeMs / total) : 0,
-    /** Where her story is up to, or null when something else is playing. Feed this to the captions. */
-    timeMs: isStory ? audio.timeMs : null,
+    /** The line she is saying now, or -1. Changes only when the line does. */
+    line: isStory ? line : -1,
+    progressRef,
     problem,
     live,
     toggle: () => {

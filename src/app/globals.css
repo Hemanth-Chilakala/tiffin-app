@@ -1,88 +1,57 @@
+/* Anek Telugu covers both scripts. Cut to the Telugu block, Latin, and weights 600 to 800 (see public/fonts/OFL-AnekTelugu.txt). */
 @font-face {
-  font-family: "Fraunces";
+  font-family: "Anek Telugu";
   font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/fraunces-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-weight: 600 800;
+  /* Same descriptors as the Latin faces, or the browser treats it as a separate face and never uses it. */
+  font-stretch: 100% 108%;
+  font-display: block;
+  src: url("/fonts/anek-telugu.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+200C-200D, U+25CC;
 }
 @font-face {
-  font-family: "Fraunces";
+  font-family: "Anek Telugu";
   font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/fraunces-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: block;
+  src: url("/fonts/anek-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Fraunces";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/fraunces-italic-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+2000-206F;
-}
-@font-face {
-  font-family: "Noto Sans Telugu";
+  font-family: "Anek Telugu";
   font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/noto-sans-telugu-telugu.woff2") format("woff2");
-  unicode-range: U+0951-0952, U+0964-0965, U+0B83, U+0C00-0C7F, U+1CD5-1CD6, U+1CD8, U+1CDA, U+1CF2, U+200C-200D, U+25CC;
-}
-@font-face {
-  font-family: "Noto Sans Telugu";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/noto-sans-telugu-latin.woff2") format("woff2");
-  /* The Telugu face has a deep descent; without this, Latin text sits high in buttons. */
-  ascent-override: 80%;
-  descent-override: 20%;
-  line-gap-override: 0%;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Noto Sans Telugu";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/noto-sans-telugu-latin-ext.woff2") format("woff2");
-  ascent-override: 80%;
-  descent-override: 20%;
-  line-gap-override: 0%;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: block;
+  src: url("/fonts/anek-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-017F, U+20B9;
 }
 
 :root {
-  --paper: #f6eee1;
-  --paper-deep: #ede1cd;
-  --paper-edge: #dccbb0;
-  --ink: #2b211a;
-  --ink-soft: #5a4838;
-  --kumkum: #962c1d;
-  --kumkum-deep: #7a2215;
-  --leaf: #2f5236;
-  --leaf-wash: #dfe8d5;
-  --turmeric: #d39227;
-  --turmeric-wash: #f6e3bb;
-  --steel-hi: #f4f2ee;
-  --steel-1: #dcd8d1;
-  --steel-2: #bdb7ad;
-  --steel-3: #8f887d;
-  --steel-4: #5f5951;
-  --focus: #1d4e89;
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-  --font-body: "Noto Sans Telugu", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --radius: 14px;
-  --column: 44rem;
-  color-scheme: light;
+  --mari: #ffb21c;
+  --marid: #f39a05;
+  --pink: #d4145a;
+  --pinkd: #a90b45;
+  --pea: #00695f;
+  --pead: #004f48;
+  --aub: #2a0b33;
+  --milk: #fff4d9;
+  --ver: #e8431a;
+  --brick: #b92f0b;
+  --bar: 44px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --fg: var(--aub);
+  --bg: var(--mari);
+  --ray: var(--marid);
+  --edge: clamp(22px, 4.5vw, 86px);
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  margin: 0;
 }
 
 html {
@@ -91,63 +60,222 @@ html {
 }
 
 body {
-  margin: 0;
-  background-color: var(--paper);
-  /* A faint paper grain, drawn here rather than loaded. */
-  background-image:
-    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.55), transparent 45%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 1.0625rem;
-  line-height: 1.6;
-  min-height: 100vh;
-}
-
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
+  font-family: "Anek Telugu", system-ui, sans-serif;
   font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  margin: 0 0 0.5em;
-  font-variation-settings: "SOFT" 60, "WONK" 1;
+  color: var(--fg);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-h1 {
-  font-size: clamp(2rem, 5.5vw, 3.4rem);
-}
-
-h2 {
-  font-size: clamp(1.4rem, 3.4vw, 1.9rem);
-}
-
-p {
-  margin: 0 0 0.9em;
+/* Colour themes, set on a page or scene with data-theme. */
+[data-theme="mari"] { --bg: var(--mari); --ray: var(--marid); --fg: var(--aub); }
+[data-theme="pea"] { --bg: var(--pea); --ray: var(--pead); --fg: #fff; }
+[data-theme="aub"] { --bg: var(--aub); --ray: #3d1549; --fg: #fff; }
+[data-theme="brick"] { --bg: var(--brick); --ray: #9c2406; --fg: #fff; }
+[data-theme="milk"] { --bg: var(--milk); --ray: var(--milk); --fg: var(--aub); }
+[data-theme] {
+  background-color: var(--bg);
+  color: var(--fg);
 }
 
 a {
-  color: var(--kumkum);
-  text-underline-offset: 0.18em;
-  text-decoration-thickness: 1px;
+  color: inherit;
 }
 
-a:hover {
-  color: var(--kumkum-deep);
-  text-decoration-thickness: 2px;
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea {
+  font: inherit;
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 4px solid #fff;
   outline-offset: 3px;
-  border-radius: 6px;
+  box-shadow: 0 0 0 9px var(--aub);
+  border-radius: 4px;
 }
 
-[lang="te"],
+[lang="te"] {
+  line-break: auto;
+}
+
+/* Three text sizes per screen: big, mid, small. */
+.big {
+  font-weight: 800;
+  font-stretch: 108%;
+  letter-spacing: -0.022em;
+  line-height: 0.96;
+  font-size: clamp(2.375rem, min(6vw, 11.6vh), 6.75rem);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.mid {
+  font-weight: 600;
+  font-size: clamp(1.1875rem, min(1.9vw, 3.4vh), 1.8125rem);
+  line-height: 1.38;
+  margin-top: 0.8em;
+}
+
+/* Long lines step down so they always fit (see captionSize and sayLineSize). */
+.big[data-size="m"] { font-size: clamp(2rem, min(4.8vw, 9.4vh), 5.25rem); }
+.big[data-size="s"] { font-size: clamp(1.75rem, min(3.9vw, 7.6vh), 4.25rem); line-height: 1; }
+.big[data-size="xs"] { font-size: clamp(1.5rem, min(3.2vw, 6.2vh), 3.5rem); line-height: 1.02; }
+
 .te {
-  font-family: "Noto Sans Telugu", var(--font-body);
-  line-height: 1.9;
+  font-weight: 700;
+}
+
+.sm {
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.now {
+  color: var(--mari);
+}
+
+/* On light grounds the highlight is the darker pink: plain pink on marigold is under 3:1. */
+[data-theme="mari"] .now,
+[data-theme="milk"] .now {
+  color: var(--pinkd);
+}
+
+/* The tier: a button shaped like one tier of the carrier, with its milk rim. */
+.tier {
+  --c: var(--pink);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  color: #fff;
+  background: var(--c);
+  border-radius: 4px 4px 30px 30px;
+  padding: 26px 30px 16px 22px;
+  margin-top: 34px;
+  text-decoration: none;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.tier::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  right: -9px;
+  top: -9px;
+  height: 19px;
+  border-radius: 10px;
+  background: var(--milk);
+  box-shadow: 0 2px 0 rgba(42, 11, 51, 0.28);
+}
+
+/* A milk rim would vanish on a milk page. */
+[data-theme="milk"] .tier::before {
+  background: var(--mari);
+}
+
+.tier:hover {
+  transform: translateY(-5px);
+}
+
+.tier:active {
+  transform: translateY(2px);
+}
+
+.tier[disabled],
+.tier[aria-disabled="true"] {
+  --c: #75506f !important;
+  cursor: default;
+  transform: none;
+}
+
+.tier svg {
+  flex: none;
+  width: min(104px, 14vh);
+  height: min(80px, 11vh);
+}
+
+.tier b {
+  display: block;
+  font-weight: 800;
+  font-size: clamp(1.4375rem, min(2.7vw, 5vh), 2.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+}
+
+.tier span {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+  font-size: clamp(1rem, min(1.4vw, 2.8vh), 1.3125rem);
+  line-height: 1.4;
+}
+
+.tier .te {
+  font-weight: 700;
+}
+
+.go {
+  display: inline-flex;
+  padding: 28px 34px 18px 26px;
+  margin-top: 44px;
+  gap: 16px;
+}
+
+.go b {
+  font-size: clamp(1.5rem, min(2vw, 4vh), 2rem);
+}
+
+.go svg {
+  width: 26px;
+  height: 30px;
+}
+
+/* A quiet text button with a marigold underline. */
+.txt {
+  display: block;
+  font-weight: 700;
+  font-size: 1.25rem;
+  border-bottom: 4px solid var(--mari);
+  padding: 8px 0 4px;
+  margin-top: 14px;
+  min-height: 44px;
+  width: fit-content;
+  text-decoration: none;
+}
+
+[data-theme="mari"] .txt,
+[data-theme="milk"] .txt {
+  border-bottom-color: var(--pink);
+}
+
+.txt[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.brand {
+  position: absolute;
+  left: var(--edge);
+  top: 26px;
+  font-weight: 800;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  z-index: 5;
+  text-decoration: none;
 }
 
 .visually-hidden {
@@ -162,128 +290,104 @@ a:hover {
   border: 0;
 }
 
-/* Buttons: one solid, one quiet. No gradients pretending to be glass. */
-.btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55em;
-  min-height: 48px;
-  padding: 0.7em 1.4em;
-  border-radius: 999px;
-  border: 2px solid var(--kumkum);
-  background: var(--kumkum);
-  color: #fff;
-  font: 600 1.05rem/1.2 var(--font-body);
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.15s ease;
+/* A pre-rendered grain tile on the painted background only, under the words and the drawings. */
+.grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: url("/grain.png") repeat;
+  background-size: 192px 192px;
+  z-index: 1;
 }
 
-.btn:hover {
-  background: var(--kumkum-deep);
-  border-color: var(--kumkum-deep);
-  color: #fff;
-}
-
-.btn:active {
-  transform: translateY(1px);
-}
-
-.btn[disabled],
-.btn[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.btn-quiet {
-  background: transparent;
-  color: var(--kumkum);
-}
-
-.btn-quiet:hover {
-  background: rgba(150, 44, 29, 0.08);
-  color: var(--kumkum-deep);
-}
-
-.btn-plain {
-  appearance: none;
-  border: 0;
-  background: none;
-  padding: 0.3em 0;
-  color: var(--kumkum);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  cursor: pointer;
-  min-height: 44px;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-}
-
-.muted {
-  color: var(--ink-soft);
-}
-
-.small {
-  font-size: 0.9rem;
-}
-
+/* Text fields on the coloured pages: milk boxes with an aubergine edge. */
 .field {
   display: grid;
-  gap: 0.3rem;
-  margin-bottom: 1rem;
+  gap: 6px;
+  margin-top: 22px;
 }
 
 .field label {
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 1.25rem;
 }
 
-.field input {
-  font: inherit;
-  padding: 0.65em 0.8em;
-  min-height: 48px;
-  border: 2px solid var(--steel-3);
-  border-radius: 10px;
-  background: #fffdf9;
-  color: var(--ink);
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 14px 8px;
+  border: 3px solid var(--aub);
+  border-radius: 4px 4px 18px 18px;
+  background: var(--milk);
+  color: var(--aub);
+  font-weight: 700;
+  font-size: 1.25rem;
 }
 
-.field input:focus-visible {
-  border-color: var(--focus);
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .brand {
+    top: 18px;
+  }
+  .big {
+    font-size: clamp(2.125rem, 10.6vw, 3rem);
+  }
+  .big[data-size="m"] { font-size: clamp(1.75rem, 8.6vw, 2.5rem); }
+  .big[data-size="s"] { font-size: clamp(1.5rem, 7.2vw, 2.125rem); }
+  .big[data-size="xs"] { font-size: clamp(1.375rem, 6.2vw, 1.875rem); }
+  .go {
+    margin-top: 28px;
+  }
+  .tier {
+    margin-top: 26px;
+  }
 }
 
-.note {
-  border-left: 4px solid var(--turmeric);
-  background: var(--turmeric-wash);
-  padding: 0.7rem 1rem;
-  border-radius: 0 10px 10px 0;
-  margin: 0 0 1rem;
+/* Tablets held upright use the phone layout with larger words. */
+@media (min-width: 700px) and (max-aspect-ratio: 9/10) {
+  .big { font-size: 4.25rem; }
+  .big[data-size="m"] { font-size: 3.5rem; }
+  .big[data-size="s"] { font-size: 3rem; }
+  .big[data-size="xs"] { font-size: 2.5rem; }
 }
 
-.note-bad {
-  border-left-color: var(--kumkum);
-  background: #f6dcd3;
-}
-
-.note-good {
-  border-left-color: var(--leaf);
-  background: var(--leaf-wash);
+@media (max-width: 760px) and (max-height: 740px) {
+  .big {
+    font-size: clamp(1.875rem, 9.4vw, 2.5rem);
+  }
+  .tier {
+    padding: 20px 18px 10px;
+    margin-top: 20px;
+    gap: 14px;
+  }
+  .tier svg {
+    width: 62px;
+    height: 48px;
+  }
+  .go svg {
+    width: 22px;
+    height: 26px;
+  }
+  .tier b {
+    font-size: 1.25rem;
+  }
+  .mid {
+    margin-top: 0.6em;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
+    animation: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Her tiffin's lid lifts when a step opens it. */
+.art-lid {
+  transition: transform 0.6s cubic-bezier(0.3, 1.5, 0.5, 1);
+  transform-origin: 500px 700px;
 }

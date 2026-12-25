@@ -1,0 +1,20 @@
+.her {
+  display: block;
+  width: 44vw;
+  height: min(60vw, calc(100vh - 90px));
+  height: min(60vw, calc(100dvh - 90px));
+}
+
+.carrier {
+  --carrier: min(31vw, 58vh);
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .her {
+    width: 100vw;
+    height: min(47vh, 112vw);
+  }
+  .carrier {
+    --carrier: min(66vw, 40vh);
+  }
+}

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Demo } from "../../src/lib/contracts";
 import demoJson from "../../src/content/demo.json";
-import { demoReducer, initialDemo, isReached, nextRevealMs, type DemoEvent } from "../../src/lib/client/demo-flow";
+import { demoReducer, initialDemo, nextQuestionFor, SCENE, type DemoEvent } from "../../src/lib/client/demo-flow";
 
 const go = (events: DemoEvent[]) => events.reduce(demoReducer, initialDemo);
+const demo = Demo.parse(demoJson);
 
 describe("demo flow", () => {
-  it("opens on one button and walks through every tier in order", () => {
+  it("walks through every screen in order", () => {
     const steps = [initialDemo.step];
     let s = initialDemo;
     for (const e of [
@@ -14,34 +15,32 @@ describe("demo flow", () => {
       { type: "opening_done" },
       { type: "choose", questionId: "owner" },
       { type: "hear_answer" },
-      { type: "answer_tail" },
       { type: "answer_done" },
     ] as DemoEvent[]) {
       s = demoReducer(s, e);
       steps.push(s.step);
     }
-    expect(steps).toEqual(["closed", "opening", "choose", "say", "answer", "answer", "end"]);
-    expect(s.nextShown).toBe(true);
+    expect(steps).toEqual(["closed", "opening", "choose", "say", "answer", "end"]);
+    expect(steps.map((x) => SCENE[x])).toEqual(["open", "hear", "pick", "say", "ans", "next"]);
     expect(s.heard).toEqual(["owner"]);
   });
 
-  it("reaches her answer without the microphone: tap through from the say step", () => {
+  it("reaches her answer without the microphone: skip from the say screen", () => {
     const s = go([{ type: "open" }, { type: "opening_done" }, { type: "choose", questionId: "feeling" }, { type: "hear_answer" }]);
     expect(s.step).toBe("answer");
     expect(s.questionId).toBe("feeling");
   });
 
-  it("shows the next question while her answer is still playing", () => {
-    const s = go([{ type: "open" }, { type: "opening_done" }, { type: "choose", questionId: "owner" }, { type: "hear_answer" }, { type: "answer_tail" }]);
+  it("stays on her answer until her voice has finished", () => {
+    const s = go([{ type: "open" }, { type: "opening_done" }, { type: "choose", questionId: "owner" }, { type: "hear_answer" }]);
     expect(s.step).toBe("answer");
-    expect(s.nextShown).toBe(true);
-    expect(nextRevealMs(9400)).toBe(6900);
-    expect(nextRevealMs(1000)).toBe(0);
+    expect(demoReducer(s, { type: "answer_done" }).step).toBe("end");
   });
 
   it("ignores events that belong to another step", () => {
     expect(go([{ type: "hear_answer" }]).step).toBe("closed");
     expect(go([{ type: "open" }, { type: "choose", questionId: "owner" }]).step).toBe("opening");
+    expect(go([{ type: "open" }, { type: "answer_done" }]).step).toBe("opening");
   });
 
   it("offers the other question at the end, not the same one again", () => {
@@ -49,20 +48,18 @@ describe("demo flow", () => {
     expect(demoReducer(end, { type: "try_other", questionId: "owner" }).step).toBe("end");
     const other = demoReducer(end, { type: "try_other", questionId: "feeling" });
     expect(other.step).toBe("say");
-    expect(other.nextShown).toBe(false);
+    expect(demoReducer(demoReducer(other, { type: "hear_answer" }), { type: "answer_done" }).heard).toEqual(["owner", "feeling"]);
   });
 
-  it("tracks which tiers have been reached", () => {
-    const s = go([{ type: "open" }, { type: "opening_done" }]);
-    expect(isReached(s, "opening")).toBe(true);
-    expect(isReached(s, "choose")).toBe(true);
-    expect(isReached(s, "say")).toBe(false);
+  it("picks the next question by the question asked, falling back to the shared one", () => {
+    expect(nextQuestionFor(demo, "owner").id).toBe("next-owner");
+    expect(nextQuestionFor(demo, "feeling").id).toBe("next-feeling");
+    expect(nextQuestionFor(demo, "unknown").id).toBe(demo.next.id);
+    expect(nextQuestionFor({ ...demo, nextAfter: undefined }, "owner").id).toBe(demo.next.id);
   });
 });
 
 describe("demo content", () => {
-  const demo = Demo.parse(demoJson);
-
   it("matches the contract and offers exactly two questions, each with her recorded answer", () => {
     expect(demo.story.questions).toHaveLength(2);
     for (const q of demo.story.questions) expect(q.answer).not.toBeNull();
@@ -82,15 +79,16 @@ describe("demo content", () => {
   });
 
   it("points each question at a real line of the story that is not marked listen", () => {
-    for (const q of [...demo.story.questions, demo.next]) {
+    const all = [...demo.story.questions, demo.next, ...Object.values(demo.nextAfter ?? {})];
+    for (const q of all) {
       const seg = demo.story.segments.find((s) => s.id === q.segmentId);
       expect(seg).toBeDefined();
       expect(seg!.support.status).toBe("ok");
     }
   });
 
-  it("fits the 30 second plan: opening about 10 s, each answer about 6 to 10 s", () => {
-    expect(demo.opening.durationMs).toBeLessThanOrEqual(12_000);
-    for (const q of demo.story.questions) expect(q.answer!.durationMs).toBeLessThanOrEqual(11_000);
+  it("fits the 30 second plan with the real clips: opening about 12 s, each answer under 10 s", () => {
+    expect(demo.opening.durationMs).toBeLessThanOrEqual(13_000);
+    for (const q of demo.story.questions) expect(q.answer!.durationMs).toBeLessThanOrEqual(10_000);
   });
 });

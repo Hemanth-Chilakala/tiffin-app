@@ -29,14 +29,14 @@ export function TestPanel({ turns, onMark, onClear, settings, mode }: Props) {
   return (
     <section className={styles.panel} aria-labelledby="test-panel-title">
       <h2 id="test-panel-title">Test log</h2>
-      <p className="small muted">Kept on this device only. Nothing in this panel is sent anywhere. Times run from letting go of the button.</p>
-      <p className="small">
+      <p className={styles.small}>Kept on this device only. Nothing in this panel is sent anywhere. Times run from letting go of the button.</p>
+      <p className={styles.small}>
         <strong>Audio:</strong> {mode}. <strong>Applied:</strong> {settings}
       </p>
       <pre className={styles.summary}>{summarise(turns)}</pre>
 
       {turns.length === 0 ? (
-        <p className="small muted">No turns yet.</p>
+        <p className={styles.small}>No turns yet.</p>
       ) : (
         <ol className={styles.turns} reversed>
           {[...turns].reverse().map((t) => (
@@ -47,12 +47,12 @@ export function TestPanel({ turns, onMark, onClear, settings, mode }: Props) {
                 {t.serverMs ? ` (server ${Math.round(t.serverMs.total)} ms)` : ""} &middot; clip {(t.clipMs / 1000).toFixed(1)} s &middot; {t.outcome}
               </p>
               {t.heardEn || t.heardTe ? (
-                <p className="small">
+                <p className={styles.small}>
                   Heard: {t.heardEn || "-"} <span lang="te">{t.heardTe}</span>
                 </p>
               ) : null}
               {t.questionRoman ? (
-                <p className="small">
+                <p className={styles.small}>
                   Question: {t.questionRoman} ({t.questionEn})
                 </p>
               ) : null}
@@ -65,13 +65,13 @@ export function TestPanel({ turns, onMark, onClear, settings, mode }: Props) {
         </ol>
       )}
 
-      <div className="row">
-        <button type="button" className="btn" onClick={copy} disabled={turns.length === 0}>
+      <div className={styles.row}>
+        <button type="button" className={styles.btn} onClick={copy} disabled={turns.length === 0}>
           Copy results as text
         </button>
         <button
           type="button"
-          className="btn btn-quiet"
+          className={styles.btn}
           disabled={turns.length === 0}
           onClick={() => {
             if (window.confirm("Clear every turn in this log?")) onClear();
@@ -79,12 +79,12 @@ export function TestPanel({ turns, onMark, onClear, settings, mode }: Props) {
         >
           Clear log
         </button>
-        <span role="status" className="small">
+        <span role="status" className={styles.small}>
           {copied === "done" ? "Copied." : ""}
         </span>
       </div>
       {copied === "manual" ? (
-        <div className="field" style={{ marginTop: "1rem" }}>
+        <div className={styles.field}>
           <label htmlFor="test-log-text">Copying was blocked. Select this text and copy it:</label>
           <textarea id="test-log-text" className={styles.text} readOnly value={text} rows={8} onFocus={(e) => e.currentTarget.select()} />
         </div>
@@ -96,7 +96,7 @@ export function TestPanel({ turns, onMark, onClear, settings, mode }: Props) {
 function Mark({ label, options, value, onPick }: { label: string; options: string[]; value: string | null; onPick: (v: string | null) => void }) {
   return (
     <div className={styles.mark} role="group" aria-label={label}>
-      <span className="small">{label}</span>
+      <span className={styles.small}>{label}</span>
       {options.map((o) => (
         <button key={o} type="button" className={styles.markBtn} aria-pressed={value === o} onClick={() => onPick(value === o ? null : o)}>
           {o}

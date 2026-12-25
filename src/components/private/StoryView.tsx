@@ -1,55 +1,69 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Question, Story } from "@/lib/contracts";
+import { useFrame } from "@/lib/client/frame-loop";
 import { useCallLinks, useStory, useStoryPlayback, WORKING_STATUSES } from "@/lib/client/hooks/use-story";
-import { CaptionLines } from "../CaptionLines";
-import { PhraseView } from "../PhraseView";
-import { PracticeBox } from "../PracticeBox";
-import { Tier } from "../Tier";
-import styles from "./private.module.css";
+import { usePractice } from "@/lib/client/hooks/use-practice";
+import { captionSize, sayLineSize } from "@/lib/client/text-fit";
+import { Carrier } from "../art/Carrier";
+import { Figure } from "../art/Figure";
+import { LidButton, type LidHandle } from "../art/LidButton";
+import { Scene, type Theme } from "../Scene";
+import styles from "./StoryView.module.css";
 
 const STEPS: { status: Story["status"]; text: string }[] = [
   { status: "transcribing", text: "Writing down her words" },
   { status: "translating", text: "Translating into English" },
   { status: "checking", text: "Checking the translation against her words" },
 ];
+const COLOURS = ["var(--pink)", "var(--pea)"];
 
+/** A family's own story: a first screen like the demo's, then the whole story, the questions, saying one, and the call. */
 export function StoryView({ storyId }: { storyId: string }) {
   const s = useStory(storyId);
 
-  if (s.token === undefined) return <div className={styles.wrap} />;
+  if (s.token === undefined) return <Scene theme="pea">{null}</Scene>;
   if (s.deleted)
     return (
-      <div className={styles.wrap}>
-        <h1>Deleted</h1>
-        <p>Her recording and everything made from it have been removed from Tiffin.</p>
-        <Link href="/start">Ask for another story</Link>
-      </div>
+      <Scene theme="pea" figure={<Carrier className={styles.carrier} tiers={[{ key: "a", colour: "pink" }, { key: "b", colour: "aub" }]} />}>
+        <h1 className="big">Deleted.</h1>
+        <p className="mid">Her recording and everything made from it have been removed from Tiffin.</p>
+        <Link className="tier go" href="/start">
+          <b>Ask for another story</b>
+        </Link>
+      </Scene>
     );
   if (!s.token)
     return (
-      <div className={styles.wrap}>
-        <h1>This link is incomplete</h1>
-        <p>Open the full story link you saved when you made it. The part after # is the key, and Tiffin does not keep a copy you can recover.</p>
-      </div>
+      <Scene theme="pea">
+        <h1 className="big">This link is incomplete</h1>
+        <p className="mid">Open the full story link you saved when you made it. The part after # is the key, and Tiffin does not keep a copy you can recover.</p>
+      </Scene>
     );
   if (!s.story)
-    return <div className={styles.wrap}>{s.error ? <p className="note note-bad">{s.error}</p> : <p className="muted">Opening her story</p>}</div>;
+    return (
+      <Scene theme="pea">
+        <h1 className="big" role="status" data-size={s.error ? "s" : undefined}>
+          {s.error ?? "Opening her story"}
+        </h1>
+      </Scene>
+    );
 
-  const story = s.story;
+  const { story, token } = s;
+  const remove = <DeleteStory name={story.elder.roman} busy={s.busy} error={s.error} onConfirm={s.remove} />;
+  if (story.status === "ready") return <Ready story={story} token={token} error={s.error} remove={remove} />;
   return (
-    <div className={styles.wrap}>
-      <h1>{story.titleEn ?? `${story.elder.roman}'s story`}</h1>
-      {s.error ? <p className="note note-bad">{s.error}</p> : null}
-      {story.status === "ready" ? (
-        <Ready story={story} token={s.token} />
-      ) : (
-        <Waiting story={story} busy={s.busy} onUpload={(f) => void s.upload(f)} onSend={() => void s.sendForProcessing()} />
-      )}
-      <DeleteStory name={story.elder.roman} busy={s.busy} error={s.error} onConfirm={s.remove} />
-    </div>
+    <Scene theme="pea" figure={<Figure elder={story.elder} />}>
+      <Waiting story={story} busy={s.busy} onUpload={(f) => void s.upload(f)} onSend={() => void s.sendForProcessing()} />
+      {s.error ? (
+        <p className="mid" role="alert">
+          {s.error}
+        </p>
+      ) : null}
+      <div className={styles.removeEarly}>{remove}</div>
+    </Scene>
   );
 }
 
@@ -58,162 +72,260 @@ function Waiting({ story, busy, onUpload, onSend }: { story: Story; busy: boolea
 
   if (story.status === "failed")
     return (
-      <p className="note note-bad">
-        Tiffin could not finish this story{story.failure ? `: ${story.failure}` : "."} You can delete it below and try again.
-      </p>
+      <>
+        <h1 className="big">Tiffin could not finish this story.</h1>
+        <p className="mid">{story.failure ? `${story.failure} ` : ""}You can delete it below and try again.</p>
+      </>
     );
 
   if (WORKING_STATUSES.includes(story.status)) {
     const at = STEPS.findIndex((s) => s.status === story.status);
     return (
-      <Tier n={1} label={`Getting ${name}'s story ready`} current>
-        <ol className={styles.steps}>
+      <>
+        <h1 className="big">{name}&apos;s story is here.</h1>
+        <ol className={styles.steps} aria-label="Getting it ready">
           {STEPS.map((s, i) => (
-            <li key={s.status}>
-              {i < at ? <span className={styles.done}>Done</span> : i === at ? <span className={styles.spinner} aria-hidden="true" /> : <span className="muted">Next</span>}
-              <span>{s.text}</span>
+            <li key={s.status} className={i === at ? "now" : undefined} data-state={i < at ? "done" : i === at ? "now" : "later"}>
+              {s.text}
+              <span className="visually-hidden">{i < at ? ", done" : i === at ? ", now" : ", not yet"}</span>
             </li>
           ))}
         </ol>
-        <p className="small muted" style={{ marginTop: "1rem" }}>
-          This usually takes a few minutes. You can leave this page and come back with your link.
-        </p>
-      </Tier>
+        <p className="mid">This usually takes a few minutes. You can leave and come back with your link.</p>
+      </>
     );
   }
 
-  return (
-    <Tier n={1} label={story.status === "awaiting_audio" ? `Waiting for ${name}` : "A recording is here"} current>
-      {story.status === "awaiting_audio" ? (
-        <>
-          <p>Nothing has arrived yet. When {name} sends her recording, it will appear here.</p>
-          <p className="small muted">Already have a voice note of hers? You can add it yourself, if she is happy for you to.</p>
-          <label className="btn btn-quiet" style={{ cursor: busy ? "progress" : "pointer" }}>
-            {busy ? "Adding" : "Add a voice note"}
-            <input type="file" accept="audio/*" className="visually-hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
-          </label>
-        </>
-      ) : (
-        <>
-          <p>A recording has been added but not sent for processing yet. Only send it if {name} has agreed.</p>
-          <button type="button" className="btn" onClick={onSend} disabled={busy}>
-            Send it for processing
-          </button>
-        </>
-      )}
-    </Tier>
-  );
-}
-
-function Ready({ story, token }: { story: Story; token: string }) {
-  const p = useStoryPlayback(story, token);
-  const [chosen, setChosen] = useState<Question | null>(null);
-  const name = story.elder.roman;
-  const doubtful = story.segments.filter((s) => s.support.status === "listen").length;
+  if (story.status === "awaiting_audio")
+    return (
+      <>
+        <h1 className="big">Waiting for {name}.</h1>
+        <p className="mid">Her story will appear here when she sends it. Already have a voice note of hers? Add it, if she is happy for you to.</p>
+        <label className="tier go" style={{ cursor: busy ? "progress" : "pointer" }}>
+          <b>{busy ? "Adding" : "Add a voice note"}</b>
+          <input type="file" accept="audio/*" className="visually-hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
+        </label>
+      </>
+    );
 
   return (
     <>
-      <Tier n={1} label={`Hear ${name}`} current={!chosen}>
-        <div className={styles.player}>
-          <button type="button" className="btn" disabled={!p.ready} onClick={p.toggle}>
-            {p.playing ? "Pause" : p.ready ? "Play her story" : "Loading her voice"}
-          </button>
-          <div className={styles.progress} aria-hidden="true">
-            <span style={{ width: `${p.progress * 100}%` }} />
-          </div>
-        </div>
-        {p.problem ? <p className="note note-bad">{p.problem}</p> : null}
-        {doubtful > 0 ? (
-          <p className="small muted">
-            {doubtful === 1 ? "One line is" : `${doubtful} lines are`} marked: the translation there may be wrong, so listen to her own words.
-          </p>
-        ) : null}
-        <p className="small muted">Tap any line to hear that moment.</p>
-        <CaptionLines segments={story.segments} timeMs={p.timeMs} onSeek={p.seek} reveal="all" showSupport label={`${name}'s story, line by line`} />
-      </Tier>
-
-      {story.questions.length > 0 ? (
-        <Tier n={2} label="What would you ask her?" current={!chosen}>
-          <div className={styles.steps} role="list">
-            {story.questions.map((q) => (
-              <div role="listitem" key={q.id}>
-                <button type="button" className={styles.question} aria-pressed={chosen?.id === q.id} onClick={() => setChosen(q)}>
-                  <strong>{q.roman}</strong>
-                  <span>{q.en}</span>
-                  <span className="small muted">{q.whyEn}</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </Tier>
-      ) : (
-        <p className="note">No question passed the checks for this story, so Tiffin is not suggesting one.</p>
-      )}
-
-      {chosen ? (
-        <Tier n={3} label="Practise saying it" current>
-          <PhraseView phrase={chosen} />
-          <div className="row" style={{ margin: "1rem 0" }}>
-            {chosen.slowAudioUrl ? (
-              <button type="button" className="btn btn-quiet" onClick={() => void p.playSlow(chosen)}>
-                Hear it slowly
-              </button>
-            ) : null}
-          </div>
-          <PracticeBox key={chosen.id} target={{ target: { te: chosen.te, roman: chosen.roman, en: chosen.en } }} live={p.live} />
-        </Tier>
-      ) : null}
-
-      <CallTier storyId={story.id} name={name} n={chosen ? 4 : 3} />
+      <h1 className="big">Has {name} said yes?</h1>
+      <p className="mid">The recording is added but not sent for processing yet. Only send it if {name} has agreed.</p>
+      <button type="button" className="tier go" onClick={onSend} disabled={busy}>
+        <b>Send it for processing</b>
+      </button>
     </>
   );
 }
 
-function CallTier({ storyId, name, n }: { storyId: string; name: string; n: number }) {
-  const c = useCallLinks(storyId);
+function Band({ theme, id, title, split = false, children }: { theme: Theme; id: string; title: string; split?: boolean; children: ReactNode }) {
   return (
-    <Tier n={n} label={`Call ${name}`}>
-      <div className="field">
-        <label htmlFor="phone">Her number</label>
-        <input id="phone" type="tel" inputMode="tel" autoComplete="off" value={c.phone} onChange={(e) => c.setPhone(e.target.value)} placeholder="98480 12345" />
-        <span className="small muted">Stays in this browser. Tiffin does not send it anywhere.</span>
+    <section className={styles.band} data-theme={theme} aria-labelledby={id}>
+      <div className={split ? `${styles.inner} ${styles.split}` : styles.inner}>
+        <h2 id={id} className={styles.title}>
+          {title}
+        </h2>
+        {children}
       </div>
-      <div className="row">
-        <a className="btn" href={c.telHref ?? undefined} aria-disabled={!c.telHref} onClick={(e) => !c.telHref && e.preventDefault()}>
-          Phone call
-        </a>
-        <a className="btn btn-quiet" href={c.whatsappHref ?? undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!c.whatsappHref} onClick={(e) => !c.whatsappHref && e.preventDefault()}>
-          WhatsApp
-        </a>
+    </section>
+  );
+}
+
+function Ready({ story, token, error, remove }: { story: Story; token: string; error: string | null; remove: ReactNode }) {
+  const p = useStoryPlayback(story, token);
+  const [chosen, setChosen] = useState<Question | null>(null);
+  const sayRef = useRef<HTMLDivElement | null>(null);
+  const name = story.elder.roman;
+  const line = p.playing || p.line >= 0 ? story.segments[p.line] : undefined;
+  const problem = p.problem ?? error;
+
+  useEffect(() => {
+    if (chosen) sayRef.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [chosen]);
+
+  return (
+    <>
+      <Scene theme="pea" figure={<Figure elder={story.elder} talking={p.playing} />}>
+        {line ? (
+          <>
+            <p className="big" data-size={captionSize(line.en)}>
+              {line.en}
+            </p>
+            <p className="mid te" lang="te">
+              {line.te}
+            </p>
+            {line.support.status === "listen" ? <p className={styles.doubt}>This translation may be wrong. Trust her voice.</p> : null}
+          </>
+        ) : (
+          <h1 className="big">{story.titleEn ?? `${name}'s story`}</h1>
+        )}
+        <button type="button" className="tier go" disabled={!p.ready} onClick={p.toggle}>
+          <b>{p.playing ? "Pause" : !p.ready ? "Loading her voice" : line ? "Go on" : "Play her story"}</b>
+        </button>
+        <div className={styles.progress} aria-hidden="true" data-idle={line ? undefined : ""}>
+          <span ref={(el) => void (p.progressRef.current = el)} />
+        </div>
+        {problem ? (
+          <p className="mid" role="alert">
+            {problem}
+          </p>
+        ) : null}
+      </Scene>
+
+      <Band theme="milk" id="lines-title" title="Every line she said" split>
+        <p className={styles.lead}>Tap a line to hear that moment in her own voice.</p>
+        <ol className={styles.lines}>
+          {story.segments.map((s, i) => (
+            <li key={s.id}>
+              <button type="button" className={styles.line} aria-current={i === p.line ? "true" : undefined} onClick={() => p.seek(s)}>
+                <span className={styles.en}>{s.en}</span>
+                <span className={`te ${styles.teLine}`} lang="te">
+                  {s.te}
+                </span>
+                {s.support.status === "listen" ? <span className={styles.flag}>This translation may be wrong. Listen to her say it.</span> : null}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </Band>
+
+      <Band theme="mari" id="ask-title" title="What would you ask her?">
+        {story.questions.length > 0 ? (
+          <div className={styles.questions}>
+            {story.questions.map((q, i) => (
+              <button key={q.id} type="button" className="tier" style={{ ["--c" as string]: COLOURS[i % 2] }} aria-pressed={chosen?.id === q.id} onClick={() => setChosen(q)}>
+                <span style={{ margin: 0 }}>
+                  <b>{q.en}</b>
+                  <span className="te" lang="te">
+                    {q.te}
+                  </span>
+                  <span>{q.whyEn}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className={styles.lead}>No question passed the checks for this story, so Tiffin is not suggesting one.</p>
+        )}
+      </Band>
+
+      <div ref={sayRef}>{chosen ? <SayIt key={chosen.id} q={chosen} live={p.live} onSlow={() => void p.playSlow(chosen)} /> : null}</div>
+
+      <CallBand storyId={story.id} name={name} remove={remove} />
+    </>
+  );
+}
+
+function SayIt({ q, live, onSlow }: { q: Question; live: boolean; onSlow: () => void }) {
+  const pr = usePractice({ target: { te: q.te, roman: q.roman, en: q.en } });
+  const lid = useRef<LidHandle | null>(null);
+  useFrame(() => lid.current?.level(pr.level()), pr.recording);
+  useEffect(() => {
+    if (!pr.recording) lid.current?.level(0);
+  }, [pr.recording]);
+  const st = pr.state;
+  const result =
+    st.phase === "result"
+      ? st.verdict === "match"
+        ? "The words we heard match your question."
+        : st.verdict === "try_again"
+          ? "Not quite the same words. Try again, a little slower."
+          : "We could not hear that. Hold the lid and try again."
+      : st.phase === "problem"
+        ? st.problem === "denied"
+          ? "The microphone is blocked for this page."
+          : st.message || "That did not work."
+        : st.phase === "checking"
+          ? "Listening to what you said."
+          : "Your recording is sent to Sarvam, a speech company, to be checked. Sarvam may keep it for some time.";
+  return (
+    <section className={styles.band} data-theme="aub" aria-labelledby="say-title">
+      <div className={`${styles.inner} ${styles.sayGrid}`}>
+        <div>
+          <h2 id="say-title" className="big" data-size={sayLineSize(q.roman)}>
+            {q.roman}
+          </h2>
+          <p className="mid te" lang="te">
+            {q.te}
+          </p>
+          {q.slowAudioUrl ? (
+            <button type="button" className="txt" onClick={onSlow}>
+              Hear it slowly
+            </button>
+          ) : null}
+          <p id="practice-result" className={styles.lead} role="status">
+            {live ? result : "Saying it aloud is resting right now. You can still ask her on the call."}
+          </p>
+        </div>
+        {live ? (
+          <Carrier
+            className={styles.sayCarrier}
+            top={<LidButton ref={lid} mode="hold" label={pr.recording ? "Let go when done" : "Hold and say it"} active={pr.recording} disabled={st.phase === "checking"} onPress={pr.press} onRelease={pr.release} describedBy="practice-result" />}
+            tiers={[{ key: "flowers", colour: "pea" }]}
+          />
+        ) : null}
       </div>
-    </Tier>
+    </section>
+  );
+}
+
+function CallBand({ storyId, name, remove }: { storyId: string; name: string; remove: ReactNode }) {
+  const c = useCallLinks(storyId);
+  const ready = !!(c.telHref || c.whatsappHref);
+  return (
+    <Band theme="pea" id="call-title" title={`Now call ${name}.`}>
+      <div className={`field ${styles.phone}`}>
+        <label htmlFor="phone">Her number. It stays in this browser.</label>
+        <input id="phone" type="tel" inputMode="tel" autoComplete="off" value={c.phone} onChange={(e) => c.setPhone(e.target.value)} />
+      </div>
+      {ready ? (
+        <div className={styles.callRow}>
+          {c.telHref ? (
+            <a className="tier go" href={c.telHref}>
+              <b>Phone</b>
+            </a>
+          ) : null}
+          {c.whatsappHref ? (
+            <a className="tier go" style={{ ["--c" as string]: "var(--aub)" }} href={c.whatsappHref} target="_blank" rel="noopener noreferrer">
+              <b>WhatsApp</b>
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      <div className={styles.remove}>{remove}</div>
+    </Band>
   );
 }
 
 function DeleteStory({ name, busy, error, onConfirm }: { name: string; busy: boolean; error: string | null; onConfirm: () => Promise<boolean> }) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   return (
-    <section className={styles.danger} aria-labelledby="delete-title">
-      <h2 id="delete-title" style={{ fontSize: "1.15rem" }}>
-        Delete this story
-      </h2>
-      <p className="small muted">Removes {name}&apos;s recording, the transcript, the translation and the questions from Tiffin.</p>
-      <button type="button" className={`btn btn-quiet ${styles.dangerBtn}`} onClick={() => dialog.current?.showModal()}>
+    <>
+      <button type="button" className={`txt ${styles.quiet}`} onClick={() => dialog.current?.showModal()}>
         Delete this story
       </button>
-      <dialog ref={dialog} className={styles.dialog} aria-labelledby="delete-confirm-title">
-        <h2 id="delete-confirm-title">Delete {name}&apos;s story for good?</h2>
-        <p>Her recording and everything made from it will be removed from Tiffin. This cannot be undone. Copies anyone saved elsewhere are not affected.</p>
-        {error ? <p className="note note-bad">{error}</p> : null}
-        <div className="row">
-          <button type="button" className="btn" disabled={busy} onClick={async () => (await onConfirm()) && dialog.current?.close()}>
-            {busy ? "Deleting" : "Yes, delete it"}
+      <dialog ref={dialog} className={styles.dialog} aria-labelledby="delete-confirm-title" data-theme="milk">
+        <h2 id="delete-confirm-title" className={styles.title}>
+          Delete {name}&apos;s story for good?
+        </h2>
+        <p className={styles.lead}>
+          Her recording and everything made from it will be removed from Tiffin. This cannot be undone. Copies anyone saved elsewhere are not affected.
+        </p>
+        {error ? (
+          <p className={styles.lead} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className={styles.callRow}>
+          <button type="button" className="tier go" disabled={busy} onClick={async () => (await onConfirm()) && dialog.current?.close()}>
+            <b>{busy ? "Deleting" : "Delete it"}</b>
           </button>
-          <button type="button" className="btn btn-quiet" onClick={() => dialog.current?.close()} autoFocus>
+          <button type="button" className="txt" onClick={() => dialog.current?.close()} autoFocus>
             Keep it
           </button>
         </div>
       </dialog>
-    </section>
+    </>
   );
 }

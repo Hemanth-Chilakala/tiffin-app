@@ -1,232 +1,175 @@
-.demo {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0 1.25rem 5rem;
-}
-
-.labelBar {
-  position: sticky;
-  top: 0.5rem;
-  z-index: 5;
-  display: flex;
-  justify-content: center;
-  margin: 0.25rem 0 1.25rem;
-  pointer-events: none;
-}
-
-.labelBar > * {
-  pointer-events: auto;
-}
-
-.layout {
-  display: grid;
-  gap: 1rem;
-}
-
-.side {
-  display: flex;
-  justify-content: center;
-}
-
-.carrierWrap {
-  width: 210px;
-  transition: width 0.7s cubic-bezier(0.3, 1.2, 0.5, 1);
-}
-
-.carrierWrap svg {
-  width: 100%;
-  height: auto;
-}
-
-.isOpen .carrierWrap {
-  width: 96px;
+/* One full screen per step. Nothing scrolls; only the colours, the words and her face change. */
+.scene {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  transition: background-color 0.6s, color 0.3s;
 }
 
 .main {
-  min-width: 0;
-  max-width: var(--column);
-}
-
-.hero {
-  margin-bottom: 1.75rem;
-}
-
-.kicker {
-  margin: 0 0 0.6rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--kumkum);
-}
-
-.title {
-  font-size: clamp(2rem, 6.4vw, 3.5rem);
-  max-width: 18ch;
-  transition: font-size 0.5s ease;
-}
-
-.title em {
-  display: block;
-  font-style: italic;
-  font-weight: 400;
-  color: var(--ink-soft);
-}
-
-.isOpen .title {
-  font-size: clamp(1.5rem, 4.4vw, 2.1rem);
-  max-width: 28ch;
-}
-
-.isOpen .title em {
-  display: inline;
-}
-
-.lede {
-  max-width: 34rem;
-  font-size: 1.12rem;
-}
-
-.start {
-  margin-top: 0.5rem;
-  min-height: 60px;
-  padding: 0.8em 2em;
-  font-size: 1.2rem;
-}
-
-/* Keeps a scrolled-to tier clear of the sticky label. */
-.anchor {
-  scroll-margin-top: 4.5rem;
-}
-
-.choices {
+  position: absolute;
+  left: var(--edge);
+  top: 0;
+  bottom: calc(var(--bar) + var(--safe-b));
+  width: 47vw;
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  z-index: 3;
+  /* Only reached at very large text sizes: then the words scroll rather than being cut. */
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 70px 0 24px;
 }
 
-.choice {
-  display: grid;
-  gap: 0.2rem;
-  width: 100%;
-  padding: 1rem 1.1rem;
-  border: 2px solid var(--steel-2);
-  border-radius: 12px;
-  background: #fffdf8;
-  color: var(--ink);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+.st {
+  animation: in 0.5s 0.2s cubic-bezier(0.2, 1, 0.3, 1) both;
 }
 
-.choice:hover:not(:disabled) {
-  border-color: var(--turmeric);
-  background: #fffaf0;
+.st :focus-visible:not(button):not(a) {
+  outline: none;
+  box-shadow: none;
 }
 
-.choice:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.chosen,
-.chosen:disabled {
-  opacity: 1;
-  border-color: var(--turmeric);
-  background: var(--turmeric-wash);
-}
-
-.choiceRoman {
-  font: 600 1.3rem/1.25 var(--font-display);
-}
-
-.choiceEn {
-  font-family: var(--font-display);
-  font-style: italic;
-  color: var(--ink-soft);
-}
-
-.choiceWhy {
-  margin-top: 0.3rem;
-  font-size: 0.9rem;
-  color: var(--ink-soft);
-}
-
-.sayRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 1rem 0 0.75rem;
-}
-
-.through {
-  margin-top: 1rem;
-}
-
-.end {
-  display: grid;
-  gap: 0.75rem;
-  justify-items: start;
-  margin-top: 2rem;
-  padding-top: 1.25rem;
-  border-top: 1px dashed var(--steel-2);
-  animation: fade 1.2s ease 0.6s both;
-}
-
-.quiet {
-  margin: 0;
-  color: var(--ink-soft);
-}
-
-@keyframes fade {
+@keyframes in {
   from {
     opacity: 0;
+    transform: translateY(18px);
   }
   to {
     opacity: 1;
+    transform: none;
   }
 }
 
-@media (max-width: 959px) {
-  .carrierWrap {
-    width: 104px;
+.her {
+  position: absolute;
+  right: 2vw;
+  bottom: calc(var(--bar) + var(--safe-b));
+  height: calc(100% - var(--bar) - var(--safe-b) - 16px);
+  width: 46vw;
+  pointer-events: none;
+  z-index: 2;
+  transition: transform 0.7s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+
+.row > div {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.result {
+  margin-top: 16px;
+  max-width: 34rem;
+}
+
+.skip {
+  font-size: 1rem;
+  margin-top: 22px;
+}
+
+.pick :global(.tier) {
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  gap: 34px;
+  align-items: end;
+  margin-top: min(6vh, 52px);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .main {
+    left: 22px;
+    right: 22px;
+    width: auto;
+    top: 0;
+    bottom: auto;
+    max-height: calc(100% - var(--bar) - var(--safe-b));
+    align-items: start;
+    padding: 64px 0 16px;
   }
-  .isOpen .carrierWrap {
-    width: 72px;
+  .her {
+    width: 100vw;
+    right: 0;
+    height: min(50vh, 118vw);
   }
-  .layout {
-    gap: 0.5rem;
+  [data-s="pick"] .her,
+  [data-s="say"] .her {
+    transform: translateY(38%);
   }
-  .title {
-    font-size: clamp(1.75rem, 8vw, 2.6rem);
+  [data-s="next"] .her {
+    transform: translateY(22%);
   }
-  .lede {
-    font-size: 1.02rem;
+  .row {
+    margin-top: 24px;
+    gap: 14px 20px;
+  }
+  .row > div {
+    flex: 1 1 0;
+  }
+  .row :global(button[aria-pressed]) {
+    width: min(176px, 45vw);
+  }
+  .row :global(.txt) {
+    font-size: 1.0625rem;
+    margin-top: 4px;
+  }
+  .pick :global(.tier) {
+    gap: 16px;
+    padding: 22px 18px 14px;
+  }
+  .pick :global(.tier svg) {
+    width: 64px;
+    height: 50px;
   }
 }
 
-@media (min-width: 960px) {
-  .layout {
-    grid-template-columns: 300px minmax(0, var(--column));
-    gap: 3.5rem;
-    justify-content: center;
+@media (max-width: 760px) and (max-height: 740px) {
+  .main {
+    padding-top: 54px;
   }
-
-  .side {
-    position: sticky;
-    top: 5rem;
-    align-self: start;
-    justify-content: flex-end;
-    padding-top: 0.5rem;
+  .row {
+    margin-top: 16px;
   }
-
-  .carrierWrap,
-  .isOpen .carrierWrap {
-    width: 250px;
+  .row :global(button[aria-pressed]) {
+    width: 150px;
   }
+  .her {
+    height: 44vh;
+  }
+  [data-s="pick"] .her,
+  [data-s="say"] .her {
+    transform: translateY(58%);
+  }
+  [data-s="next"] .her {
+    transform: translateY(26%);
+  }
+}
 
-  .isClosed .layout {
-    align-items: center;
-    min-height: 70vh;
+/* Short laptop screens: the say screen holds the question, the lid, two text buttons and the data notice. */
+@media (min-width: 761px) and (max-height: 700px) {
+  .main {
+    padding-top: 60px;
+    padding-bottom: 12px;
+  }
+  [data-s="say"] .row {
+    margin-top: 18px;
+    gap: 26px;
+  }
+  [data-s="say"] .row :global(button[aria-pressed]) {
+    width: min(240px, 31vh);
+  }
+  [data-s="say"] .row :global(.txt) {
+    margin-top: 6px;
+  }
+  [data-s="say"] .result {
+    margin-top: 8px;
+  }
+  [data-s="say"] :global(.big[data-size="m"]),
+  [data-s="say"] :global(.big[data-size="s"]) {
+    font-size: clamp(1.75rem, min(4.4vw, 7.8vh), 4.5rem);
   }
 }

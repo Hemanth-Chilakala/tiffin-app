@@ -1,15 +1,19 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { useFrame } from "@/lib/client/frame-loop";
 import { useElderRecorder } from "@/lib/client/hooks/use-elder-recorder";
-import { Carrier } from "../Carrier";
+import { Carrier } from "../art/Carrier";
+import { LidButton, type LidHandle } from "../art/LidButton";
+import { Rays } from "../art/Rays";
 import styles from "./ElderRecorder.module.css";
 
 /*
  * Every Telugu sentence on this page needs a check by a fluent speaker before real use.
- * One sentence, one button, and a three-line notice that keeps every fact she should know:
+ * One sentence, one huge lid button on a tiffin, and a three-line notice that keeps every fact she should know:
  * who gets it, that nothing goes before "send", that it can be removed from Tiffin,
  * that it is sent to Sarvam and may be kept there for a while, that her voice is never copied,
- * and that she can simply say no.
+ * and that she can simply say no. After recording, the two tiers are the two choices: listen, or send.
  */
 const T = {
   ask: "మీకు గుర్తున్న ఒక కథ, మూడు నిమిషాల వరకు, మీ గొంతులో చెప్పండి.",
@@ -48,8 +52,13 @@ const clock = (ms: number) => {
 export function ElderRecorder({ storyId }: { storyId: string }) {
   const r = useElderRecorder(storyId);
   const { phase, problem, capped } = r.state;
+  const lid = useRef<LidHandle | null>(null);
+  useFrame(() => lid.current?.level(r.level()), phase === "recording");
+  useEffect(() => {
+    if (phase !== "recording") lid.current?.level(0);
+  }, [phase]);
 
-  if (r.token === undefined) return <div className={styles.page} lang="te" />;
+  if (r.token === undefined) return <div className={styles.page} data-theme="mari" lang="te" />;
 
   const problemText =
     problem === "denied" ? T.denied
@@ -58,85 +67,94 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
     : problem === "send_failed" ? T.sendFailed
     : problem === "link_used" ? T.linkUsed
     : null;
-  const reached = phase === "sent" ? 3 : phase === "review" || phase === "sending" ? 2 : phase === "recording" ? 1 : 0;
+  const alert = problemText ? (
+    <p className={styles.problem} role="alert">
+      {problemText}
+    </p>
+  ) : null;
+  const painted = [{ key: "a", colour: "pea" }, { key: "b", colour: "aub" }] as const;
+  const recording = phase === "recording";
+  const intro = !!r.token && (phase === "intro" || phase === "asking");
 
   return (
-    <div className={styles.page} lang="te">
-      <div className={styles.mark}>
-        <Carrier tiers={3} width={64} open={phase === "sent"} reached={reached} />
-      </div>
-      <h1 className={styles.title}>{phase === "sent" ? T.sent : T.ask}</h1>
-
-      {!r.token ? (
-        <p className={styles.problem}>{T.badLink}</p>
-      ) : phase === "sent" ? (
-        <p className={styles.big}>{T.sentMore}</p>
-      ) : (
-        <>
-          {problemText ? (
-            <p className={styles.problem} role="alert">
-              {problemText}
-            </p>
-          ) : null}
-
-          {phase === "intro" || phase === "asking" ? (
-            <>
-              <button type="button" className={styles.record} onClick={() => void r.start()} disabled={phase === "asking"}>
-                <span className={styles.dot} aria-hidden="true" />
-                {phase === "asking" ? T.starting : T.start}
-              </button>
-              <div className={styles.notice}>
-                {T.notice.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
-              </div>
-            </>
-          ) : null}
-
-          {phase === "recording" ? (
-            <div className={styles.block}>
-              <p className={styles.big} role="status">
+    <div className={styles.page} data-theme={recording ? "brick" : "mari"} lang="te">
+      <Rays center="middle" />
+      <div className="grain" aria-hidden="true" />
+      <main className={styles.main}>
+        {!r.token ? (
+          <h1 className={styles.say}>{T.badLink}</h1>
+        ) : phase === "sent" ? (
+          <>
+            <div>
+              <h1 className={styles.say}>{T.sent}</h1>
+              <p className={styles.text}>{T.sentMore}</p>
+            </div>
+            <Carrier className={styles.carrier} tiers={[...painted]} />
+          </>
+        ) : intro ? (
+          <>
+            <div>
+              <h1 className={styles.say}>{T.ask}</h1>
+              {alert}
+            </div>
+            <Carrier
+              className={styles.carrier}
+              top={<LidButton mode="tap" lang="te" label={phase === "asking" ? T.starting : T.start} onTap={() => void r.start()} disabled={phase === "asking"} />}
+              tiers={[painted[0]]}
+            />
+          </>
+        ) : recording ? (
+          <>
+            <div>
+              <h1 className={styles.say} role="status">
                 {T.recording}
-              </p>
-              <p className={styles.clock}>
-                {clock(r.elapsedMs)} <span className={styles.of}>/ 3:00</span>
+              </h1>
+              <p className={styles.clock} lang="en">
+                {clock(r.elapsedMs)} <span>/ 3:00</span>
               </p>
               {r.secondsLeft !== null ? (
-                <p className={styles.warn} role="alert">
+                <p className={styles.problem} role="alert">
                   {T.left(r.secondsLeft)}
                 </p>
               ) : null}
-              <button type="button" className={`${styles.record} ${styles.stop}`} onClick={r.stop}>
-                <span className={styles.square} aria-hidden="true" />
-                {T.stop}
-              </button>
             </div>
-          ) : null}
-
-          {(phase === "review" || phase === "sending") && r.clipUrl ? (
-            <div className={styles.block}>
+            <Carrier className={styles.carrier} top={<LidButton ref={lid} mode="tap" lang="te" label={T.stop} active onTap={r.stop} />} tiers={[painted[0]]} />
+          </>
+        ) : r.clipUrl ? (
+          <>
+            <div>
+              <h1 className={styles.say}>{T.review}</h1>
+              <button type="button" className={`txt ${styles.again}`} onClick={() => void r.start()} disabled={phase === "sending"}>
+                {T.again}
+              </button>
               {capped ? <p className={styles.problem}>{T.capped}</p> : null}
-              <p className={styles.big}>{T.review}</p>
-              <audio ref={r.audioRef} src={r.clipUrl} onEnded={r.onPlaybackEnded} preload="auto" />
-              <button type="button" className={styles.secondary} onClick={r.togglePlay} disabled={phase === "sending"}>
-                {r.playing ? T.pause : T.listen}
-              </button>
-              <div className={styles.choices}>
-                <button type="button" className={styles.record} onClick={() => void r.send()} disabled={phase === "sending"}>
-                  {phase === "sending" ? T.sending : T.send}
-                </button>
-                <button type="button" className={styles.secondary} onClick={() => void r.start()} disabled={phase === "sending"}>
-                  {T.again}
-                </button>
-              </div>
+              {alert}
             </div>
-          ) : null}
-        </>
-      )}
+            <audio ref={r.audioRef} src={r.clipUrl} onEnded={r.onPlaybackEnded} preload="auto" />
+            <Carrier
+              className={styles.carrier}
+              tiers={[
+                { key: "listen", colour: "pea", te: r.playing ? T.pause : T.listen, onClick: r.togglePlay, disabled: phase === "sending" },
+                { key: "send", colour: "pink", te: phase === "sending" ? T.sending : T.send, onClick: () => void r.send(), disabled: phase === "sending" },
+              ]}
+            />
+          </>
+        ) : null}
+      </main>
 
-      <p className={styles.helper} lang="en">
-        For whoever is helping: the notice says the story goes only to her grandchild and only after she presses send; it is sent to Sarvam, a speech company, to be processed and may be kept there for some time; her voice is never copied; it can be deleted from Tiffin; and she can say no by closing the page.
-      </p>
+      {intro ? (
+        <section className={styles.notice}>
+          {T.notice.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <details lang="en">
+            <summary>In English, for whoever is helping</summary>
+            <p>
+              The notice says the story goes only to her grandchild and only after she presses send; it is sent to Sarvam, a speech company, to be processed and may be kept there for some time; her voice is never copied; it can be deleted from Tiffin; and she can say no by closing the page.
+            </p>
+          </details>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { ListenScreen } from "@/components/listen/ListenScreen";
-import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata = {
   title: "During a call - Tiffin",
@@ -7,12 +6,5 @@ export const metadata = {
 };
 
 export default function ListenPage() {
-  return (
-    <>
-      <SiteHeader />
-      <main>
-        <ListenScreen />
-      </main>
-    </>
-  );
+  return <ListenScreen />;
 }

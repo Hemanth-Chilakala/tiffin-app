@@ -15,6 +15,7 @@ import {
   type ProcessingMode,
 } from "../capture";
 import { holdReducer, initialHold, LISTEN_LIMIT_MS, LISTEN_WARN_MS, MIN_TURN_MS, type HoldOutcome } from "../hold-machine";
+import { useFrame } from "../frame-loop";
 import type { TurnLog } from "../test-log";
 
 type Elder = Story["elder"];
@@ -191,6 +192,8 @@ export function useHoldToListen(options: Options = {}) {
       const rec = recRef.current;
       if (stateRef.current.phase !== "recording" || !rec) return;
       const releasedAt = performance.now();
+      // Block a second release (pointer up, then blur, or the next frame) before React has caught up.
+      stateRef.current = { ...stateRef.current, phase: "sending" };
       dispatch({ type: "release", capped });
       const { blob, durationMs } = await rec.stop();
       const peak = rec.peak();
@@ -228,29 +231,19 @@ export function useHoldToListen(options: Options = {}) {
     }
   }, [closeMic, mode, startRecording]);
 
-  // While recording: the timer, the 30 second limit and the level ring.
+  // While recording: the timer, the time limit and the loudness, on the page's one animation frame.
+  const recording = state.phase === "recording";
   useEffect(() => {
-    if (state.phase !== "recording") {
-      onLevelRef.current?.(0);
-      return;
-    }
-    let frame = 0;
-    const tick = () => {
-      const rec = recRef.current;
-      if (rec) {
-        onLevelRef.current?.(rec.level());
-        const ms = rec.elapsedMs();
-        setElapsed(Math.floor(ms / 250) * 250);
-        if (ms >= LISTEN_LIMIT_MS) {
-          void release(true);
-          return;
-        }
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [state.phase, release]);
+    if (!recording) onLevelRef.current?.(0);
+  }, [recording]);
+  useFrame(() => {
+    const rec = recRef.current;
+    if (!rec || stateRef.current.phase !== "recording") return;
+    onLevelRef.current?.(rec.level());
+    const ms = rec.elapsedMs();
+    setElapsed(Math.floor(ms / 250) * 250);
+    if (ms >= LISTEN_LIMIT_MS) void release(true);
+  }, recording);
 
   const retry = () => {
     const blob = lastClipRef.current;
