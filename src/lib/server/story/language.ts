@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Segment, Story } from "../../contracts";
 import { checkMeaning } from "../checks/meaning";
-import { judgeCandidates, type Candidate } from "../checks/question";
+import { judgeCandidates, pickPlainer, type Candidate } from "../checks/question";
 import { chooseRoman, restoreAddressEn, transliterateOrNull } from "../roman";
 import { chatJson } from "../sarvam";
 import type { DraftSegment } from "./segments";
@@ -96,7 +96,7 @@ Reply in JSON with, for each question n from 1 to ${QUESTION_CANDIDATES}:
 - qn_roman: the question in easy English letters
 - qn_detail: the words of that line it follows up on, copied exactly in Telugu script
 - qn_why: one short English sentence on what was left open, for the grandchild
-Rules: respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. Use lines from different parts of the story.`,
+Rules: respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. Use lines from different parts of the story.`,
       },
       { role: "user", content: usable.map((s) => `${s.id}: ${s.te}\n${s.id} English: ${s.en}`).join("\n") },
     ],
@@ -111,7 +111,8 @@ Rules: respectful Telugu with మీరు, మీ, మీకు and respectful 
   const byId = new Map(usable.map((s) => [s.id, s]));
   const drafts = Array.from({ length: QUESTION_CANDIDATES }, (_, i) => {
     const get = (f: string) => (value[`q${i + 1}_${f}`] ?? "").trim();
-    return { segmentId: get("segment"), te: get("te"), en: get("en"), roman: get("roman"), detail: get("detail"), why: get("why") };
+    const en = restoreAddressEn(get("en"), elder);
+    return { segmentId: get("segment"), te: get("te"), en, roman: get("roman"), detail: get("detail"), why: get("why") };
   }).filter((d) => byId.has(d.segmentId) && d.te && d.en && d.why);
 
   // Each candidate is judged against its own line.
@@ -120,21 +121,26 @@ Rules: respectful Telugu with మీరు, మీ, మీకు and respectful 
       const segment = byId.get(d.segmentId)!;
       const candidate: Candidate = { te: d.te, en: d.en, detail: d.detail };
       const [verdict] = await judgeCandidates([candidate], segment.te, segment.en, elder);
-      return { d, passed: verdict!.failures.length === 0 };
+      return { d, verdict: verdict! };
     }),
   );
-  const passing = judged.filter((j) => j.passed).map((j) => j.d);
+  const passing = judged.filter((j) => j.verdict.failures.length === 0).map((j) => j.d);
+  // Plainer questions (only "generic") make up the two when too few pass; never anything else that failed.
+  const plainer = judged
+    .filter((j) => pickPlainer([j.verdict]) !== null)
+    .sort((a, b) => (a.verdict.scores.generic ?? 1) - (b.verdict.scores.generic ?? 1))
+    .map((j) => j.d);
   const chosen: typeof passing = [];
   for (const d of passing) if (chosen.length < 2 && !chosen.some((c) => c.segmentId === d.segmentId)) chosen.push(d);
-  for (const d of passing) if (chosen.length < 2 && !chosen.includes(d)) chosen.push(d);
+  for (const d of [...passing, ...plainer]) if (chosen.length < 2 && !chosen.includes(d)) chosen.push(d);
 
   return Promise.all(
     chosen.map(async (d, i) => ({
       id: `q${i + 1}`,
       segmentId: d.segmentId,
       te: d.te,
-      roman: chooseRoman(d.te, elder, await transliterateOrNull(d.te, 10_000), d.roman),
-      en: restoreAddressEn(d.en, elder),
+      roman: (await chooseRoman(d.te, elder, d.roman, () => transliterateOrNull(d.te, 10_000))).roman,
+      en: d.en,
       whyEn: d.why,
     })),
   );

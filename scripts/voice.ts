@@ -11,11 +11,11 @@ export interface Voice {
 
 /**
  * Chosen from the Telugu Bulbul v4 Flash voices on docs.sarvam.ai (voices page). The docs give no age for any voice,
- * so the grandmother voice was chosen from an audition of four (scripts/demo-audio.ts --audition), not from a description.
+ * so the grandmother voice was chosen by ear from an audition of four (scripts/demo-audio.ts --audition).
  */
 export const VOICES = {
-  ammamma: { speaker: process.env.AMMAMMA_VOICE || "mounika_te_narration", pace: 0.85, pitch: Number(process.env.AMMAMMA_PITCH ?? -0.15) },
-  learner: { speaker: "kavitha_te_conversation", pace: 0.75, pitch: 0 },
+  ammamma: { speaker: process.env.AMMAMMA_VOICE || "kavitha_te_narration", pace: 0.85, pitch: Number(process.env.AMMAMMA_PITCH ?? 0) },
+  learner: { speaker: "pooja_te_conversation", pace: 0.75, pitch: 0 },
 } as const satisfies Record<string, Voice>;
 
 const TtsResponse = z.object({ audios: z.array(z.string()).min(1) });

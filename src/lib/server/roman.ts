@@ -3,13 +3,30 @@ import { romanise } from "./sarvam";
 import { roughRoman, similar, skeleton, words } from "./text/telugu";
 
 /**
- * The roman reading of a question. Sarvam transliteration comes first; in testing it sometimes looped
- * ("kaiththirundhirundhir...") or turned అమ్మమ్మ into "Amma", so every reading is checked, the family's
- * own word for the elder is put back, and a checked fallback is used when the transliteration is not sane.
+ * The roman reading of a question. The language model's own reading comes first: on 60 questions (25 Dec) it
+ * passed the check 53 times against 25 for Sarvam transliteration, which also often wrote Hindi, Kannada or
+ * Gujarati words instead of the Telugu ones, took over 1.5 s on 11 calls, and cost more than the rest of a turn.
+ * Transliteration is asked only when the model's reading fails; a letter-by-letter reading is the last resort.
+ * Whatever is shown has passed the check against the Telugu, with the family's own word for the elder put back.
  */
-export function isSaneRoman(roman: string, te: string): boolean {
+const ACCENTS: Record<string, string> = {
+  ā: "aa", ī: "ii", ū: "uu", ē: "ee", ō: "oo", ṛ: "ru", ṝ: "ruu", ḍ: "d", ṭ: "t", ṇ: "n", ṅ: "n", ñ: "n", ṃ: "m", ṁ: "m",
+  ḥ: "h", ś: "sh", ṣ: "sh", ḷ: "l", ḻ: "l", ṟ: "r", "\u2019": "'",
+};
+
+/** Scholarly accents (ā, ḍ, ś) are hard to read aloud for a learner; they become plain letters. */
+export function plainLetters(roman: string): string {
+  return roman.normalize("NFC").replace(/[āīūēōṛṝḍṭṇṅñṃṁḥśṣḷḻṟ\u2019]/gu, (ch) => ACCENTS[ch] ?? ch)
+    .replace(/[ĀĪŪĒŌḌṬṆŚṢḶ]/gu, (ch) => {
+      const lower = ACCENTS[ch.toLowerCase()] ?? ch;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    });
+}
+
+/** `elder`, when given: wherever the Telugu addresses them, the family's own spelling is accepted as it is. */
+export function isSaneRoman(roman: string, te: string, elder?: Elder): boolean {
   const text = roman.trim();
-  if (!text || /[^\x20-\x7E\u2019]/.test(text)) return false;
+  if (!text || /[^\x20-\x7E]/.test(text)) return false;
   if (/(.{3,}?)\1{3,}/i.test(text)) return false;
   const expected = roughRoman(te).length;
   const ratio = text.length / Math.max(expected, 1);
@@ -19,12 +36,43 @@ export function isSaneRoman(roman: string, te: string): boolean {
   // Word by word, the consonants must roughly match a letter-by-letter reading of the Telugu.
   const romanWords = words(text);
   const teWords = words(te);
-  if (romanWords.length !== teWords.length) return false;
-  return romanWords.every((w, i) => {
-    const a = skeleton(w);
-    const b = skeleton(roughRoman(teWords[i]!));
-    return a === b || similar(a, b) >= 0.67;
-  });
+  const own = elder ? elder.te.replace(/ా$/u, "") : null;
+  const agrees = (w: string, teWord: string) =>
+    (!!elder && !!own && teWord.replace(/(ా|గారు|గారూ)$/u, "") === own && w.toLowerCase() === elder.roman.toLowerCase()) ||
+    wordAgrees(w, teWord);
+  // Each Telugu word is read by one roman word, or by two or three written apart ("inka emaina" for ఇంకేమైనా).
+  const reachable = new Set<number>([0]);
+  for (const teWord of teWords) {
+    const next = new Set<number>();
+    for (const j of reachable) {
+      for (let n = 1; n <= 3 && j + n <= romanWords.length; n++) {
+        if (agrees(romanWords.slice(j, j + n).join(""), teWord)) next.add(j + n);
+      }
+    }
+    if (next.size === 0) return false;
+    reachable.clear();
+    for (const j of next) reachable.add(j);
+  }
+  return reachable.has(romanWords.length);
+}
+
+/**
+ * One roman word against its Telugu word. The consonant outline must be close, and must start and end with
+ * the same consonant: Telugu endings carry tense and person, and "tadiyaasina" for తడిశాయి differed only there.
+ */
+export function wordAgrees(romanWord: string, teWord: string): boolean {
+  const rough = roughRoman(teWord);
+  // A Telugu word that ends in a vowel must end in the same vowel in the reading (ఎక్కడ / ఎక్కడి, తాతయ్య / "thatayy").
+  if (/[aeiou]$/.test(rough) && !finalVowels(romanWord).includes(rough.at(-1)!)) return false;
+  // Likewise at the start: "ayyundi" is not a reading of ఉండేది, though their consonants match.
+  if (/^[aeiou]/.test(rough) && !initialVowels(romanWord).includes(rough[0]!)) return false;
+  // And the whole spelling, vowels included, must be roughly the same word.
+  if (similar(spoken(romanWord), spoken(rough)) < 0.5) return false;
+  const a = skeleton(romanWord);
+  const b = skeleton(rough);
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a[0] === b[0] && a.at(-1) === b.at(-1) && similar(a, b) >= 0.67;
 }
 
 /** Wherever the Telugu addresses the elder by the family's word, the reading uses the family's own roman spelling. */
@@ -34,7 +82,8 @@ export function restoreAddress(roman: string, te: string, elder: Elder): string 
   if (ownIndexes.length === 0) return roman;
   const romanTokens = roman.trim().split(/\s+/);
   const romanWords = romanTokens.filter((t) => /[A-Za-z0-9]/.test(t));
-  if (romanWords.length !== teWords.length) return roughReading(te, elder);
+  // Left as it is: the check then fails it, rather than this quietly swapping in another reading.
+  if (romanWords.length !== teWords.length) return roman;
   let wordIndex = -1;
   return romanTokens
     .map((token) => {
@@ -60,14 +109,51 @@ export function roughReading(te: string, elder: Elder): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Picks the first sane reading: Sarvam transliteration, then the language model's, then the rough one. */
-export function chooseRoman(te: string, elder: Elder, transliterated: string | null, fromModel: string | null): string {
-  for (const option of [transliterated, fromModel]) {
-    if (!option) continue;
-    const fixed = restoreAddress(option, te, elder);
-    if (isSaneRoman(fixed, te)) return fixed;
+/** The vowels a reading's last letters may stand for: learners write ī as "ee" (మీ "mee") and ū as "oo" (రోజూ "rojoo"). */
+function finalVowels(romanWord: string): string[] {
+  const run = /[aeiou]+$/.exec(romanWord.toLowerCase().replace(/[^a-z]+$/, ""))?.[0] ?? "";
+  if (!run) return [];
+  if (run.endsWith("ee")) return ["e", "i"];
+  if (run.endsWith("oo")) return ["o", "u"];
+  return [run.at(-1)!];
+}
+
+function initialVowels(romanWord: string): string[] {
+  const run = /^[aeiou]+/.exec(romanWord.toLowerCase().replace(/^[^a-z]+/, ""))?.[0] ?? "";
+  if (!run) return [];
+  if (run.startsWith("ee")) return ["e", "i"];
+  if (run.startsWith("oo")) return ["o", "u"];
+  return [run[0]!];
+}
+
+/** A spelling reduced to how it sounds: long vowels short, doubled letters single, no h. */
+function spoken(w: string): string {
+  return w.toLowerCase().replace(/[^a-z]/g, "").replace(/h/g, "").replace(/ee/g, "i").replace(/oo/g, "u").replace(/(.)\1+/g, "$1");
+}
+
+/** A reading prepared for the check and for display: plain letters, and the family's word for the elder. */
+function prepared(option: string, te: string, elder: Elder): string {
+  return restoreAddress(plainLetters(option.trim()), te, elder);
+}
+
+/** True when this reading, once prepared, may be shown. */
+export function readingPasses(option: string | null, te: string, elder: Elder): boolean {
+  return !!option && isSaneRoman(prepared(option, te, elder), te, elder);
+}
+
+/**
+ * The model's reading if it passes; otherwise Sarvam transliteration, asked only now; otherwise the
+ * letter-by-letter reading, which is built from the Telugu itself.
+ */
+export async function chooseRoman(
+  te: string, elder: Elder, fromModel: string | null, transliterate: () => Promise<string | null>,
+): Promise<{ roman: string; source: "model" | "transliteration" | "letters" }> {
+  if (fromModel && readingPasses(fromModel, te, elder)) return { roman: prepared(fromModel, te, elder), source: "model" };
+  const transliterated = await transliterate();
+  if (transliterated && readingPasses(transliterated, te, elder)) {
+    return { roman: prepared(transliterated, te, elder), source: "transliteration" };
   }
-  return roughReading(te, elder);
+  return { roman: roughReading(te, elder), source: "letters" };
 }
 
 /** Transliteration that gives up quietly: a failed reading falls back, it never fails the request. */
@@ -82,17 +168,15 @@ export async function transliterateOrNull(te: string, timeoutMs: number): Promis
 const EN_ADDRESS =
   /^(grandma|granny|grandmother|grandmom|nana|amma|ammamma|ammammaa|nanamma|nannamma|nayanamma|bamma|avva|mom|mother|ma|grandpa|grandfather|granddad|grandad|tatayya|thatha|tata|tatha|tathayya|thathayya)$/i;
 
-/** The English gloss uses the family's own word for the elder too, never "Grandma" or "Amma" in its place. */
+/**
+ * The English gloss uses the family's own word for the elder too, never "Grandma" or "Amma" in its place. Only an
+ * address is changed ("Grandma, ..." or "..., Grandma?"); "your mother" or "Grandma's sister" is someone spoken about.
+ */
 export function restoreAddressEn(en: string, elder: Elder): string {
-  const tokens = en.split(/(\s+)/);
-  return tokens
-    .map((token, i) => {
-      const bare = token.replace(/[^A-Za-z]/g, "");
-      if (!EN_ADDRESS.test(bare)) return token;
-      // "your mother" is someone the elder talks about, not how the elder is addressed.
-      const before = tokens[i - 2]?.toLowerCase().replace(/[^a-z]/g, "") ?? "";
-      if (["your", "my", "her", "his", "their", "our"].includes(before)) return token;
-      return token.replace(bare, elder.roman);
-    })
-    .join("");
+  const word = "([A-Za-z]+)";
+  return en
+    .replace(new RegExp(`^(\\s*)${word}(\\s*,)`), (m, lead: string, w: string, comma: string) =>
+      EN_ADDRESS.test(w) ? `${lead}${elder.roman}${comma}` : m)
+    .replace(new RegExp(`(,\\s*)${word}(\\s*[?.!]?\\s*)$`), (m, comma: string, w: string, end: string) =>
+      EN_ADDRESS.test(w) ? `${comma}${elder.roman}${end}` : m);
 }

@@ -52,6 +52,8 @@ export function skeleton(latin: string): string {
     .toLowerCase()
     .replace(/[^a-z]/g, "")
     .replace(/ch/g, "C")
+    // English spelling of a loanword: the c in "cycle" or "cinema" sounds like s.
+    .replace(/c(?=[eiy])/g, "s")
     .replace(/c/g, "k")
     .replace(/C/g, "c")
     .replace(/sh/g, "s")

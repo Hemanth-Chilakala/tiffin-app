@@ -1,13 +1,18 @@
 import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
 import { checkMeaning } from "./checks/meaning";
-import { guardQuestion, judgeCandidates, pickQuestion, type Candidate, type CandidateVerdict, type Elder } from "./checks/question";
+import {
+  judgeCandidates, pickPlainer, pickQuestion, rejectionNotes, type Candidate, type CandidateVerdict, type Elder,
+} from "./checks/question";
 import { chooseRoman, restoreAddressEn, transliterateOrNull } from "./roman";
 import { chatJson, transcribeClip } from "./sarvam";
 import { hasTelugu, words } from "./text/telugu";
 
 const CANDIDATES = 3;
 const ROMAN_TIMEOUT_MS = 1500;
+/** A second attempt starts only this early, and its model call may take only so long, so the turn stays inside 4 s. */
+const RETRY_IF_BEFORE_MS = 1800;
+const RETRY_CHAT_TIMEOUT_MS = 1400;
 
 const keys = ["english", ...Array.from({ length: CANDIDATES }, (_, i) => [`q${i + 1}_te`, `q${i + 1}_en`, `q${i + 1}_roman`, `q${i + 1}_detail`]).flat()];
 /** Flat on purpose: nested arrays made structured output stall in testing. */
@@ -37,8 +42,40 @@ Rules for every question:
 - Respectful: మీరు, మీ, మీకు and respectful verb forms such as -ారా and -ండి. Never నువ్వు, నీ, నీకు or informal verb endings.
 - To address ${name}, use exactly ${elder.te}, or do not address them at all. Never any other word for them.
 - Only a question. No praise, no admiration, no comment on them.
-- Do not assume anything ${name} did not say. Never assume how something ended: if the outcome was not said, ask what happened, naming the event ("what happened after Ramu fell in?").
+- Do not assume anything ${name} did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event ("what happened after Ramu fell in?").
 - Keep any number exactly as it was said.`;
+}
+
+export type ListenCandidate = Candidate & { roman: string };
+
+/** sarvam-105b-conversations: the English meaning and three candidate questions, each with the model's own roman reading. */
+export async function askLanguage(
+  heardTe: string, elder: Elder, recentLines: string[], rejected: string[] = [], timeoutMs?: number,
+): Promise<{ heardEn: string; candidates: ListenCandidate[] }> {
+  const recent = recentLines.length ? `Earlier in the call, in English:\n${recentLines.join("\n")}\n\n` : "";
+  const retry = rejected.length
+    ? `\n\nThese questions were already rejected:\n${rejected.join("\n")}\nWrite three new questions that avoid these problems.`
+    : "";
+  const { value } = await chatJson({
+    messages: [
+      { role: "system", content: systemPrompt(elder) },
+      { role: "user", content: `${recent}What ${elder.roman} just said:\n${heardTe}${retry}` },
+    ],
+    jsonSchema: JSON_SCHEMA,
+    schemaName: "listen_reply",
+    schema: Reply,
+    maxTokens: 500,
+    temperature: 0.3,
+    timeoutMs,
+  });
+  const candidates = Array.from({ length: CANDIDATES }, (_, i) => ({
+    te: (value[`q${i + 1}_te`] ?? "").trim(),
+    // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
+    en: restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder),
+    roman: (value[`q${i + 1}_roman`] ?? "").trim(),
+    detail: (value[`q${i + 1}_detail`] ?? "").trim(),
+  })).filter((c) => c.te && c.en);
+  return { heardEn: (value.english ?? "").trim(), candidates };
 }
 
 export interface ListenInput {
@@ -61,66 +98,69 @@ export interface ListenTrace {
 export async function listen(input: ListenInput, trace?: ListenTrace): Promise<ListenResponse> {
   const start = performance.now();
   const transcript = await transcribeClip(input.audio, input.mime, input.durationMs);
-  const speech = performance.now() - start;
-  const heardTe = transcript.text;
+  return respond(transcript.text, input.elder, input.recent, start, performance.now() - start, trace);
+}
 
+/** Everything after speech recognition. Exported so the evaluation can replay saved transcripts. */
+export async function respond(
+  heardTe: string, elder: Elder, recent: string[], start = performance.now(), speech = 0, trace?: ListenTrace,
+): Promise<ListenResponse> {
   if (!hasTelugu(heardTe) || words(heardTe).length < 2) {
-    return result(heardTe, null, { status: "listen", reasons: ["unclear_audio"] }, null, speech, 0, 0, start);
+    return result(heardTe, null, { status: "listen", reasons: ["unclear_audio"] }, null, { speech, language: 0, checks: 0 }, start);
   }
+  const timings = { speech, language: 0, checks: 0 };
+  const timed = async <T>(stage: "language" | "checks", work: Promise<T>): Promise<T> => {
+    const t = performance.now();
+    try {
+      return await work;
+    } finally {
+      timings[stage] += performance.now() - t;
+    }
+  };
 
-  const languageStart = performance.now();
-  const recent = input.recent.length ? `Earlier in the call, in English:\n${input.recent.join("\n")}\n\n` : "";
-  const { value } = await chatJson({
-    messages: [
-      { role: "system", content: systemPrompt(input.elder) },
-      { role: "user", content: `${recent}What ${input.elder.roman} just said:\n${heardTe}` },
-    ],
-    jsonSchema: JSON_SCHEMA,
-    schemaName: "listen_reply",
-    schema: Reply,
-    maxTokens: 500,
-    temperature: 0.3,
-  });
-  const language = performance.now() - languageStart;
-  const heardEn = (value.english ?? "").trim();
-  const candidates: (Candidate & { roman: string })[] = Array.from({ length: CANDIDATES }, (_, i) => ({
-    te: (value[`q${i + 1}_te`] ?? "").trim(),
-    en: (value[`q${i + 1}_en`] ?? "").trim(),
-    roman: (value[`q${i + 1}_roman`] ?? "").trim(),
-    detail: (value[`q${i + 1}_detail`] ?? "").trim(),
-  })).filter((c) => c.te && c.en);
+  const first = await timed("language", askLanguage(heardTe, elder, recent));
+  const heardEn = first.heardEn;
+  const [support, verdicts] = await timed("checks", Promise.all([
+    checkMeaning(heardTe, heardEn, [elder.roman]),
+    judgeCandidates(first.candidates, heardTe, heardEn, elder),
+  ]));
+  let all: CandidateVerdict[] = verdicts;
+  let chosen = pickQuestion(verdicts);
+  // Nothing passed everything: one second attempt with the reasons, if it can finish in time.
+  if (!chosen && performance.now() - start < RETRY_IF_BEFORE_MS) {
+    try {
+      const second = await timed("language", askLanguage(heardTe, elder, recent, rejectionNotes(verdicts), RETRY_CHAT_TIMEOUT_MS));
+      const more = await timed("checks", judgeCandidates(second.candidates, heardTe, heardEn, elder));
+      all = [...verdicts, ...more];
+      chosen = pickQuestion(more);
+    } catch {
+      // A slow or failed second attempt only means falling back to the first one's candidates.
+    }
+  }
+  // A plainer question beats none; it is never one with a wrong fact, informality or an assumption.
+  chosen ??= pickPlainer(all);
+  if (trace) trace.verdicts = all;
 
-  const checksStart = performance.now();
-  // The candidate most likely to win is transliterated while Prism runs; another winner is transliterated after.
-  const likely = pickQuestion(candidates.map((c) => ({ candidate: c, failures: guardQuestion(c, heardTe, input.elder), scores: {} })));
-  const likelyRoman = likely ? transliterateOrNull(likely.te, ROMAN_TIMEOUT_MS) : Promise.resolve(null);
-  const [support, verdicts] = await Promise.all([
-    checkMeaning(heardTe, heardEn, [input.elder.roman]),
-    judgeCandidates(candidates, heardTe, heardEn, input.elder),
-  ]);
-  if (trace) trace.verdicts = verdicts;
-  const chosen = pickQuestion(verdicts) as (typeof candidates)[number] | null;
   let question: ListenResponse["question"] = null;
   if (chosen) {
-    const transliterated = chosen === likely ? await likelyRoman : await transliterateOrNull(chosen.te, ROMAN_TIMEOUT_MS);
-    question = {
-      te: chosen.te,
-      roman: chooseRoman(chosen.te, input.elder, transliterated, chosen.roman),
-      en: restoreAddressEn(chosen.en, input.elder),
-    };
+    const pick = chosen as ListenCandidate;
+    const { roman } = await timed("checks", chooseRoman(pick.te, elder, pick.roman, () => transliterateOrNull(pick.te, ROMAN_TIMEOUT_MS)));
+    question = { te: pick.te, roman, en: pick.en };
   }
-  return result(heardTe, heardEn || null, support, question, speech, language, performance.now() - checksStart, start);
+  return result(heardTe, heardEn || null, support, question, timings, start);
 }
 
 function result(
   heardTe: string, heardEn: string | null, support: Support, question: ListenResponse["question"],
-  speech: number, language: number, checks: number, start: number,
+  t: { speech: number; language: number; checks: number }, start: number,
 ): ListenResponse {
   return {
     heardTe,
     heardEn,
     support,
     question,
-    timingsMs: { speech: Math.round(speech), language: Math.round(language), checks: Math.round(checks), total: Math.round(performance.now() - start) },
+    timingsMs: {
+      speech: Math.round(t.speech), language: Math.round(t.language), checks: Math.round(t.checks), total: Math.round(performance.now() - start),
+    },
   };
 }

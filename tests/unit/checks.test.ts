@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { codeReasons, numbersMatch, unmatchedNames } from "../../src/lib/server/checks/meaning";
-import { guardQuestion, pickQuestion } from "../../src/lib/server/checks/question";
+import { guardQuestion, pickPlainer, pickQuestion, rejectionNotes } from "../../src/lib/server/checks/question";
 import { codeVerdict } from "../../src/lib/server/practice";
-import { chooseRoman, isSaneRoman, restoreAddressEn } from "../../src/lib/server/roman";
+import { chooseRoman, isSaneRoman, plainLetters, readingPasses, restoreAddressEn, roughReading } from "../../src/lib/server/roman";
 import { buildSegments } from "../../src/lib/server/story/segments";
 import { englishNumbers, teluguNumbers } from "../../src/lib/server/text/numbers";
 
@@ -11,7 +11,7 @@ const heard = "మా నాన్నగారు 40 రూపాయలకి �
 
 describe("numbers", () => {
   it("reads digits and number words in both languages", () => {
-    expect(teluguNumbers("నలభై రూపాయలు, 6 కిలోమీటర్లు")).toEqual([6, 40]);
+    expect(teluguNumbers("నలభై రూపాయలు, 6 కిలోమీటర్లు")).toEqual([40, 6]);
     expect(englishNumbers("forty rupees, six kilometres and four hundred and twenty")).toEqual([40, 6, 420]);
     expect(englishNumbers("It cost 1,250 rupees")).toEqual([1250]);
   });
@@ -22,6 +22,42 @@ describe("numbers", () => {
     expect(numbersMatch(te, "My father bought an old bicycle.")).toBe(false);
     expect(numbersMatch(te, "My father bought an old bicycle for 400 rupees.")).toBe(false);
     expect(numbersMatch("ఒకరోజు వానలో పడ్డాను.", "One day I fell in the rain.")).toBe(true);
+  });
+});
+
+describe("Telugu number words with endings", () => {
+  it("reads ordinals, ages, times, compounds and people", () => {
+    expect(teluguNumbers("అది కూడా ఐదో తరగతి వరకే.")).toEqual([5]);
+    expect(teluguNumbers("రోజూ నాలుగింటికే లేచేది.")).toEqual([4]);
+    expect(teluguNumbers("సైన్యంలో పదిహేనేళ్ళు పనిచేశాడు.")).toEqual([15]);
+    expect(teluguNumbers("నాకు పదహారేళ్ళు, మీ తాతయ్యకి ఇరవై రెండు.")).toEqual([16, 22]);
+    expect(teluguNumbers("పదిమంది వచ్చారు, ఐదుగురు పిల్లలు, ముగ్గురం వెళ్ళాం, రెండుసార్లు")).toEqual([10, 5, 3, 2]);
+  });
+
+  it("reads hundreds, thousands, lakhs and halves", () => {
+    expect(teluguNumbers("మూడొందల యాభై రూపాయలు")).toEqual([350]);
+    expect(teluguNumbers("రెండు వేల ఐదు వందలు")).toEqual([2500]);
+    expect(teluguNumbers("యాభై వేలకి కొన్నాం")).toEqual([50000]);
+    expect(teluguNumbers("రెండు లక్షలు")).toEqual([200000]);
+    expect(teluguNumbers("నూట ఇరవై")).toEqual([120]);
+    expect(teluguNumbers("ఒకటిన్నర గంట, రెండున్నర ఏళ్ళు, అర గంట")).toEqual([1.5, 2.5, 0.5]);
+  });
+
+  it("leaves ordinary words alone", () => {
+    for (const text of ["ఒక రోజు", "మా రెండో వాడు వచ్చాడు", "పదిలంగా ఉంచాను", "ఏడుపు వచ్చింది", "అరటి పండు", "ఆరోగ్యం", "ఏడాది తర్వాత", "పదవి", "వందనం"]) {
+      expect(teluguNumbers(text)).toEqual([]);
+    }
+  });
+
+  it("matches digits with words, and still catches a changed number", () => {
+    expect(numbersMatch("నాకు పదహారేళ్ళు, మీ తాతయ్యకి ఇరవై రెండు.", "I was 16 and your grandfather was twenty-two.")).toBe(true);
+    expect(numbersMatch("ఐదో తరగతి వరకే.", "Only up to the fifth class.")).toBe(true);
+    expect(numbersMatch("ఐదో తరగతి వరకే.", "Only up to seventh class.")).toBe(false);
+    expect(numbersMatch("రోజూ నాలుగింటికే లేచేది.", "She got up at 4:00 every day.")).toBe(true);
+    expect(numbersMatch("రోజూ నాలుగింటికే లేచేది.", "She got up at five every day.")).toBe(false);
+    expect(numbersMatch("మూడున్నర గంటలు నడిచాం.", "We walked for three and a half hours.")).toBe(true);
+    expect(numbersMatch("మూడున్నర గంటలు నడిచాం.", "We walked for three hours.")).toBe(false);
+    expect(numbersMatch("మా రెండో వాడు పట్నంలో ఉంటాడు.", "My second son lives in the city.")).toBe(true);
   });
 });
 
@@ -84,11 +120,54 @@ describe("question guards", () => {
     expect(guardQuestion(number, heard, elder)).toContain("number");
     const firstPerson = { te: "నేను స్కూల్ కి ఎలా వెళ్ళేదాన్ని?", en: "How did I go to school?", detail: "స్కూల్ కి" };
     expect(guardQuestion({ ...firstPerson, te: "స్కూల్ కి ఎలా వెళ్ళాను?" }, heard, elder)).toContain("first_person");
+    // A name like రాము is not a verb ending.
+    expect(guardQuestion({ te: "అప్పుడు రాము వయసు ఎంత?", en: "How old was Ramu then?", detail: "రాము" }, "ఒకసారి మా తమ్ముడు రాము నీళ్ళలో జారిపడ్డాడు.", elder)).not.toContain("first_person");
+    expect(guardQuestion({ te: "అమ్మమ్మ, ఆ 3 రోజులు ఏం చేశాం?", en: "Ammamma, what did we do those 3 days?", detail: "3 రోజులు" }, "వరదలు వచ్చినప్పుడు మేమంతా గుడిలో 3 రోజులు ఉన్నాం.", elder)).toContain("first_person");
   });
 
   it("refuses a question whose detail is not in what she said", () => {
     const invented = { te: "ఆ బస్సు ఎక్కడికి వెళ్ళేది?", en: "Where did that bus go?", detail: "బస్సు" };
     expect(guardQuestion(invented, heard, elder)).toContain("not_anchored");
+  });
+
+  it("tells talking about a relative from addressing them", () => {
+    const said = "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను.";
+    expect(guardQuestion({ te: "అమ్మమ్మ, తాతయ్య ఎలా ఉండేవారు?", en: "Ammamma, what was Grandpa like?", detail: "తాతయ్యని" }, said, elder)).not.toContain("address");
+    // Addressing her as తాతయ్య is still wrong.
+    expect(guardQuestion({ te: "తాతయ్య, పెళ్ళి ఎక్కడ జరిగింది?", en: "Tatayya, where was the wedding?", detail: "పెళ్ళిలోనే" }, said, elder)).toContain("address");
+    // Her own grandmother ("మా నానమ్మ") is "మీ నానమ్మ"; a bare నానమ్మ would be the grandchild's.
+    const pulihora = "మా నానమ్మ చేసిన పులిహోర రుచి ఇంకా గుర్తుంది.";
+    expect(guardQuestion({ te: "అమ్మమ్మ, నానమ్మ ఎక్కడ చేశారు?", en: "Ammamma, where did Nanamma make it?", detail: "పులిహోర" }, pulihora, elder)).toContain("address");
+    expect(guardQuestion({ te: "అమ్మమ్మ, మీ నానమ్మ ఎక్కడ చేశారు?", en: "Ammamma, where did your grandmother make it?", detail: "పులిహోర" }, pulihora, elder)).not.toContain("address");
+  });
+
+  it("refuses a relative mirrored back with మీ", () => {
+    const said = "పెళ్ళప్పుడు నాకు 16 ఏళ్ళు, మీ తాతయ్యకి 22.";
+    const mirrored = { te: "అమ్మమ్మ, మీ తాతయ్య ఎలా ఉండేవారు?", en: "Ammamma, what was your grandfather like?", detail: "తాతయ్యకి" };
+    expect(guardQuestion(mirrored, said, elder)).toContain("mirrored");
+    expect(guardQuestion({ ...mirrored, te: "అమ్మమ్మ, తాతయ్య ఎలా ఉండేవారు?", en: "Ammamma, what was Grandpa like?" }, said, elder)).not.toContain("mirrored");
+    // Her "మా అమ్మ" is her own mother; "మీ అమ్మ" back is right.
+    expect(guardQuestion({ te: "మీ అమ్మ ఎక్కడ ఉండేవారు?", en: "Where did your mother live?", detail: "అమ్మ" }, "మా అమ్మ రోజూ నీళ్ళు తెచ్చేది.", elder)).not.toContain("mirrored");
+  });
+
+  it("falls back to a plainer question only when its single fault is being general", () => {
+    const plain = { te: "అమ్మమ్మ, పెళ్ళి ఎక్కడ జరిగింది?", en: "Ammamma, where was the wedding?", detail: "పెళ్ళి" };
+    const wrong = { te: "అమ్మమ్మ, పెళ్ళి ఎవరు చేశారు?", en: "Ammamma, who arranged it?", detail: "పెళ్ళి" };
+    const verdicts = [
+      { candidate: wrong, failures: ["generic" as const, "wrong_fact" as const], scores: { generic: 0.5 } },
+      { candidate: plain, failures: ["generic" as const], scores: { generic: 0.8 } },
+    ];
+    expect(pickQuestion(verdicts)).toBeNull();
+    expect(pickPlainer(verdicts)).toBe(plain);
+    expect(pickPlainer([{ candidate: wrong, failures: ["assumes_outcome"], scores: {} }])).toBeNull();
+    // Asking what was just said is also only plainer, and comes after a merely general question.
+    const repeat = { te: "అమ్మమ్మ, ఆ చెట్టు ఎక్కడ ఉండేది?", en: "Ammamma, where was that tree?", detail: "చెట్టు" };
+    expect(pickPlainer([
+      { candidate: repeat, failures: ["answered"], scores: { generic: 0.1 } },
+      { candidate: plain, failures: ["generic"], scores: { generic: 0.8 } },
+    ])).toBe(plain);
+    expect(pickPlainer([{ candidate: repeat, failures: ["answered"], scores: { generic: 0.1 } }])).toBe(repeat);
+    expect(rejectionNotes(verdicts)[0]).toMatch(/too general.*fact wrong|fact wrong.*too general/);
   });
 
   it("prefers three to six words", () => {
@@ -101,16 +180,54 @@ describe("question guards", () => {
 describe("roman reading", () => {
   const te = "అమ్మమ్మ, ఆ సైకిల్ ఎలా ఉండేది?";
 
-  it("rejects a looping or wrong transliteration and keeps the family's word", () => {
+  it("rejects looping, wrong-word and wrong-ending readings", () => {
     expect(isSaneRoman("Aa cycle ela kaiththirundhirundhirundhirundhi", te)).toBe(false);
     expect(isSaneRoman("Ammamma, aa cycle eselaa kaatuundi?", te)).toBe(false);
-    expect(chooseRoman(te, elder, "Amma, aa saikil ela undedi?", null)).toBe("Ammamma, aa saikil ela undedi?");
-    expect(chooseRoman(te, elder, null, null)).toBe("Ammamma, aa saikil elaa undeedi?");
+    // Seen on the live service: the ending does not match తడిశాయి.
+    expect(isSaneRoman("Ammamma, aa pustakalu eni tadiyaasina?", "అమ్మమ్మ, ఆ పుస్తకాలు ఎన్ని తడిశాయి?")).toBe(false);
+    expect(isSaneRoman("Ammamma, aa pustakalu enni tadisaayi?", "అమ్మమ్మ, ఆ పుస్తకాలు ఎన్ని తడిశాయి?")).toBe(true);
+    // A dropped or changed final vowel is a different word.
+    expect(readingPasses("Ammamma, thatayy ela kanipincharu?", "అమ్మమ్మ, తాతయ్య ఎలా కనిపించారు?", elder)).toBe(false);
+    expect(readingPasses("Ammamma, aa neellu ekkada nunchi techhevaaru?", "అమ్మమ్మ, ఆ నీళ్ళు ఎక్కడి నుంచి తెచ్చేవారు?", elder)).toBe(false);
+    // The informal ending is not a reading of the respectful one.
+    expect(readingPasses("Ammamma meeru eppudu tinnavu?", "అమ్మమ్మ మీరు ఎప్పుడు తిన్నారు?", elder)).toBe(false);
   });
 
-  it("puts the family's word into the English too, but not for her own mother", () => {
+  it("accepts learners' spellings and scholarly accents, but not another word", () => {
+    expect(readingPasses("Ammamma, aame rojoo poddunne lechevaara?", "అమ్మమ్మ, ఆమె రోజూ పొద్దున్నే లేచేవారా?", elder)).toBe(true);
+    expect(readingPasses("Tatayya, mee inti mundu ekkada undedi?", "తాతయ్య, మీ ఇంటి ముందు ఎక్కడ ఉండేది?", { te: "తాతయ్య", roman: "Tatayya" })).toBe(true);
+    // An English spelling is not how the Telugu word is read aloud; the letter reading "saikil" is shown instead.
+    expect(readingPasses("Ammamma, aa cycle ekkada undi?", "అమ్మమ్మ, ఆ సైకిల్ ఎక్కడ ఉంది?", elder)).toBe(false);
+    expect(readingPasses("Ammamma, aa lantaru velugu ela ayyundi?", "అమ్మమ్మ, ఆ లాంతరు వెలుగు ఎలా ఉండేది?", elder)).toBe(false);
+    expect(plainLetters("mīru enta bhayapaḍāru")).toBe("miiru enta bhayapadaaru");
+    expect(readingPasses("Ammamma, mīru enta bhayapaḍāru?", "అమ్మమ్మ, మీరు ఎంత భయపడ్డారు?", elder)).toBe(true);
+  });
+
+  it("uses the model's reading first and asks for transliteration only when it fails", async () => {
+    let asked = 0;
+    const transliterate = async () => {
+      asked++;
+      return "Amma, aa saikil ela undedi?";
+    };
+    expect(await chooseRoman(te, elder, "Ammamma, aa saikil ela undedi?", transliterate)).toEqual({ roman: "Ammamma, aa saikil ela undedi?", source: "model" });
+    expect(asked).toBe(0);
+    expect(await chooseRoman(te, elder, "Aa cycle eselaa kaatuundi?", transliterate)).toEqual({ roman: "Ammamma, aa saikil ela undedi?", source: "transliteration" });
+    expect(asked).toBe(1);
+    expect(await chooseRoman(te, elder, null, async () => null)).toEqual({ roman: "Ammamma, aa saikil elaa undeedi?", source: "letters" });
+  });
+
+  it("always shows a reading that passes the check against the Telugu", () => {
+    for (const q of ["అమ్మమ్మ, ఆ బడి ఎక్కడ ఉండేది?", "తాతయ్య, 2 అణాలు అంటే ఎంత?", "నానమ్మ, ఆ పదిమంది ఎవరు?", "అమ్మమ్మ, ఆ సైకిల్ ఏ రంగులో ఉండేది?"]) {
+      const e = { te: q.split(",")[0]!, roman: "Elder" };
+      expect(isSaneRoman(roughReading(q, e), q, e)).toBe(true);
+    }
+  });
+
+  it("puts the family's word into an English address, and only there", () => {
     expect(restoreAddressEn("Grandma, how did Ramu get out?", elder)).toBe("Ammamma, how did Ramu get out?");
+    expect(restoreAddressEn("Where was that school, Amma?", elder)).toBe("Where was that school, Ammamma?");
     expect(restoreAddressEn("Did your mother cook?", elder)).toBe("Did your mother cook?");
+    expect(restoreAddressEn("Where did Grandma's mother fetch water from?", elder)).toBe("Where did Grandma's mother fetch water from?");
   });
 });
 

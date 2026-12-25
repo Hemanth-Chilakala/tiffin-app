@@ -9,9 +9,20 @@ let storage: Storage | undefined;
 export async function getFirestore(): Promise<Firestore> {
   if (!firestore) {
     const { Firestore } = await import("@google-cloud/firestore");
-    firestore = new Firestore({ projectId: config().cloud.project || undefined, ignoreUndefinedProperties: true });
+    const { project, firestoreDatabase } = config().cloud;
+    firestore = new Firestore({
+      projectId: project || undefined,
+      databaseId: firestoreDatabase || undefined,
+      ignoreUndefinedProperties: true,
+    });
   }
   return firestore;
+}
+
+/** For tests: forget the client so a changed configuration is read again. */
+export function resetCloudClients(): void {
+  firestore = undefined;
+  storage = undefined;
 }
 
 export async function getStorage(): Promise<Storage> {

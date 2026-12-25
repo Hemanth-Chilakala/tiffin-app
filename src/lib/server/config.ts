@@ -22,6 +22,8 @@ export function config() {
     },
     cloud: {
       project: env.GOOGLE_CLOUD_PROJECT ?? "",
+      /** Firestore database id; empty means "(default)". The deployed project uses a named database. */
+      firestoreDatabase: env.FIRESTORE_DATABASE ?? "",
       bucket: env.STORAGE_BUCKET ?? "",
       tasksLocation: env.TASKS_LOCATION ?? "",
       tasksQueue: env.TASKS_QUEUE ?? "",
