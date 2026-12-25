@@ -145,8 +145,8 @@ function QuestionTier({ q, icon, colour, onChoose }: { q: Question; icon: Icon; 
       {icon !== "none" ? <svg viewBox="-75 -58 150 116" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup(icon) }} /> : null}
       <span style={{ margin: 0 }}>
         <b>{q.en}</b>
-        <span className="te" lang="te">
-          {q.te}
+        <span>
+          {q.roman}
         </span>
       </span>
     </button>

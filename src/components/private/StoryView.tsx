@@ -197,8 +197,8 @@ function Ready({ story, token, error, remove }: { story: Story; token: string; e
               <button key={q.id} type="button" className="tier" style={{ ["--c" as string]: COLOURS[i % 2] }} aria-pressed={chosen?.id === q.id} onClick={() => setChosen(q)}>
                 <span style={{ margin: 0 }}>
                   <b>{q.en}</b>
-                  <span className="te" lang="te">
-                    {q.te}
+                  <span>
+                    {q.roman}
                   </span>
                   <span>{q.whyEn}</span>
                 </span>
