@@ -1,7 +1,7 @@
 import { StoryView } from "@/components/private/StoryView";
 
 export const metadata = {
-  title: "Her story - Tiffin",
+  title: "A story for you - Tiffin",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

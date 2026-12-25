@@ -187,7 +187,7 @@ const NUMBER_WORDS: Record<number, string> = {
 /** "ee" is read as in "mee" (మీ), so it stays only where the Telugu has that sound: లేదు is "ledu", not "leedu". */
 function easyVowels(roman: string, te: string): string {
   const teWords = words(te);
-  const tokens = roman.replace(/ii/g, "ee").split(/\s+/);
+  const tokens = roman.replace(/ii/g, "ee").replace(/Ii/g, "Ee").split(/\s+/);
   if (tokens.length !== teWords.length) return tokens.join(" ");
   return tokens.map((t, i) => (/[ఈీ]/u.test(teWords[i]!) || !/[ఏే]/u.test(teWords[i]!) ? t : t.replace(/ee/g, "e"))).join(" ");
 }

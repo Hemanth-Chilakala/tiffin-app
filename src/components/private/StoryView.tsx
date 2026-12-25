@@ -14,9 +14,9 @@ import { Scene, type Theme } from "../Scene";
 import styles from "./StoryView.module.css";
 
 const STEPS: { status: Story["status"]; text: string }[] = [
-  { status: "transcribing", text: "Writing down her words" },
+  { status: "transcribing", text: "Writing down the words" },
   { status: "translating", text: "Translating into English" },
-  { status: "checking", text: "Checking the translation against her words" },
+  { status: "checking", text: "Checking the translation" },
 ];
 const COLOURS = ["var(--pink)", "var(--pea)"];
 
@@ -29,7 +29,7 @@ export function StoryView({ storyId }: { storyId: string }) {
     return (
       <Scene theme="pea" figure={<Carrier className={styles.carrier} tiers={[{ key: "a", colour: "pink" }, { key: "b", colour: "aub" }]} />}>
         <h1 className="big">Deleted.</h1>
-        <p className="mid">Her recording and everything made from it have been removed from Tiffin.</p>
+        <p className="mid">The recording and everything made from it have been removed from Tiffin.</p>
         <Link className="tier go" href="/start">
           <b>Ask for another story</b>
         </Link>
@@ -46,7 +46,7 @@ export function StoryView({ storyId }: { storyId: string }) {
     return (
       <Scene theme="pea">
         <h1 className="big" role="status" data-size={s.error ? "s" : undefined}>
-          {s.error ?? "Opening her story"}
+          {s.error ?? "Opening the story"}
         </h1>
       </Scene>
     );
@@ -100,7 +100,7 @@ function Waiting({ story, busy, onUpload, onSend }: { story: Story; busy: boolea
     return (
       <>
         <h1 className="big">Waiting for {name}.</h1>
-        <p className="mid">Her story will appear here when she sends it. Already have a voice note of hers? Add it, if she is happy for you to.</p>
+        <p className="mid">The story will appear here once {story.elder.roman} sends it. Already have a voice note from them? Add it, if they are happy for you to.</p>
         <label className="tier go" style={{ cursor: busy ? "progress" : "pointer" }}>
           <b>{busy ? "Adding" : "Add a voice note"}</b>
           <input type="file" accept="audio/*" className="visually-hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
@@ -152,16 +152,16 @@ function Ready({ story, token, error, remove }: { story: Story; token: string; e
             <p className="big" data-size={captionSize(line.en)}>
               {line.en}
             </p>
-            <p className="mid te" lang="te">
-              {line.te}
+            <p className="mid">
+              {line.roman || line.te}
             </p>
-            {line.support.status === "listen" ? <p className={styles.doubt}>This translation may be wrong. Trust her voice.</p> : null}
+            {line.support.status === "listen" ? <p className={styles.doubt}>This translation may be wrong. Trust the voice.</p> : null}
           </>
         ) : (
           <h1 className="big">{story.titleEn ?? `${name}'s story`}</h1>
         )}
         <button type="button" className="tier go" disabled={!p.ready} onClick={p.toggle}>
-          <b>{p.playing ? "Pause" : !p.ready ? "Loading her voice" : line ? "Go on" : "Play her story"}</b>
+          <b>{p.playing ? "Pause" : !p.ready ? "Loading the voice" : line ? "Go on" : "Play the story"}</b>
         </button>
         <div className={styles.progress} aria-hidden="true" data-idle={line ? undefined : ""}>
           <span ref={(el) => void (p.progressRef.current = el)} />
@@ -173,24 +173,24 @@ function Ready({ story, token, error, remove }: { story: Story; token: string; e
         ) : null}
       </Scene>
 
-      <Band theme="milk" id="lines-title" title="Every line she said" split>
-        <p className={styles.lead}>Tap a line to hear that moment in her own voice.</p>
+      <Band theme="milk" id="lines-title" title="The story, line by line" split>
+        <p className={styles.lead}>Tap a line to hear that moment in their own voice.</p>
         <ol className={styles.lines}>
           {story.segments.map((s, i) => (
             <li key={s.id}>
               <button type="button" className={styles.line} aria-current={i === p.line ? "true" : undefined} onClick={() => p.seek(s)}>
                 <span className={styles.en}>{s.en}</span>
-                <span className={`te ${styles.teLine}`} lang="te">
-                  {s.te}
+                <span className={styles.teLine}>
+                  {s.roman || s.te}
                 </span>
-                {s.support.status === "listen" ? <span className={styles.flag}>This translation may be wrong. Listen to her say it.</span> : null}
+                {s.support.status === "listen" ? <span className={styles.flag}>This translation may be wrong. Listen to this line.</span> : null}
               </button>
             </li>
           ))}
         </ol>
       </Band>
 
-      <Band theme="mari" id="ask-title" title="What would you ask her?">
+      <Band theme="mari" id="ask-title" title="What would you ask next?">
         {story.questions.length > 0 ? (
           <div className={styles.questions}>
             {story.questions.map((q, i) => (
@@ -255,7 +255,7 @@ function SayIt({ q, live, onSlow }: { q: Question; live: boolean; onSlow: () => 
             </button>
           ) : null}
           <p id="practice-result" className={styles.lead} role="status">
-            {live ? result : "Saying it aloud is resting right now. You can still ask her on the call."}
+            {live ? result : "Saying it aloud is resting right now. You can still ask it on the call."}
           </p>
         </div>
         {live ? (
@@ -276,7 +276,7 @@ function CallBand({ storyId, name, remove }: { storyId: string; name: string; re
   return (
     <Band theme="pea" id="call-title" title={`Now call ${name}.`}>
       <div className={`field ${styles.phone}`}>
-        <label htmlFor="phone">Her number. It stays in this browser.</label>
+        <label htmlFor="phone">Their number. It stays in this browser.</label>
         <input id="phone" type="tel" inputMode="tel" autoComplete="off" value={c.phone} onChange={(e) => c.setPhone(e.target.value)} />
       </div>
       {ready ? (
@@ -310,7 +310,7 @@ function DeleteStory({ name, busy, error, onConfirm }: { name: string; busy: boo
           Delete {name}&apos;s story for good?
         </h2>
         <p className={styles.lead}>
-          Her recording and everything made from it will be removed from Tiffin. This cannot be undone. Copies anyone saved elsewhere are not affected.
+          The recording and everything made from it will be removed from Tiffin. This cannot be undone. Copies anyone saved elsewhere are not affected.
         </p>
         {error ? (
           <p className={styles.lead} role="alert">

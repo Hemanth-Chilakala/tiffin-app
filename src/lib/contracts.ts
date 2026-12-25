@@ -17,6 +17,8 @@ export const Segment = z.object({
   startMs: z.number().int().nonnegative(),
   endMs: z.number().int().positive(),
   te: z.string(),
+  /** The same line in English letters, worked out from the Telugu when the story is sent to the page. */
+  roman: z.string().optional(),
   en: z.string(),
   support: Support,
 });

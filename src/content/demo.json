@@ -6,9 +6,10 @@
     "segments": [
       {
         "id": "o1",
+        "te": "ఆ రోజు వాన ఆగలేదు.",
+        "roman": "Aa roju vaana aagaledu.",
         "startMs": 400,
         "endMs": 2530,
-        "te": "ఆ రోజు వాన ఆగలేదు.",
         "en": "That day the rain would not stop.",
         "support": {
           "status": "ok",
@@ -17,9 +18,10 @@
       },
       {
         "id": "o2",
+        "te": "చైను జారిపోయింది, సైకిల్ తోసుకుంటూ ఇంటి దాకా నడిచాను.",
+        "roman": "Chainu jaaripoyindi, saikil tosukuntoo inti daakaa nadichaanu.",
         "startMs": 3030,
         "endMs": 8610,
-        "te": "చైను జారిపోయింది, సైకిల్ తోసుకుంటూ ఇంటి దాకా నడిచాను.",
         "en": "The chain slipped off, and I pushed the bicycle all the way home.",
         "support": {
           "status": "ok",
@@ -28,9 +30,10 @@
       },
       {
         "id": "o3",
+        "te": "పుస్తకాలన్నీ తడిసిపోయాయి.",
+        "roman": "Pustakaalannee tadisipoyaayi.",
         "startMs": 9110,
         "endMs": 11560,
-        "te": "పుస్తకాలన్నీ తడిసిపోయాయి.",
         "en": "All my books were soaked.",
         "support": {
           "status": "ok",
@@ -53,9 +56,10 @@
     "segments": [
       {
         "id": "s1",
+        "te": "నాకు పన్నెండేళ్ళప్పుడు, మా నాన్న నాకు ఒక పాత సైకిల్ కొనిచ్చారు.",
+        "roman": "Naaku pannendellappudu, maa naanna naaku oka paatha saikil konichchaaru.",
         "startMs": 400,
         "endMs": 6960,
-        "te": "నాకు పన్నెండేళ్ళప్పుడు, మా నాన్న నాకు ఒక పాత సైకిల్ కొనిచ్చారు.",
         "en": "When I was twelve, my father bought me an old bicycle.",
         "support": {
           "status": "ok",
@@ -64,9 +68,10 @@
       },
       {
         "id": "s2",
+        "te": "ఎరుపు రంగు, కానీ సగం రంగు పోయింది. బెల్లు మోగేది కాదు.",
+        "roman": "Erupu rangu, kaanee sagam rangu poyindi. Bellu mogedi kaadu.",
         "startMs": 7460,
         "endMs": 12930,
-        "te": "ఎరుపు రంగు, కానీ సగం రంగు పోయింది. బెల్లు మోగేది కాదు.",
         "en": "It was red, but half the paint had gone. The bell did not ring.",
         "support": {
           "status": "ok",
@@ -75,9 +80,10 @@
       },
       {
         "id": "s3",
+        "te": "ఒక రోజు బడి నుంచి వస్తుంటే, పెద్ద వాన పడింది.",
+        "roman": "Oka roju badi nunchi vastunte, pedda vaana padindi.",
         "startMs": 13430,
         "endMs": 17800,
-        "te": "ఒక రోజు బడి నుంచి వస్తుంటే, పెద్ద వాన పడింది.",
         "en": "One day, on my way back from school, it rained hard.",
         "support": {
           "status": "ok",
@@ -86,9 +92,10 @@
       },
       {
         "id": "s4",
+        "te": "చెరువు గట్టు దగ్గర చైను జారిపోయింది.",
+        "roman": "Cheruvu gattu daggara chainu jaaripoyindi.",
         "startMs": 18300,
         "endMs": 22050,
-        "te": "చెరువు గట్టు దగ్గర చైను జారిపోయింది.",
         "en": "Near the bank of the lake, the chain slipped off.",
         "support": {
           "status": "ok",
@@ -97,9 +104,10 @@
       },
       {
         "id": "s5",
+        "te": "నేను సైకిల్ తోసుకుంటూ ఇంటికి నడిచాను. పుస్తకాలన్నీ తడిసిపోయాయి.",
+        "roman": "Nenu saikil tosukuntoo intiki nadichaanu. Pustakaalannee tadisipoyaayi.",
         "startMs": 22550,
         "endMs": 28350,
-        "te": "నేను సైకిల్ తోసుకుంటూ ఇంటికి నడిచాను. పుస్తకాలన్నీ తడిసిపోయాయి.",
         "en": "I pushed the bicycle and walked home. All my books were soaked.",
         "support": {
           "status": "ok",
@@ -108,9 +116,10 @@
       },
       {
         "id": "s6",
+        "te": "అమ్మ ఏమీ అనలేదు. వేడి వేడి పాలు ఇచ్చింది.",
+        "roman": "Amma eemee analedu. Vedi vedi paalu ichchindi.",
         "startMs": 28850,
         "endMs": 32760,
-        "te": "అమ్మ ఏమీ అనలేదు. వేడి వేడి పాలు ఇచ్చింది.",
         "en": "My mother did not say a word. She gave me hot milk.",
         "support": {
           "status": "ok",
@@ -133,9 +142,10 @@
           "segments": [
             {
               "id": "a1",
+              "te": "అది పోస్ట్‌మాన్ గారి అమ్మాయిది.",
+              "roman": "Adi postmaan gaari ammaayidi.",
               "startMs": 400,
               "endMs": 2870,
-              "te": "అది పోస్ట్‌మాన్ గారి అమ్మాయిది.",
               "en": "It belonged to the postman's daughter.",
               "support": {
                 "status": "ok",
@@ -144,9 +154,10 @@
             },
             {
               "id": "a2",
+              "te": "ఆమె కాలేజీ కోసం పట్నం వెళ్ళిపోయింది.",
+              "roman": "Aame kaaleejee kosam patnam vellipoyindi.",
               "startMs": 3370,
               "endMs": 6570,
-              "te": "ఆమె కాలేజీ కోసం పట్నం వెళ్ళిపోయింది.",
               "en": "She had gone to the city for college.",
               "support": {
                 "status": "ok",
@@ -155,9 +166,10 @@
             },
             {
               "id": "a3",
+              "te": "యాభై రూపాయలకి ఇచ్చేశారు.",
+              "roman": "Yaabhai roopaayalaki ichcheshaaru.",
               "startMs": 7070,
               "endMs": 9130,
-              "te": "యాభై రూపాయలకి ఇచ్చేశారు.",
               "en": "They let us have it for fifty rupees.",
               "support": {
                 "status": "ok",
@@ -181,9 +193,10 @@
           "segments": [
             {
               "id": "b1",
+              "te": "భయమా? లేదు.",
+              "roman": "Bhayamaa? Ledu.",
               "startMs": 400,
               "endMs": 2260,
-              "te": "భయమా? లేదు.",
               "en": "Scared? No.",
               "support": {
                 "status": "ok",
@@ -192,9 +205,10 @@
             },
             {
               "id": "b2",
+              "te": "లక్ష్మి నాతో పాటు నడిచింది.",
+              "roman": "Lakshmi naato paatu nadichindi.",
               "startMs": 2760,
               "endMs": 5040,
-              "te": "లక్ష్మి నాతో పాటు నడిచింది.",
               "en": "Lakshmi walked with me.",
               "support": {
                 "status": "ok",
@@ -203,9 +217,10 @@
             },
             {
               "id": "b3",
+              "te": "ఇద్దరం దారంతా పాటలు పాడుకుంటూ వచ్చాం.",
+              "roman": "Iddaram daarantaa paatalu paadukuntoo vachchaam.",
               "startMs": 5540,
               "endMs": 9360,
-              "te": "ఇద్దరం దారంతా పాటలు పాడుకుంటూ వచ్చాం.",
               "en": "The two of us sang songs all the way home.",
               "support": {
                 "status": "ok",

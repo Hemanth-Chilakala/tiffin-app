@@ -9,7 +9,7 @@ import { CopyLink } from "./CopyLink";
 import styles from "./StartFlow.module.css";
 
 const ABOUT_THE_RECORDING =
-  "To write it down and translate it, her recording is sent to Sarvam, a speech company, to be processed. Sarvam may keep it for some time. Her page tells her this in Telugu before she records, and she can say no.";
+  "To write it down and translate it, the recording is sent to Sarvam, a speech company, to be processed. Sarvam may keep it for some time. Their page tells them this in Telugu before they record, and they can say no.";
 
 /** Asking for a story, one thing at a time: who, then the link to send. */
 export function StartFlow() {

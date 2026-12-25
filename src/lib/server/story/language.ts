@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Segment, Story } from "../../contracts";
 import { checkMeaning } from "../checks/meaning";
-import { judgeCandidates, pickPlainer, type Candidate } from "../checks/question";
+import { aboutThem, isKind, judgeCandidates, openQuestion, pickPlainer, questionRank, rejectionNotes, type Candidate, type CandidateVerdict } from "../checks/question";
+import { sameQuestion } from "../listen";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "../roman";
 import { chatJson } from "../sarvam";
 import type { DraftSegment } from "./segments";
@@ -28,8 +29,8 @@ export async function translateSegments(segments: DraftSegment[], elder: Elder):
       {
         role: "system",
         content: `An elder of a family, whom the grandchild calls "${elder.roman}" (${elder.te}), told a story in Telugu. It was transcribed by speech recognition and split into numbered lines.
-Translate each line into faithful, plain English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing; leave nothing out; do not merge or move lines.
-Telugu often leaves out who did it; the verb ending says so. -ాను and -ేదాన్ని are "I", -ాం and -ేవాళ్ళం are "we", -ారు and -ేవారు are "he", "she" or "they" with respect, -ాడు is "he", -ింది is "she" or "it". Never turn he, she or they into I. కన్నా, నాన్నా or బంగారం said to the grandchild is only "dear".
+Translate each line into faithful, plain English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing; leave nothing out; do not merge or move lines. Each line should read as something a person would say in English ("It was red, but half the paint was gone."), not word for word.
+Telugu often leaves out who did it; the verb ending says so. -ాను and -ేదాన్ని are "I", -ాం and -ేవాళ్ళం are "we", -ారు and -ేవారు are "he", "she" or "they" with respect, -ాడు is "he", -ింది is "she" or "it". Never turn he, she or they into I. మీ before a relative is "your" (మీ తాతయ్య is "your grandfather"), and మా is "my" or "our". కన్నా, నాన్నా or బంగారం said to the grandchild is only "dear".
 Write the English in English letters only.
 Reply in JSON with one key per line id, holding that line's English, and "title": a short neutral English title for the story (at most six words).`,
       },
@@ -64,7 +65,7 @@ export async function checkSegments(segments: (DraftSegment & { en: string })[],
   return out;
 }
 
-const QUESTION_CANDIDATES = 4;
+const QUESTION_CANDIDATES = 5;
 
 export interface StoryQuestionDraft {
   id: string;
@@ -75,16 +76,14 @@ export interface StoryQuestionDraft {
   whyEn: string;
 }
 
-/**
- * Two questions, each from a segment that passed its checks, preferably from different segments.
- * Candidates go through the same guards and Prism checks as live questions.
- */
-export async function writeQuestions(segments: Segment[], elder: Elder): Promise<StoryQuestionDraft[]> {
-  const usable = segments.filter((s) => s.support.status === "ok");
-  if (usable.length === 0) return [];
+type Draft = { segmentId: string; te: string; roman: string; en: string; detail: string; why: string };
+
+/** One round of candidates from the model, each naming the line it follows up on. */
+async function proposeQuestions(usable: Segment[], elder: Elder, rejected: string[]): Promise<Draft[]> {
   const keys = Array.from({ length: QUESTION_CANDIDATES }, (_, i) =>
     ["segment", "te", "en", "roman", "detail", "why"].map((f) => `q${i + 1}_${f}`),
   ).flat();
+  const retry = rejected.length ? `\n\nThese questions were already rejected:\n${rejected.join("\n")}\nWrite new questions that avoid these problems.` : "";
   const { value } = await chatJson({
     messages: [
       {
@@ -97,10 +96,11 @@ Reply in JSON with, for each question n from 1 to ${QUESTION_CANDIDATES}:
 - qn_en: its English meaning
 - qn_roman: the question in easy English letters
 - qn_detail: the words of that line it follows up on, copied exactly in Telugu script
-- qn_why: one short English sentence on what was left open, for the grandchild
-Rules: correct spoken grammar, with one question word and a plain verb ("ఎలా ఉండేది?", "ఏం చేశారు?"), or for a yes or no question no question word at all ("నచ్చిందా?"); "what" is ఏం or ఏమి, and ఏ comes only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది, not ఉంది. Respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. Use lines from different parts of the story.`,
+- qn_why: one short, friendly English sentence to the grandchild on what ${elder.roman} left open, such as "${elder.roman} said the lamp was special, but not why."; never "the elder"
+Ask what brings out more of the story: why, how it felt, what someone was like, what happened next. Never ask which one or what kind about something they just described ("ఏ సైకిల్?"), and never ask what any line of the story already answers.
+Rules: correct spoken grammar, with one question word and a plain verb ("ఎలా ఉండేది?", "ఏం చేశారు?"), or for a yes or no question no question word at all ("నచ్చిందా?"); "what" is ఏం or ఏమి, and ఏ comes only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది, not ఉంది. Respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. If someone has died, never ask why, when or how; ask what they were like. Use lines from different parts of the story.`,
       },
-      { role: "user", content: usable.map((s) => `${s.id}: ${s.te}\n${s.id} English: ${s.en}`).join("\n") },
+      { role: "user", content: usable.map((s) => `${s.id}: ${s.te}\n${s.id} English: ${s.en}`).join("\n") + retry },
     ],
     jsonSchema: flatSchema(keys),
     schemaName: "story_questions",
@@ -110,31 +110,60 @@ Rules: correct spoken grammar, with one question word and a plain verb ("ఎల�
     timeoutMs: 60_000,
   });
 
-  const byId = new Map(usable.map((s) => [s.id, s]));
-  const drafts = Array.from({ length: QUESTION_CANDIDATES }, (_, i) => {
+  return Array.from({ length: QUESTION_CANDIDATES }, (_, i) => {
     const get = (f: string) => (value[`q${i + 1}_${f}`] ?? "").trim();
     const en = restoreAddressEn(get("en"), elder);
     return { segmentId: get("segment"), ...addressed(get("te"), get("roman"), elder), en, detail: get("detail"), why: get("why") };
-  }).filter((d) => byId.has(d.segmentId) && d.te && d.en && d.why);
+  }).filter((d) => usable.some((s) => s.id === d.segmentId) && d.te && d.en && d.why);
+}
 
-  // Each candidate is judged against its own line.
-  const judged = await Promise.all(
-    drafts.map(async (d) => {
-      const segment = byId.get(d.segmentId)!;
-      const candidate: Candidate = { te: d.te, en: d.en, detail: d.detail };
-      const [verdict] = await judgeCandidates([candidate], segment.te, segment.en, elder);
-      return { d, verdict: verdict! };
-    }),
-  );
-  const passing = judged.filter((j) => j.verdict.failures.length === 0).map((j) => j.d);
+/**
+ * Two questions, each from a segment that passed its checks, preferably from different segments.
+ * Candidates go through the same guards and Prism checks as live questions. When too few pass, the model gets one
+ * more try with the reasons; after that, a question written by hand fills the gap.
+ */
+export async function writeQuestions(segments: Segment[], elder: Elder): Promise<StoryQuestionDraft[]> {
+  const usable = segments.filter((s) => s.support.status === "ok");
+  if (usable.length === 0) return [];
+  const story = usable.map((s) => s.te).join(" ");
+  const judged: { d: Draft; verdict: CandidateVerdict }[] = [];
+  const passing = () => judged.filter((j) => j.verdict.failures.length === 0).sort((a, b) => questionRank(a.verdict) - questionRank(b.verdict)).map((j) => j.d);
+
+  for (let round = 0; round < 2 && passing().length < 2; round++) {
+    let drafts: Draft[];
+    try {
+      drafts = await proposeQuestions(usable, elder, rejectionNotes(judged.map((j) => j.verdict)));
+    } catch {
+      // Their words and the meaning are already here. A failed question step must not take the story away.
+      break;
+    }
+    const fresh = drafts.filter((d) => isKind(d.te, story) && !judged.some((j) => sameQuestion(j.d.te, d.te)));
+    // Each candidate is judged against its own line.
+    judged.push(
+      ...(await Promise.all(
+        fresh.map(async (d) => {
+          const segment = usable.find((s) => s.id === d.segmentId)!;
+          const candidate: Candidate = { te: d.te, en: d.en, detail: d.detail };
+          const [verdict] = await judgeCandidates([candidate], segment.te, segment.en, elder);
+          return { d, verdict: verdict! };
+        }),
+      )),
+    );
+  }
+
+  const last = usable.at(-1)!;
   // Plainer questions (only "generic") make up the two when too few pass; never anything else that failed.
   const plainer = judged
     .filter((j) => pickPlainer([j.verdict]) !== null)
     .sort((a, b) => (a.verdict.scores.generic ?? 1) - (b.verdict.scores.generic ?? 1))
     .map((j) => j.d);
-  const chosen: typeof passing = [];
-  for (const d of passing) if (chosen.length < 2 && !chosen.some((c) => c.segmentId === d.segmentId)) chosen.push(d);
-  for (const d of [...passing, ...plainer]) if (chosen.length < 2 && !chosen.includes(d)) chosen.push(d);
+  const byHand: Draft[] = [aboutThem(story, elder), openQuestion(elder, 1)]
+    .filter((q) => q !== null)
+    .map((q) => ({ ...q, segmentId: last.id, detail: "", why: "It gives them room to tell you more." }));
+  const chosen: Draft[] = [];
+  const add = (d: Draft) => chosen.length < 2 && !chosen.some((c) => sameQuestion(c.te, d.te)) && chosen.push(d);
+  for (const d of passing()) if (!chosen.some((c) => c.segmentId === d.segmentId)) add(d);
+  for (const d of [...passing(), ...plainer, ...byHand]) add(d);
 
   return Promise.all(
     chosen.map(async (d, i) => ({

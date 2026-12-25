@@ -80,8 +80,8 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
               <p className="big" data-size={captionSize(d.line.en)} ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
                 {d.line.en}
               </p>
-              <p className="mid te" lang="te">
-                {d.line.te}
+              <p className="mid">
+                {d.line.roman || d.line.te}
               </p>
               <VoiceHelp d={d} />
               {scene === "hear" && !d.voiceBlocked && !d.voiceFailed ? (

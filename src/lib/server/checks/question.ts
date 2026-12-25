@@ -38,7 +38,7 @@ const PRAISE_EN = /\b(great|amazing|wonderful|inspir\w*|brave|proud|awesome|incr
 
 export type GuardFailure =
   | "not_a_question" | "length" | "informal" | "address" | "praise" | "number" | "not_anchored" | "english" | "first_person"
-  | "mirrored" | "broken" | "gloss" | "disrespectful" | "who_told";
+  | "mirrored" | "broken" | "gloss" | "disrespectful" | "who_told" | "which_known";
 
 /** Checks that need no paid call. Returns every rule the candidate breaks. */
 export function guardQuestion(candidate: Candidate, heardTe: string, family: Elder): GuardFailure[] {
@@ -63,6 +63,7 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   // Plural too: her "మేమంతా ... ఉన్నాం" copied as "ఏం చేశాం?" ("what did we do?").
   if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || /(ాను|ాం|ాళ్ళం|ాళ్లం|ేదాన్ని|ేవాడిని|గ్గురం|లుగురం|ద్దరం)$/u.test(t))) failures.push("first_person");
   if (mirrorsPossessive(tokens, words(heardTe))) failures.push("mirrored");
+  if (asksWhichIsKnown(tokens, words(heardTe))) failures.push("which_known");
   if (asksWhoWasTold(tokens, words(heardTe))) failures.push("who_told");
   if (!sameQuestionWord(tokens, c.en)) failures.push("gloss");
   // "ఆ పద్మ" ("that Padma") sounds dismissive about a person.
@@ -95,6 +96,8 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   const holdsClause = tokens.slice(0, -1).some((t) => t.endsWith("ో"));
   if (YES_NO_VERB.test(last) && !holdsClause && tokens.some((t) => ASKING.test(t))) return true;
   if (tokens.some((t, i) => t === "ఏ" && (i === tokens.length - 1 || /(ుకుని|ుకొని|ేవారు|ేవాళ్ళు|ేవాళ్లు|ారు|ింది)$/u.test(tokens[i + 1]!)))) return true;
+  // "ఆ గంజి ఎలా రుచి ఉండేది?": the thing comes before ఎలా ("రుచి ఎలా ఉండేది?").
+  if (tokens.some((t, i) => t === "ఎలా" && /^(రుచి|రంగు|వాసన|శబ్దం)$/u.test(tokens[i + 1] ?? ""))) return true;
   if (UNFINISHED_VERB.test(last)) return true;
   // "పెళ్ళప్పుడు ఎక్కడ జరిగింది?": "at the time of the wedding" cannot be what took place.
   if (last === "జరిగింది" && tokens.length <= 3 && /ళప్పుడు$/u.test(tokens[0]!)) return true;
@@ -106,6 +109,13 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   if (/(ారో|ిందో|ేదో|ాడో|ాయో)$/u.test(last)) return true; // "ఎక్కడ పనిచేశారో?" stops half way
   // "ఏమైనా గుర్తుంది?" needs గుర్తుందా.
   return tokens.some((t) => /ైనా$/u.test(t)) && !tokens.some((t) => ASKING.test(t)) && /(ంది|ారు|ాయి)$/u.test(last);
+}
+
+/** "Which bicycle?" about the bicycle they are telling you about. Nothing else in the question, so it only sounds inattentive. */
+function asksWhichIsKnown(tokens: string[], heard: string[]): boolean {
+  const at = tokens.indexOf("ఏ");
+  const noun = tokens[at + 1];
+  return at >= 0 && !!noun && tokens.length <= 3 && at + 2 >= tokens.length - 1 && heard.some((t) => t.startsWith([...noun].slice(0, 4).join("")));
 }
 
 /** "Who watered the jasmine?" right after "I watered it": the verb of the question is one she just used about herself. */
@@ -347,6 +357,7 @@ export function openQuestion(elder: Elder, turn: number): { te: string; roman: s
 }
 
 const REASON_TEXT: Record<VerdictFailure, string> = {
+  which_known: "it asks which one, about the very thing they are describing",
   who_told: "they just said they did it themselves",
   not_a_question: "it is not a question",
   length: "it is too long; use three to six words",
@@ -384,11 +395,12 @@ function namesDetail(c: Candidate): boolean {
   return words(c.detail).map(letters).some((w) => [...w].length >= 3 && question.includes([...w].slice(0, Math.max(3, [...w].length - 2)).join("")));
 }
 const VAGUE = 0.35;
-const rank = (v: CandidateVerdict) => strangeness(v) + (namesDetail(v.candidate) ? 0 : VAGUE);
+/** Lower is better: how odd it sounds, and whether it names what it asks about. */
+export const questionRank = (v: CandidateVerdict) => strangeness(v) + (namesDetail(v.candidate) ? 0 : VAGUE);
 
 /** The most natural-sounding candidate that passed, preferring one that names its subject, in 3 to 6 spoken words. */
 export function pickQuestion(verdicts: CandidateVerdict[]): Candidate | null {
-  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => rank(a) - rank(b));
+  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => questionRank(a) - questionRank(b));
   const ideal = passing.find((v) => {
     const n = words(v.candidate.te).length;
     return n >= 3 && n <= 6;

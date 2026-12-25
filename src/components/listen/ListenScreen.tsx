@@ -127,7 +127,7 @@ export function ListenScreen() {
         <section className={styles.test} aria-label="Test panel">
           <fieldset className={styles.audio}>
             <legend>Microphone sound</legend>
-            <p>If her voice comes through a phone on speaker, try both and keep the one that hears her better.</p>
+            <p>If their voice comes through a phone on speaker, try both and keep the one that hears them better.</p>
             {(["default", "off"] as const).map((m) => (
               <label key={m} className={styles.choice}>
                 <input type="radio" name="mode" value={m} checked={l.mode === m} onChange={() => l.changeMode(m)} disabled={busy} />

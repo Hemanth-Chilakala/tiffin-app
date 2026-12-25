@@ -243,6 +243,11 @@ describe("question guards", () => {
 describe("roman reading", () => {
   const te = "అమ్మమ్మ, ఆ సైకిల్ ఎలా ఉండేది?";
 
+  it("knows the order of ఎలా and what it asks about", () => {
+    expect(isBrokenTelugu("ఆ గంజి ఎలా రుచి ఉండేది?", elder)).toBe(true);
+    expect(isBrokenTelugu("ఆ గంజి రుచి ఎలా ఉండేది?", elder)).toBe(false);
+  });
+
   it("does not ask who did what she just said she did herself", () => {
     const c = { te: "మల్లె చెట్టుకి ఎవరు నీళ్ళు పోశారు?", roman: "", en: "Who watered the jasmine tree?", detail: "మల్లె చెట్టుకి" };
     expect(guardQuestion(c, "పొద్దున్నే మల్లె చెట్టుకి నీళ్ళు పోశాను.", elder)).toContain("who_told");

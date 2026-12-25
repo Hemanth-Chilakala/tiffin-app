@@ -77,6 +77,18 @@ describe("private story flow", () => {
     expect((await ledger.totals()).open).toBe(0);
   });
 
+  it("still delivers the story, with a question written by hand, when the question step fails", async () => {
+    const fake = fakeSarvam();
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      String(init?.body).includes("story_questions") ? new Response("{}", { status: 400 }) : fake.fetch(input, init));
+    const s = await queuedStory();
+    await runStory(s.storyId, 60_000);
+    const story = await readStory(s.storyId, s.ownerToken);
+    expect(story.status).toBe("ready");
+    expect(story.segments[0]!.roman).toMatch(/^[A-Z][\x20-\x7E]+$/);
+    expect(story.questions.map((q) => q.roman)).toEqual(["Ammamma, meeku inkaa em gurtundi?"]);
+  });
+
   it("never questions a segment marked listen", async () => {
     const fake = fakeSarvam();
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {

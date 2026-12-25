@@ -1,4 +1,5 @@
 import type { Question, Segment, Story } from "../../contracts";
+import { letterReading } from "../roman";
 
 /** What the server keeps about a story. Only `toPublic` decides what leaves the server. */
 export interface StoryRecord {
@@ -50,7 +51,7 @@ export function toPublic(r: StoryRecord): Story {
     failure: r.failure,
     audioUrl: r.audio ? `/api/stories/${r.id}/audio` : null,
     durationMs: r.audio ? Math.max(1, Math.round(r.audio.durationMs)) : null,
-    segments: r.segments,
+    segments: r.segments.map((s) => ({ ...s, roman: letterReading(s.te, r.elder) })),
     questions: r.questions.map(({ hasSlowAudio, ...q }) => ({
       ...q,
       slowAudioUrl: hasSlowAudio ? `/api/stories/${r.id}/questions/${q.id}/audio` : null,

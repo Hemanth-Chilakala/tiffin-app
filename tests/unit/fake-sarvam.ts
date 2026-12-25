@@ -55,6 +55,7 @@ export function fakeSarvam(options: FakeOptions = {}) {
               q2_segment: "s1", q2_te: "ఆ సైకిల్ ఎలా ఉండేది?", q2_en: "What did that bicycle look like?", q2_roman: "Aa saikil ela undedi?", q2_detail: "సైకిల్", q2_why: "She did not describe it.",
               q3_segment: "s1", q3_te: "మీ ధైర్యం గొప్పది", q3_en: "Your courage is great", q3_roman: "", q3_detail: "", q3_why: "x",
               q4_segment: "s9", q4_te: "x?", q4_en: "x?", q4_roman: "", q4_detail: "", q4_why: "x",
+              q5_segment: "s9", q5_te: "x?", q5_en: "x?", q5_roman: "", q5_detail: "", q5_why: "x",
             };
         return jsonResponse({ choices: [{ message: { content: JSON.stringify(content) }, finish_reason: "stop" }], usage: { prompt_tokens: 300, completion_tokens: 200 } });
       }
