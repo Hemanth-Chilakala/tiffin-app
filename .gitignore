@@ -2,9 +2,11 @@
 .env
 .env.*
 !.env.example
-# private event material (contains links we were asked not to share)
+# local working files
 reference/
 .scratch/
+*.xlsx
+~$*
 # build
 node_modules/
 .next/
