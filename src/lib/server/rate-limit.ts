@@ -46,9 +46,12 @@ async function takeCloud(limits: Limit[]): Promise<boolean> {
   });
 }
 
-/** A visitor is the first forwarded address, hashed with a salt, so no address is ever stored. */
+/**
+ * A visitor is an address hashed with a salt, so no address is ever stored. Cloud Run appends the real address
+ * to the end of x-forwarded-for; anything before it comes from the caller and can be made up.
+ */
 export function visitorId(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   const address = forwarded || request.headers.get("x-real-ip") || "local";
   return createHash("sha256").update(`${config().visitorSalt}:${address}`).digest("hex").slice(0, 24);
 }

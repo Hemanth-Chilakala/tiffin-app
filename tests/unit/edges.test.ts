@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inspectAudio } from "../../src/lib/server/audio-info";
-import { takeLimits } from "../../src/lib/server/rate-limit";
+import { takeLimits, visitorId } from "../../src/lib/server/rate-limit";
 import { verifyTasksToken } from "../../src/lib/server/story/identity";
 import { hashToken, isInvited, matchesHash, roleFor } from "../../src/lib/server/story/tokens";
 import { silentWav } from "./fake-sarvam";
@@ -149,6 +149,12 @@ describe("browser recordings (Chrome MediaRecorder, its fake microphone's tone)"
 });
 
 describe("rate limits", () => {
+  it("knows a visitor by the address the host added, not one the caller made up", () => {
+    const from = (value: string) => visitorId(new Request("http://x", { headers: { "x-forwarded-for": value } }));
+    expect(from("1.1.1.1, 9.9.9.9")).toBe(from("2.2.2.2, 9.9.9.9"));
+    expect(from("9.9.9.9")).not.toBe(from("8.8.8.8"));
+  });
+
   beforeEach(() => useTempData());
 
   it("refuses past the limit without counting the refused use", async () => {
