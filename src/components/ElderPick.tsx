@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { Story } from "@/lib/contracts";
+import { teluguName } from "@/lib/client/telugu-name";
 import { Carrier } from "./art/Carrier";
 import styles from "./ElderPick.module.css";
 
@@ -39,25 +40,29 @@ export function ElderPick({ pick }: { pick: Pick }) {
   );
 }
 
-/** Any other name, typed the way the family says and writes it. */
+/** Any other name, typed as the family says it. The Telugu is worked out, because many who speak it cannot write it. */
 export function OwnName({ pick, submitLabel }: { pick: Pick; submitLabel: string }) {
   const [roman, setRoman] = useState("");
   const [te, setTe] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (roman.trim() && te.trim()) pick.choose({ roman: roman.trim(), te: te.trim() });
+    const name = roman.trim();
+    if (name) pick.choose({ roman: name, te: te.trim() || teluguName(name) || name });
   };
   return (
     <form onSubmit={submit} className={styles.own}>
       <h1 className="big">What do you call them?</h1>
       <div className="field">
-        <label htmlFor="elder-roman">In English letters</label>
+        <label htmlFor="elder-roman">In English letters, like Bamma or Babai</label>
         <input id="elder-roman" value={roman} onChange={(e) => setRoman(e.target.value)} autoComplete="off" required autoFocus />
       </div>
-      <div className="field">
-        <label htmlFor="elder-te">In Telugu</label>
-        <input id="elder-te" lang="te" value={te} onChange={(e) => setTe(e.target.value)} autoComplete="off" required />
-      </div>
+      <details className={styles.write}>
+        <summary>I can write it in Telugu</summary>
+        <div className="field">
+          <label htmlFor="elder-te">In Telugu</label>
+          <input id="elder-te" lang="te" value={te} onChange={(e) => setTe(e.target.value)} placeholder={teluguName(roman)} autoComplete="off" />
+        </div>
+      </details>
       <button type="submit" className="tier go">
         <b>{submitLabel}</b>
       </button>

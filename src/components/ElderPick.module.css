@@ -11,3 +11,17 @@
 .own {
   max-width: 34rem;
 }
+
+.write summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin-top: 14px;
+  font-weight: 700;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
