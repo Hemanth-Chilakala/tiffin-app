@@ -1,7 +1,7 @@
 import { StartFlow } from "@/components/private/StartFlow";
 
 export const metadata = {
-  title: "Ask for a story - Tiffin",
+  title: "Ask for a voice note - Tiffin",
   robots: { index: false },
 };
 

@@ -86,8 +86,8 @@ export function StartFlow() {
 
   return (
     <Scene theme="mari" figure={<ElderPick pick={pick} />}>
-      <h1 className="big">Who will tell you a story?</h1>
-      <p className={`mid ${styles.how}`}>They get a private link, press one button, and send it only if they are happy.</p>
+      <h1 className="big">Who do you want to hear from?</h1>
+      <p className={`mid ${styles.how}`}>They get a private link, tell you something from their life, and send it only if they are happy.</p>
       <button type="button" className="txt" onClick={pick.openOwn}>
         Someone else
       </button>

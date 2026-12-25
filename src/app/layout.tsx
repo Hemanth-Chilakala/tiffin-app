@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata = {
   metadataBase: new URL("https://tiffin-516836776248.asia-south1.run.app"),
   title: "Tiffin",
-  description: "The next time you call home, you'll have something to say.",
+  description: "Every call home starts with “Tinnava?” Too many end there. Tiffin helps you ask the next thing, in Telugu, in your own voice.",
   twitter: { card: "summary_large_image" },
 };
 

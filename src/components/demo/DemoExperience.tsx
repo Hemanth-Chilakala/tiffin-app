@@ -59,15 +59,15 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
         <section key={`${scene}-${d.state.questionId ?? ""}`} className={styles.st}>
           {scene === "open" ? (
             <>
-              <h1 className="big" ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
-                {name} has a story for you.
+              <h1 className="big" data-size="m" ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
+                Every call home starts with “Tinnava?” <span className={styles.turn}>Too many end there.</span>
               </h1>
-              <p className="mid">It is in Telugu. You will still know what to ask her.</p>
+              <p className="mid">That is “Have you eaten?” in Telugu. Tiffin helps you ask the next thing, in your own voice.</p>
               <button type="button" className="tier go" style={{ ["--c" as string]: "var(--pink)" }} onClick={d.open}>
                 <svg viewBox="0 0 26 30" aria-hidden="true">
                   <path d="M3 2 25 15 3 28z" fill="#fff4d9" />
                 </svg>
-                <b>Open it</b>
+                <b>Hear {name}</b>
               </button>
             </>
           ) : null}
@@ -105,21 +105,26 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
           {scene === "next" ? (
             <>
               <h2 className="big" ref={(el) => void (headingRef.current = el)} tabIndex={-1}>
-                Now ask her something only she knows.
+                There is always more to ask.
               </h2>
               <p className="mid">
                 {d.next.roman}
                 <br />
                 {d.next.en}
               </p>
-              <Link className="tier go" href="/start" style={{ ["--c" as string]: "var(--pink)" }}>
-                <b>Try it with your family</b>
+              <Link className="tier go" href="/listen" style={{ ["--c" as string]: "var(--pink)" }}>
+                <b>Try it on a call</b>
               </Link>
-              {d.other ? (
-                <button type="button" className="txt" onClick={d.tryOther}>
-                  Ask the other question
-                </button>
-              ) : null}
+              <div className={styles.links}>
+                <Link className="txt" href="/start">
+                  Ask for a voice note
+                </Link>
+                {d.other ? (
+                  <button type="button" className="txt" onClick={d.tryOther}>
+                    Ask the other question
+                  </button>
+                ) : null}
+              </div>
             </>
           ) : null}
         </section>

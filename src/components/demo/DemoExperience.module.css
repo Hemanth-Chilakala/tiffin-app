@@ -68,6 +68,17 @@
   margin-top: 22px;
 }
 
+/* The second half of the opening line always starts its own line. */
+.turn {
+  display: block;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 34px;
+}
+
 .pick :global(.tier) {
   width: 100%;
 }
