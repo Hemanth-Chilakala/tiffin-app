@@ -61,6 +61,12 @@ export class LocalStoryStore implements StoryStore {
     await writeFileAtomic(`${target}.type`, file.mime);
   }
 
+  async removeFile(id: string, name: string): Promise<void> {
+    if (!FILE_NAME.test(name)) throw new Error("bad file name");
+    const target = path.join(this.dir(id), `${name}.bin`);
+    await Promise.all([target, `${target}.type`].map((f) => fs.rm(f, { force: true })));
+  }
+
   async getFile(id: string, name: string): Promise<Blob | null> {
     if (!FILE_NAME.test(name)) throw new Error("bad file name");
     const target = path.join(this.dir(id), `${name}.bin`);

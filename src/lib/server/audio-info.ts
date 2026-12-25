@@ -183,20 +183,40 @@ function mp4(b: Uint8Array): number | null {
   return best > 0 ? best : null;
 }
 
-const MP3_KBPS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const MP3_KBPS_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const MP3_KBPS_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+const MP3_RATES: Record<number, number[]> = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
 
+/** Adds up every frame, so a variable-rate file is measured as exactly as a constant one. Layer III only. */
 function mp3(b: Uint8Array): number | null {
   let off = 0;
   if (String.fromCharCode(...b.subarray(0, 3)) === "ID3") {
     off = 10 + (((b[6]! & 0x7f) << 21) | ((b[7]! & 0x7f) << 14) | ((b[8]! & 0x7f) << 7) | (b[9]! & 0x7f));
   }
+  if (!mp3Frame(b, off)) return null;
+  let ms = 0;
+  while (off + 4 <= b.length) {
+    const frame = mp3Frame(b, off);
+    if (!frame) {
+      off++; // Tags or damage between frames: look for the next one.
+      continue;
+    }
+    ms += frame.ms;
+    off += frame.bytes;
+  }
+  return ms > 0 ? ms : null;
+}
+
+function mp3Frame(b: Uint8Array, off: number): { bytes: number; ms: number } | null {
   if (b[off] !== 0xff || ((b[off + 1] ?? 0) & 0xe0) !== 0xe0) return null;
-  // MPEG-1 Layer III only; anything else is reported as unknown.
-  if (((b[off + 1]! >> 3) & 3) !== 3 || ((b[off + 1]! >> 1) & 3) !== 1) return null;
-  const kbps = MP3_KBPS[b[off + 2]! >> 4];
-  if (!kbps) return null;
-  // Assumes a constant bit rate; a variable-rate file comes out roughly right or long, never far too short.
-  return (((b.length - off) * 8) / (kbps * 1000)) * 1000;
+  const version = (b[off + 1]! >> 3) & 3; // 3 is MPEG-1, 2 is MPEG-2, 0 is MPEG-2.5
+  if (((b[off + 1]! >> 1) & 3) !== 1) return null;
+  const rate = MP3_RATES[version]?.[((b[off + 2] ?? 0) >> 2) & 3];
+  const kbps = (version === 3 ? MP3_KBPS_V1 : MP3_KBPS_V2)[(b[off + 2] ?? 0) >> 4];
+  if (!rate || !kbps) return null;
+  const samples = version === 3 ? 1152 : 576;
+  const padding = (b[off + 2]! >> 1) & 1;
+  return { bytes: Math.floor((samples / 8) * kbps * 1000 / rate) + padding, ms: (samples / rate) * 1000 };
 }
 
 /**

@@ -13,7 +13,8 @@ export interface StoryRecord {
   /** SHA-256 of each token. The tokens themselves are never stored. */
   ownerHash: string;
   recordHash: string;
-  audio: { mime: string; bytes: number; durationMs: number } | null;
+  /** `file` is new for every upload, so a late upload can never replace a recording that was approved. */
+  audio: { mime: string; bytes: number; durationMs: number; file?: string } | null;
   batch: BatchProgress | null;
   /** Set just before the batch job is requested, so a crash mid-request is never mistaken for "not tried yet". */
   batchRequested: boolean;

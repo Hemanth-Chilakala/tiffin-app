@@ -9,7 +9,7 @@ meaning, the number words in it, and the facts a translation must keep. **They a
 evaluation and spoken by Bulbul v4 Flash. No real grandparent has been recorded for it.
 
 The same audio can be played three ways: `clean`, `phone` (a mobile call heard on speaker, picked up by a second
-phone in a quiet room) and `noisy` (the same in a noisy room). The last two pass the audio through a mobile call
+phone in a quiet room) and `noisy` (the same in a noisy room). The last two are simulated with ffmpeg: they pass the audio through a mobile call
 codec, a small speaker, a little room echo and background noise. They are closer to real use than clean audio, but
 they are still a synthetic voice.
 

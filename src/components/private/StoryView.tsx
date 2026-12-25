@@ -194,7 +194,10 @@ function Ready({ story, token, error, remove }: { story: Story; token: string; e
         {story.questions.length > 0 ? (
           <div className={styles.questions}>
             {story.questions.map((q, i) => (
-              <button key={q.id} type="button" className="tier" style={{ ["--c" as string]: COLOURS[i % 2] }} aria-pressed={chosen?.id === q.id} onClick={() => setChosen(q)}>
+              <button key={q.id} type="button" className="tier" style={{ ["--c" as string]: COLOURS[i % 2] }} aria-pressed={chosen?.id === q.id} onClick={() => {
+                  setChosen(q);
+                  p.prepareSlow(q);
+                }}>
                 <span style={{ margin: 0 }}>
                   <b>{q.en}</b>
                   <span>
@@ -210,14 +213,14 @@ function Ready({ story, token, error, remove }: { story: Story; token: string; e
         )}
       </Band>
 
-      <div ref={sayRef}>{chosen ? <SayIt key={chosen.id} q={chosen} live={p.live} onSlow={() => void p.playSlow(chosen)} /> : null}</div>
+      <div ref={sayRef}>{chosen ? <SayIt key={chosen.id} q={chosen} live={p.live} slowBlocked={p.slowBlocked} onSlow={() => void p.playSlow(chosen)} /> : null}</div>
 
       <CallBand storyId={story.id} name={name} remove={remove} />
     </>
   );
 }
 
-function SayIt({ q, live, onSlow }: { q: Question; live: boolean; onSlow: () => void }) {
+function SayIt({ q, live, slowBlocked, onSlow }: { q: Question; live: boolean; slowBlocked: boolean; onSlow: () => void }) {
   const pr = usePractice({ target: { te: q.te, roman: q.roman, en: q.en } });
   const lid = useRef<LidHandle | null>(null);
   useFrame(() => lid.current?.level(pr.level()), pr.recording);
@@ -251,7 +254,7 @@ function SayIt({ q, live, onSlow }: { q: Question; live: boolean; onSlow: () => 
           </p>
           {q.slowAudioUrl ? (
             <button type="button" className="txt" onClick={onSlow}>
-              Hear it slowly
+              {slowBlocked ? "Tap again to hear it" : "Hear it slowly"}
             </button>
           ) : null}
           <p id="practice-result" className={styles.lead} role="status">

@@ -21,6 +21,8 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
   const timerRef = useRef<number | null>(null);
   const holdingRef = useRef(false);
   const busyRef = useRef(false);
+  /** False once the page has moved on: nothing may be recorded or sent after that. */
+  const aliveRef = useRef(true);
   const targetRef = useRef(target);
   targetRef.current = target;
 
@@ -32,7 +34,14 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     stopStream(streamRef.current);
     streamRef.current = null;
   }, []);
-  useEffect(() => cleanup, [cleanup]);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      holdingRef.current = false;
+      cleanup();
+    };
+  }, [cleanup]);
 
   useEffect(() => {
     if (state.phase !== "result" || state.verdict !== "match" || !onMatch) return;
@@ -47,6 +56,8 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     dispatch({ type: "stop" });
     const { blob, durationMs } = await rec.stop();
     const peak = rec.peak();
+    rec.dispose();
+    if (!aliveRef.current) return;
     cleanup();
     if (durationMs < 500 || (peak !== null && peak < SILENCE_PEAK)) {
       dispatch({ type: "checked", response: { heardTe: "", verdict: "not_heard" } });
@@ -68,6 +79,7 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     dispatch({ type: "start" });
     try {
       const stream = await openMic("default");
+      if (!aliveRef.current) return stopStream(stream);
       streamRef.current = stream;
       if (!holdingRef.current) {
         // Let go while the browser was asking for the microphone.

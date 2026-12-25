@@ -193,7 +193,8 @@ export async function respond(
     const { roman } = await timed("checks", chooseRoman(pick.te, elder, pick.roman, () => transliterateOrNull(pick.te, ROMAN_TIMEOUT_MS)));
     question = { te: pick.te, roman, en: pick.en };
   } else if (words(heardTe).length >= OPEN_QUESTION_FROM_WORDS && !heardTe.trim().endsWith("?")) {
-    const open = [aboutThem(heardTe, elder), openQuestion(elder, recent.length), openQuestion(elder, recent.length + 1)].filter((q) => q !== null);
+    const open = [aboutThem(heardTe, elder), openQuestion(elder, recent.length), openQuestion(elder, recent.length + 1), openQuestion(elder, recent.length + 2)]
+      .filter((q) => q !== null && isKind(q.te, heardTe)) as NonNullable<ReturnType<typeof aboutThem>>[];
     question = open.find((q) => !asked.some((a) => sameQuestion(a, q.te))) ?? open.at(-1)!;
   }
   return result(heardTe, heardEn || null, support, question, timings, start);

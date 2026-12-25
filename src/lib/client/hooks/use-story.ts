@@ -10,6 +10,8 @@ import { useAudio } from "../use-audio";
 
 export const WORKING_STATUSES: Story["status"][] = ["queued", "transcribing", "translating", "checking"];
 const POLL_MS = 4000;
+/** Waiting for someone to record can take hours, so the page looks less often. */
+const WAIT_POLL_MS = 8000;
 
 /**
  * The owner's story page with no markup: reads the token from the link (or this browser),
@@ -43,11 +45,18 @@ export function useStory(storyId: string) {
     void reload();
   }, [reload]);
 
+  // Looks again until the story is ready or has failed. A failed look, or a hidden page, does not end it.
+  const status = story?.status;
   useEffect(() => {
-    if (!story || !WORKING_STATUSES.includes(story.status)) return;
-    const t = window.setTimeout(() => void reload(), POLL_MS);
-    return () => window.clearTimeout(t);
-  }, [story, reload]);
+    if (!status || status === "ready" || status === "failed" || deleted) return;
+    const look = () => document.visibilityState === "visible" && void reload();
+    const t = window.setInterval(look, WORKING_STATUSES.includes(status) ? POLL_MS : WAIT_POLL_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [status, deleted, reload]);
 
   const run = async (work: () => Promise<void>): Promise<boolean> => {
     setBusy(true);
@@ -103,6 +112,8 @@ export function useStoryPlayback(story: Story, token: string) {
   const [problem, setProblem] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const urls = useRef<string[]>([]);
+  const slow = useRef(new Map<string, Promise<string>>());
+  const [slowId, setSlowId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +136,23 @@ export function useStoryPlayback(story: Story, token: string) {
   }, [story.id, token]);
 
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  /** Fetched once per question, ahead of the tap: some phones only play sound that starts in the tap itself. */
+  const loadSlow = useCallback(
+    (q: Question): Promise<string> => {
+      const known = slow.current.get(q.id);
+      if (known) return known;
+      const loading = getAudioBlob(questionAudioPath(story.id, q.id), token).then((blob) => {
+        const url = URL.createObjectURL(blob);
+        urls.current.push(url);
+        return url;
+      });
+      slow.current.set(q.id, loading);
+      loading.catch(() => slow.current.delete(q.id));
+      return loading;
+    },
+    [story.id, token],
+  );
 
   const isStory = storyUrl !== null && audio.src === storyUrl;
   const playing = isStory && audio.status === "playing";
@@ -155,12 +183,13 @@ export function useStoryPlayback(story: Story, token: string) {
       else void audio.play(storyUrl);
     },
     seek: (s: Segment) => storyUrl && void audio.play(storyUrl, { fromMs: seekTimeFor(s) }),
+    prepareSlow: (q: Question) => void (q.slowAudioUrl && loadSlow(q).catch(() => {})),
+    /** The browser wants one more tap before it plays this question. */
+    slowBlocked: slowId !== null && !isStory && audio.status === "blocked",
     playSlow: async (q: Question) => {
+      setSlowId(q.id);
       try {
-        const blob = await getAudioBlob(questionAudioPath(story.id, q.id), token);
-        const url = URL.createObjectURL(blob);
-        urls.current.push(url);
-        void audio.play(url);
+        void audio.play(await loadSlow(q));
       } catch (err) {
         setProblem(describeFailure(err).message);
       }

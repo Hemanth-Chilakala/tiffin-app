@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { codeReasons, numbersMatch, unmatchedNames } from "../../src/lib/server/checks/meaning";
-import { guardQuestion, isBrokenTelugu, openQuestion, pickPlainer, pickQuestion, rejectionNotes } from "../../src/lib/server/checks/question";
+import { aboutThem, guardQuestion, isKind, isBrokenTelugu, openQuestion, pickPlainer, pickQuestion, rejectionNotes } from "../../src/lib/server/checks/question";
 import { codeVerdict } from "../../src/lib/server/practice";
 import { addressed, chooseRoman, isSaneRoman, lengthenVowels, letterReading, plainLetters, readingPasses, restoreAddressEn, roughReading, setOffAddress } from "../../src/lib/server/roman";
 import { buildSegments } from "../../src/lib/server/story/segments";
@@ -242,6 +242,14 @@ describe("question guards", () => {
 
 describe("roman reading", () => {
   const te = "అమ్మమ్మ, ఆ సైకిల్ ఎలా ఉండేది?";
+
+  it("is gentle after a death, without mistaking a closed school for one", () => {
+    expect(isKind("తాతయ్య ఎలా పోయారు?", "మీ తాతయ్య చనిపోయారు.")).toBe(false);
+    expect(isKind("తాతయ్య ఎలా ఉండేవారు?", "మీ తాతయ్య చనిపోయారు.")).toBe(true);
+    expect(aboutThem("ఆ పాత బడి ఇప్పుడు లేదు.", elder)).toBeNull();
+    const c = { te: "బస్సులు ఎందుకు లేవు?", roman: "", en: "Why were there no buses?", detail: "బస్సులు లేవు" };
+    expect(guardQuestion(c, "అప్పట్లో బస్సులు లేవు.", elder)).not.toContain("informal");
+  });
 
   it("knows the order of ఎలా and what it asks about", () => {
     expect(isBrokenTelugu("ఆ గంజి ఎలా రుచి ఉండేది?", elder)).toBe(true);

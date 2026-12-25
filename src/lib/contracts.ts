@@ -93,7 +93,7 @@ export const CreateStoryResponse = z.object({
  * GET    /api/stories/:id             owner           -> Story
  * DELETE /api/stories/:id             owner           -> 204, removes audio and everything derived from it
  * PUT    /api/stories/:id/audio       owner | record  -> 204, body is the recording, at most 3 minutes
- * GET    /api/stories/:id/audio       owner | record  -> the recording
+ * GET    /api/stories/:id/audio       owner           -> the recording
  * POST   /api/stories/:id/approve     owner | record  -> 202, processing starts only here
  * GET    /api/stories/:id/questions/:questionId/audio  owner -> slow reading of the question
  * POST   /api/worker/story            Cloud Tasks only

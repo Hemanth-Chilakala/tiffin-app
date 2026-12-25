@@ -20,7 +20,7 @@ export async function PUT(request: Request, { params }: Context): Promise<Respon
   }
 }
 
-/** GET /api/stories/:id/audio  owner | record -> the recording */
+/** GET /api/stories/:id/audio  owner -> the recording */
 export async function GET(request: Request, { params }: Context): Promise<Response> {
   try {
     const { id } = await params;

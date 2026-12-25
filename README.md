@@ -31,7 +31,7 @@ Telugu script.
 | --- | --- | --- |
 | [**Practise**](https://tiffin-516836776248.asia-south1.run.app/call) | before the call | Talk to a made-up Ammamma until asking feels easy. |
 | [**Use it on a real call**](https://tiffin-516836776248.asia-south1.run.app/listen) | during the call | Put the call on speaker and open Tiffin on a second device. Hold the button while they talk, let go, and get one question to ask back. |
-| [**Send a voice note**](https://tiffin-516836776248.asia-south1.run.app/start) | between calls | They record a story from one link, with nothing to install. You hear it in their own voice, line by line with the meaning, and get two questions for the next call. |
+| [**Send a voice note**](https://tiffin-516836776248.asia-south1.run.app/start) | between calls | They record a story from one link, with nothing to install. You hear it in their own voice, line by line with the meaning, and get up to two questions for the next call. |
 
 ## What happens when you let go of the button
 
@@ -48,17 +48,17 @@ flowchart LR
 ```
 
 The models write. **Code and Prism decide what you see.** A wrong question to a grandparent is worse than no
-question, so every suggestion must get past these first:
+question, so every question the model suggests is checked for these first:
 
 - **Respect.** Only the respectful forms used with elders. Anything informal is thrown away.
 - **Her own words.** The detail it asks about must be in what she said, not in what the model imagined.
 - **Nothing assumed.** "How did he get out of the well?" is blocked if she only said that he fell in.
 - **Not already answered**, and not already asked in this call.
-- **Loss.** If someone has died, Tiffin never asks why, when or how. It asks what they were like.
+- **Loss.** If they mention that someone has died, questions about why, when or how are blocked.
 - **Real Telugu.** Broken grammar is blocked, and the English must ask the same thing as the Telugu.
 
 If none of the three survive, the model gets one more try with the reasons. If that fails too, Tiffin offers a simple
-question written by hand.
+question written by hand, such as "What else do you remember?". These checks catch a lot, but not everything.
 
 The meaning is checked in the same way. Numbers and names are compared by code, then Prism is asked separately
 whether anything was added, changed or missed. When it is not sure, Tiffin says so and asks you to listen again.
@@ -73,12 +73,13 @@ whether anything was added, changed or missed. When it is not sure, Tiffin says 
 | **Bulbul v4 Flash** | Ammamma's voice, and the slow reading of each question. |
 | **Transliteration** | Backup reading in English letters when the main one fails its check. |
 
-All calls go through one place: [`src/lib/server/sarvam`](src/lib/server/sarvam). Every paid call reserves its worst-case
-price first, so a public link can never spend past its limit.
+All calls go through one place: [`src/lib/server/sarvam`](src/lib/server/sarvam). Every paid call reserves its
+estimated worst-case price first, and is refused once the limit is reached.
 
 ## Does it work?
 
-Measured on 25 December, on 12 short Telugu sentences, as clean audio and again as a phone call heard on speaker.
+Measured on 25 December, on 12 short Telugu sentences, as clean audio and again through a simulated
+phone call heard on speaker.
 
 | | Clean | Phone, quiet room | Phone, noisy room |
 | --- | --- | --- | --- |

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALL_OPENING } from "../../src/content/call";
 import type { CallLine } from "../../src/lib/contracts";
-import { checkTicket, flawed, say, ticketed, tidy } from "../../src/lib/server/call";
+import { checkTicket, flawed, say, strays, ticketed, tidy } from "../../src/lib/server/call";
 import { aboutThem, isKind } from "../../src/lib/server/checks/question";
 import { respond, sameQuestion } from "../../src/lib/server/listen";
 import { setLedger } from "../../src/lib/server/sarvam/client";
@@ -135,5 +135,12 @@ describe("sameQuestion", () => {
   it("knows a question again when only its order or an ending changed, and lets a new one through", () => {
     expect(sameQuestion("ఆ పాటలంటే ఆయనకు ఎందుకు అంత ఇష్టం?", "ఆయనకు ఆ పాటలు ఎందుకు అంత ఇష్టం?")).toBe(true);
     expect(sameQuestion("ఆ పాటలంటే ఆయనకు ఎందుకు అంత ఇష్టం?", "ఆ పాత రికార్డు ఎక్కడ దొరికింది?")).toBe(false);
+  });
+});
+
+describe("strays", () => {
+  it("notices when she brings up something nobody mentioned", () => {
+    expect(strays("పులిహోర చేశాను, మీ తాతయ్య మొహం చూడాలి!", "మీరు ఏం వండారు?")).toBe(true);
+    expect(strays("మీ తాతయ్యకి పాటలంటే ప్రాణం.", "తాతయ్య గురించి చెప్పండి")).toBe(false);
   });
 });

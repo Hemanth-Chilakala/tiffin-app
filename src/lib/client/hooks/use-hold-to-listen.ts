@@ -66,6 +66,8 @@ export function useHoldToListen(options: Options = {}) {
   const onResultRef = useRef(options.onResult);
   onResultRef.current = options.onResult;
   const turnCount = useRef(0);
+  /** Grows when the microphone is closed or the person changes, so late permission or a late answer is dropped. */
+  const callRef = useRef(0);
 
   useEffect(() => {
     try {
@@ -73,7 +75,7 @@ export function useHoldToListen(options: Options = {}) {
       if (saved?.roman && saved.te) setElder(saved);
       const savedMode = localStorage.getItem(MODE_KEY);
       if (savedMode === "default" || savedMode === "off") setMode(savedMode);
-      setTold(localStorage.getItem(TOLD_KEY) === "yes");
+      setTold(sessionStorage.getItem(TOLD_KEY) === "yes");
       const isTest = new URLSearchParams(window.location.search).get("test") === "1";
       setTestMode(isTest);
       if (isTest) {
@@ -92,6 +94,8 @@ export function useHoldToListen(options: Options = {}) {
   }, [turns, testMode, loaded]);
 
   const closeMic = useCallback(() => {
+    callRef.current++;
+    holdingRef.current = false;
     recRef.current?.dispose();
     recRef.current = null;
     stopStream(streamRef.current);
@@ -156,6 +160,7 @@ export function useHoldToListen(options: Options = {}) {
     document.addEventListener("visibilitychange", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
+      callRef.current++;
       recRef.current?.dispose();
       stopStream(streamRef.current);
     };
@@ -198,10 +203,12 @@ export function useHoldToListen(options: Options = {}) {
       // Block a second release (pointer up, then blur, or the next frame) before React has caught up.
       stateRef.current = { ...stateRef.current, phase: "sending" };
       dispatch({ type: "release", capped });
+      const mine = callRef.current;
       const { blob, durationMs } = await rec.stop();
       const peak = rec.peak();
       rec.dispose();
-      recRef.current = null;
+      if (recRef.current === rec) recRef.current = null;
+      if (callRef.current !== mine) return;
       pendingRef.current = { releasedAt, clipMs: durationMs, peak, settings: describeSettings(applied), mode };
       if (durationMs < MIN_TURN_MS) return dispatch({ type: "discard", reason: "too_short" });
       if (peak !== null && peak < SILENCE_PEAK) return dispatch({ type: "discard", reason: "no_speech" });
@@ -217,8 +224,10 @@ export function useHoldToListen(options: Options = {}) {
     if (phase === "ready") return startRecording();
     if (phase !== "off") return;
     dispatch({ type: "press" });
+    const mine = callRef.current;
     try {
       const stream = await openMic(mode);
+      if (callRef.current !== mine) return stopStream(stream);
       streamRef.current = stream;
       setApplied(appliedSettings(stream));
       stream.getAudioTracks()[0]?.addEventListener("ended", closeMic);
@@ -267,6 +276,16 @@ export function useHoldToListen(options: Options = {}) {
   };
 
   const saveElder = (next: Elder) => {
+    if (elder && elder.te !== next.te) {
+      closeMic();
+      recentRef.current = [];
+      askedRef.current = [];
+      lastClipRef.current = null;
+      pendingRef.current = null;
+      dispatch({ type: "new_call" });
+      // Someone else is on the line, and they have not been told yet.
+      setTold(false);
+    }
     setElder(next);
     setEditingElder(false);
     try {
@@ -293,7 +312,7 @@ export function useHoldToListen(options: Options = {}) {
     confirmTold: () => {
       setTold(true);
       try {
-        localStorage.setItem(TOLD_KEY, "yes");
+        sessionStorage.setItem(TOLD_KEY, "yes");
       } catch {
         // Not remembered; asked again next visit.
       }

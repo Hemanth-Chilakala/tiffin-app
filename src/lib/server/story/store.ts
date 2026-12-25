@@ -21,6 +21,8 @@ export interface StoryStore {
   remove(id: string): Promise<void>;
   putFile(id: string, name: string, file: Blob): Promise<void>;
   getFile(id: string, name: string): Promise<Blob | null>;
+  /** Removes one file. A missing file is fine. */
+  removeFile(id: string, name: string): Promise<void>;
 }
 
 let store: StoryStore | undefined;

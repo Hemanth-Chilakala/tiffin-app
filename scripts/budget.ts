@@ -3,7 +3,7 @@ import { round6 } from "../src/lib/server/sarvam/ledger";
 import { config } from "../src/lib/server/config";
 
 /**
- * A script's own allowance on top of the app-wide cap. Counts every entry recorded under SPEND_ACTOR,
+ * A script's own allowance on top of the app-wide cap. Counts every entry recorded under SPEND_ACTOR or one of its runs ("eval:..."),
  * including open and ambiguous reservations, and refuses to start work that could cross the allowance.
  */
 export async function actorSpent(): Promise<number> {
@@ -11,7 +11,7 @@ export async function actorSpent(): Promise<number> {
   if (cfg.store !== "local") throw new Error("Scripts spend through the local ledger only; run with STORE=local.");
   const entries = await new LocalLedger().entries();
   let sum = 0;
-  for (const e of entries) if (e.actor === cfg.actor && e.status !== "released") sum += e.amount;
+  for (const e of entries) if ((e.actor === cfg.actor || e.actor.startsWith(`${cfg.actor}:`)) && e.status !== "released") sum += e.amount;
   return round6(sum);
 }
 

@@ -41,6 +41,8 @@ export function useCall() {
   const slow = useRef<{ te: string; url: string } | null>(null);
   /** Grows with every call and hang-up, so an answer to an earlier call is dropped. */
   const session = useRef(0);
+  /** Grows whenever something else takes the speaker or the turn, so a slow reading that arrives late stays silent. */
+  const slowTurn = useRef(0);
 
   useEffect(() => {
     getStatus().then((s) => setLive(s.live), () => setLive(false));
@@ -57,6 +59,8 @@ export function useCall() {
   useEffect(
     () => () => {
       session.current++;
+      slowTurn.current++;
+      holding.current = false;
       closeMic();
       urls.current.forEach((u) => URL.revokeObjectURL(u));
     },
@@ -90,6 +94,7 @@ export function useCall() {
 
   const start = useCallback(() => {
     session.current++;
+    slowTurn.current++;
     const { her, suggestion } = CALL_OPENING;
     history.current = [{ who: "her", te: her.te }];
     recent.current = [her.en];
@@ -104,6 +109,7 @@ export function useCall() {
   const turn = useCallback(
     async (input: { audio: Blob } | { say: Ticketed }) => {
       const mine = session.current;
+      slowTurn.current++;
       const last = state.turns + 1 >= MAX_TURNS;
       audio.stop();
       dispatch({ type: "send" });
@@ -144,11 +150,14 @@ export function useCall() {
   const stop = useCallback(async () => {
     const rec = recorder.current;
     if (!rec) return;
+    const mine = session.current;
     recorder.current = null;
     dispatch({ type: "send" });
     const { blob, durationMs } = await rec.stop();
     const peak = rec.peak();
     rec.dispose();
+    // Hung up while the recorder was finishing: the clip goes nowhere.
+    if (session.current !== mine) return;
     closeMic();
     if (durationMs < 500 || (peak !== null && peak < SILENCE_PEAK)) return dispatch({ type: "nothing_heard" });
     await turn({ audio: blob });
@@ -160,18 +169,25 @@ export function useCall() {
     holding.current = true;
     if (opening.current || recorder.current) return;
     opening.current = true;
+    const mine = session.current;
+    slowTurn.current++;
     audio.stop();
     try {
       const s = await openMic("default");
+      // Hung up, or left the page, while the browser was asking.
+      if (session.current !== mine) return stopStream(s);
       stream.current = s;
-      // Let go while the browser was asking for the microphone.
-      if (!holding.current) return closeMic();
+      if (!holding.current) {
+        closeMic();
+        return dispatch({ type: "mic_allowed" });
+      }
       const rec = new ClipRecorder(s);
       recorder.current = rec;
       rec.start();
       dispatch({ type: "record" });
       timer.current = window.setTimeout(() => void stopRef.current(), SAY_LIMIT_MS);
     } catch (error) {
+      if (session.current !== mine) return;
       closeMic();
       dispatch({ type: "record" });
       const denied = error instanceof MicError && error.kind === "denied";
@@ -191,12 +207,14 @@ export function useCall() {
     if (!s || slowBusy) return;
     if (slow.current?.te === s.te) return void audio.play(slow.current.url);
     setSlowBusy(true);
+    const mine = ++slowTurn.current;
     try {
       const v = await callVoice({ te: s.te, ticket: s.ticket }, "slow");
       const url = blobUrl(v);
       urls.current.push(url);
       slow.current = { te: s.te, url };
-      void audio.play(url);
+      // They are already speaking, or she is: playing now would cut her off.
+      if (slowTurn.current === mine) void audio.play(url);
     } catch {
       // The words are on screen; hearing them is a help, not a step.
     } finally {
@@ -222,6 +240,8 @@ export function useCall() {
     hearSlowly: () => void hearSlowly(),
     hangUp: () => {
       session.current++;
+      slowTurn.current++;
+      holding.current = false;
       audio.stop();
       closeMic();
       dispatch({ type: "hang_up" });

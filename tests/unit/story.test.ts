@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { inspectAudio } from "../../src/lib/server/audio-info";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
-import { authorise, createStory, deleteStory, putAudio, readStory } from "../../src/lib/server/story/service";
+import { authorise, createStory, deleteStory, getAudio, putAudio, readStory } from "../../src/lib/server/story/service";
 import { getStore, setStore } from "../../src/lib/server/story/store";
 import { runStory } from "../../src/lib/server/story/worker";
 import { fakeSarvam, silentWav } from "./fake-sarvam";
@@ -54,6 +55,41 @@ describe("private story flow", () => {
     const s = await createStory(elder);
     await expect(putAudio(s.storyId, s.recordToken, silentWav(181))).rejects.toMatchObject({ code: "too_long" });
     await expect(putAudio(s.storyId, s.recordToken, new TextEncoder().encode("not a recording at all"))).rejects.toMatchObject({ code: "bad_request" });
+  });
+
+  it("lets only the owner listen, and replaces an earlier recording", async () => {
+    const s = await createStory(elder);
+    await putAudio(s.storyId, s.recordToken, silentWav(4));
+    const first = (await getStore().get(s.storyId))!.audio!.file!;
+    await putAudio(s.storyId, s.recordToken, silentWav(6));
+    expect(await getStore().getFile(s.storyId, first)).toBeNull();
+    await expect(getAudio(s.storyId, s.recordToken)).rejects.toMatchObject({ code: "unauthorised" });
+    await expect(getAudio(s.storyId, s.ownerToken)).resolves.toMatchObject({ mime: "audio/wav" });
+  });
+
+  it("keeps the approved recording when another upload arrives late", async () => {
+    const s = await createStory(elder);
+    await putAudio(s.storyId, s.recordToken, silentWav(4));
+    const store = getStore();
+    const put = store.putFile.bind(store);
+    vi.spyOn(store, "putFile").mockImplementationOnce(async (...args) => {
+      await put(...args);
+      await store.update(s.storyId, (r) => ({ ...r, status: "queued" }));
+    });
+    await expect(putAudio(s.storyId, s.ownerToken, silentWav(9))).rejects.toMatchObject({ code: "conflict" });
+    expect((await store.get(s.storyId))!.audio!.durationMs).toBe(4000);
+    expect((await getAudio(s.storyId, s.ownerToken)).bytes.length).toBe(silentWav(4).length);
+  });
+
+  it("delivers the story without the slow reading when that voice fails", async () => {
+    const fake = fakeSarvam();
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      String(input).endsWith("/text-to-speech") ? new Response("{}", { status: 400 }) : fake.fetch(input, init));
+    const s = await queuedStory();
+    await runStory(s.storyId, 60_000);
+    const story = await readStory(s.storyId, s.ownerToken);
+    expect(story.status).toBe("ready");
+    expect(story.questions.map((q) => q.slowAudioUrl)).toEqual([null, null]);
   });
 
   it("processes a story to ready with checked segments and questions from passing segments", async () => {
@@ -182,5 +218,19 @@ describe("private story flow", () => {
     await getStore().update(s.storyId, (r) => ({ ...r, lease: { holder: "someone-else", until: Date.now() + 60_000 } }));
     expect(await runStory(s.storyId, 60_000)).toBe("busy");
     expect((await getStore().get(s.storyId))?.status).toBe("queued");
+  });
+});
+
+describe("mp3 length", () => {
+  it("adds up frames of different bit rates", () => {
+    // MPEG-1 Layer III at 44.1 kHz: 144 * kbps * 1000 / 44100 bytes for every 1152 samples.
+    const frame = (index: number, kbps: number) => {
+      const b = new Uint8Array(Math.floor((144 * kbps * 1000) / 44100));
+      b.set([0xff, 0xfb, index << 4, 0]);
+      return b;
+    };
+    const frames = Array.from({ length: 400 }, (_, i) => (i === 0 ? frame(14, 320) : frame(1, 32)));
+    const info = inspectAudio(new Uint8Array(Buffer.concat(frames)));
+    expect(info?.durationMs).toBeCloseTo((400 * 1152 * 1000) / 44100, 0);
   });
 });

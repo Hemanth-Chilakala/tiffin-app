@@ -13,6 +13,14 @@
   opacity: 0.92;
 }
 
+/* What she just said stays in sight while you answer it. */
+.said {
+  margin-bottom: 1rem;
+  max-width: 34rem;
+  padding-left: 12px;
+  border-left: 4px solid var(--mari);
+}
+
 .doubt {
   margin-top: 0.8rem;
   max-width: 34rem;
@@ -29,6 +37,9 @@
 }
 
 @media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .said {
+    margin-top: 14px;
+  }
   .notice {
     margin-top: 16px;
     font-size: 0.9375rem;

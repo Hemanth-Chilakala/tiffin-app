@@ -85,7 +85,7 @@ async function transcribe(r: StoryRecord, s: StoryStore, deadline: number): Prom
   const job = { jobId: batch.jobId, reservationId: batch.reservationId };
 
   if (!batch.uploaded) {
-    const audio = await s.getFile(r.id, "audio");
+    const audio = await s.getFile(r.id, r.audio?.file ?? "audio");
     if (!audio) throw new AppError("not_found", "The recording is missing.");
     await uploadBatchAudio(batch.jobId, audio.bytes, audio.mime);
     if (!(await s.update(r.id, (x) => (x.batch ? { ...x, batch: { ...x.batch, uploaded: true } } : x)))) return "gone";
@@ -151,7 +151,14 @@ async function check(r: StoryRecord, s: StoryStore): Promise<StepOutcome> {
     current = saved;
   }
   for (const q of current.questions.filter((x) => !x.hasSlowAudio)) {
-    const audio = await speak(q.te);
+    let audio: Uint8Array;
+    try {
+      audio = await speak(q.te);
+    } catch (err) {
+      // The story is finished without it; the page then simply does not offer the slow reading.
+      log("story_slow_voice_failed", { error: err instanceof Error ? err.name : "unknown" });
+      continue;
+    }
     if (!(await putDerivedFile(s, r.id, `question-${q.id}`, { bytes: audio, mime: "audio/wav" }))) return "gone";
     const saved = await s.update(r.id, (x) => ({
       ...x,

@@ -23,7 +23,7 @@ const INFORMAL_WORDS = new Set([
 ]);
 /** Informal verb endings (2nd person singular), as in వెళ్ళావా, చేశావు. Respectful forms end in -ారా, -ారు, -ండి. */
 const INFORMAL_ENDINGS = [/ావా$/u, /ావు$/u, /ేవా$/u, /ేవు$/u];
-const INFORMAL_ENDING_EXCEPTIONS = new Set(["కావు", "రావు", "లావు", "పావు"]);
+const INFORMAL_ENDING_EXCEPTIONS = new Set(["కావు", "రావు", "లావు", "పావు", "లేవు"]);
 
 /** Kinship and address words. If the question addresses the elder, it must be with the family's own word. */
 const ADDRESS_WORDS = [
@@ -331,13 +331,13 @@ export function pickPlainer(verdicts: CandidateVerdict[]): Candidate | null {
   return soft[0]?.candidate ?? null;
 }
 
-/** Someone is no longer alive, or may not be. */
-const LOSS = /(చనిపో|మరణి|కన్నుమూ|కాలం చేశ|దేవుడి దగ్గర|దేవుడి దగ్గిర|స్వర్గస్తు|స్వర్గంలో|ఇప్పుడు లేరు|ఇప్పుడు లేదు|ఇక లేరు|ఆయన లేరు|ఆవిడ లేరు|లేరు కదా)/u;
+/** Someone is no longer alive, or may not be. "ఇప్పుడు లేదు" is left out: that is said of a school or a tree. */
+const LOSS = /(చనిపో|మరణి|కన్నుమూ|కాలం చేశ|దేవుడి దగ్గర|దేవుడి దగ్గిర|స్వర్గస్తు|స్వర్గంలో|ఇప్పుడు లేరు|ఇక లేరు|ఆయన లేరు|ఆవిడ లేరు|లేరు కదా)/u;
 
 /** After news of a loss, nothing about why, how or when. Seen in testing: "ఆయన ఇప్పుడు ఎందుకు లేరు?" ("why is he not here?"). */
 export function isKind(te: string, heardTe: string): boolean {
   if (LOSS.test(te) || /(చనిపో|మరణ)/u.test(te)) return false;
-  return !LOSS.test(heardTe) || !/(ఎందుకు|ఎప్పుడు|వయసు|జబ్బు|ఆరోగ్యం|లేరు)/u.test(te);
+  return !LOSS.test(heardTe) || !/(ఎందుకు|ఎప్పుడు|వయసు|జబ్బు|ఆరోగ్యం|లేరు|పోయారు|పోయాడు|పోయింది|ఏమైంది|ఏమయ్యింది|ఏం జరిగింది)/u.test(te);
 }
 
 /** For someone who has gone, "what were they like?" rather than "how did you feel then?". */
@@ -348,12 +348,14 @@ export function aboutThem(heardTe: string, elder: Elder): { te: string; roman: s
 
 /**
  * Written by hand for the turns where no suggestion is good enough: true after anything an elder remembers, and
- * better than asking what they just said. Two of them, so two such turns in a row do not repeat.
+ * better than asking what they just said. Three of them, so such turns in a row do not repeat.
  */
 export function openQuestion(elder: Elder, turn: number): { te: string; roman: string; en: string } {
-  return turn % 2 === 0
-    ? { te: `${elder.te}, అప్పుడు మీకు ఎలా అనిపించింది?`, roman: `${elder.roman}, appudu meeku elaa anipinchindi?`, en: `${elder.roman}, how did you feel then?` }
-    : { te: `${elder.te}, మీకు ఇంకా ఏం గుర్తుంది?`, roman: `${elder.roman}, meeku inkaa em gurtundi?`, en: `${elder.roman}, what else do you remember?` };
+  return [
+    { te: `${elder.te}, అప్పుడు మీకు ఎలా అనిపించింది?`, roman: `${elder.roman}, appudu meeku elaa anipinchindi?`, en: `${elder.roman}, how did you feel then?` },
+    { te: `${elder.te}, మీకు ఇంకా ఏం గుర్తుంది?`, roman: `${elder.roman}, meeku inkaa em gurtundi?`, en: `${elder.roman}, what else do you remember?` },
+    { te: `${elder.te}, తర్వాత ఏం జరిగింది?`, roman: `${elder.roman}, tarvaata em jarigindi?`, en: `${elder.roman}, what happened after that?` },
+  ][turn % 3]!;
 }
 
 const REASON_TEXT: Record<VerdictFailure, string> = {

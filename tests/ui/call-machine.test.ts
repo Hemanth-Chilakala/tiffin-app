@@ -35,6 +35,15 @@ describe("practice call steps", () => {
     expect(s.problem).toBeTruthy();
   });
 
+  it("keeps her meaning after the turn passes to you, however late it came", () => {
+    const s = run([call, { type: "spoken" }, { type: "send" }, reply("a"), { type: "spoken" }, next("a")]);
+    expect(s).toMatchObject({ phase: "you", line: { en: "meaning" } });
+  });
+
+  it("says so when the microphone was allowed after letting go", () => {
+    expect(run([call, { type: "spoken" }, { type: "mic_allowed" }]).problem).toMatch(/ready/);
+  });
+
   it("always leaves something to say", () => {
     const s = run([call, { type: "spoken" }, { type: "send" }, reply("a"), { type: "next", for: "a", en: null, support: OK, suggestion: null }]);
     expect(s.suggestion).toEqual(CALL_OPENING.more);

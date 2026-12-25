@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { z } from "zod";
 import type { CreateStoryResponse, Story } from "../../contracts";
 import { AppError } from "../errors";
@@ -9,6 +10,9 @@ import { hashToken, newStoryId, newToken, roleFor, type Role } from "./tokens";
 
 export const STORY_MAX_BYTES = 24 * 1024 * 1024;
 export const STORY_MAX_MS = 3 * 60 * 1000;
+
+/** The object holding the recording. */
+export const audioFile = (r: StoryRecord): string => r.audio?.file ?? "audio";
 
 const BEFORE_APPROVAL: Story["status"][] = ["awaiting_audio", "awaiting_approval"];
 
@@ -65,22 +69,30 @@ export async function putAudio(id: string, token: string | null, bytes: Uint8Arr
   // The duration decides the reservation for transcription, so a file that hides it is refused.
   if (info.durationMs === null) throw new AppError("bad_request", "Tiffin could not read how long this recording is.");
   const store = getStore();
-  await store.putFile(id, "audio", { bytes, mime: info.mime });
-  const updated = await store.update(id, (r) =>
-    BEFORE_APPROVAL.includes(r.status)
-      ? { ...r, status: "awaiting_approval", audio: { mime: info.mime, bytes: bytes.byteLength, durationMs: info.durationMs! } }
-      : r,
-  );
+  const name = `audio-${randomBytes(8).toString("hex")}`;
+  await store.putFile(id, name, { bytes, mime: info.mime });
+  let replaced: string | null = null;
+  const updated = await store.update(id, (r) => {
+    replaced = null;
+    if (!BEFORE_APPROVAL.includes(r.status)) return r;
+    replaced = r.audio ? audioFile(r) : null;
+    return { ...r, status: "awaiting_approval", audio: { mime: info.mime, bytes: bytes.byteLength, durationMs: info.durationMs!, file: name } };
+  });
   if (!updated) {
     await store.remove(id);
     throw new AppError("not_found", "This story no longer exists.");
   }
-  if (updated.status !== "awaiting_approval") throw new AppError("conflict", "This story has already been approved.");
+  if (updated.audio?.file !== name) {
+    await store.removeFile(id, name);
+    throw new AppError("conflict", "This story has already been approved.");
+  }
+  if (replaced) await store.removeFile(id, replaced);
 }
 
+/** Only the owner can listen. The recording link is for recording, and may have been passed around. */
 export async function getAudio(id: string, token: string | null): Promise<Blob> {
-  await authorise(id, token, ["owner", "record"]);
-  const file = await getStore().getFile(id, "audio");
+  const { record } = await authorise(id, token, ["owner"]);
+  const file = await getStore().getFile(id, audioFile(record));
   if (!file) throw new AppError("not_found", "There is no recording yet.");
   return file;
 }
@@ -95,7 +107,14 @@ export async function approve(id: string, token: string | null): Promise<void> {
   });
   if (!updated) throw new AppError("not_found", "This story no longer exists.");
   if (updated.status === "awaiting_audio") throw new AppError("conflict", "There is no recording to approve yet.");
-  if (changed) await enqueueStory(id);
+  if (!changed) return;
+  try {
+    await enqueueStory(id);
+  } catch (error) {
+    // Nothing will pick it up, so the send button must work again.
+    await getStore().update(id, (r) => (r.status === "queued" ? { ...r, status: "awaiting_approval" } : r));
+    throw error;
+  }
 }
 
 export async function deleteStory(id: string, token: string | null): Promise<void> {

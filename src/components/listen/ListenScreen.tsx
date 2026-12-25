@@ -45,7 +45,7 @@ export function ListenScreen() {
   if (!l.told)
     return (
       <Scene theme="pea" figure={<Carrier className={styles.carrier} tiers={[{ key: "a", colour: "pink" }, { key: "b", colour: "aub" }]} />}>
-        <h1 className="big">Before the first call</h1>
+        <h1 className="big">Before the call</h1>
         <p className="mid">
           Tell the person you are calling that Tiffin will hear short parts of the call while you hold the button. Those clips are sent to Sarvam, a speech company, to be written down and translated, and Sarvam may keep them for some time.
         </p>

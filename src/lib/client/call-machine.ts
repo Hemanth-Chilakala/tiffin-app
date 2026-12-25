@@ -42,6 +42,8 @@ export type CallEvent =
   | { type: "record" }
   | { type: "send" }
   | { type: "nothing_heard" }
+  /** The microphone was allowed only after the button was let go, so nothing was recorded yet. */
+  | { type: "mic_allowed" }
   | { type: "failed"; message: string }
   | { type: "reply"; heard: string; reply: Ticketed & { roman: string }; closing: boolean }
   | { type: "next"; for: string; en: string | null; support: Support; suggestion: Suggestion | null }
@@ -71,6 +73,8 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       return s.phase === "you" || s.phase === "recording" ? { ...s, phase: "sending", problem: null } : s;
     case "nothing_heard":
       return s.phase === "sending" || s.phase === "recording" ? { ...s, phase: "you", problem: "She could not hear that. Hold the lid and try again." } : s;
+    case "mic_allowed":
+      return s.phase === "you" ? { ...s, problem: "The microphone is ready. Hold the lid again and speak." } : s;
     case "failed":
       return s.phase === "sending" || s.phase === "recording" ? { ...s, phase: "you", problem: e.message } : s;
     case "reply":

@@ -29,7 +29,9 @@ export type HoldEvent =
   | { type: "reply"; response: ListenResponse }
   | { type: "fail"; message: string; retryable: boolean }
   | { type: "retry" }
-  | { type: "turn_off" };
+  | { type: "turn_off" }
+  /** Another person is being called: nothing from the last call may stay. */
+  | { type: "new_call" };
 
 /** One second under the 30 s the speech service accepts, because a recorder always stops slightly late. */
 export const LISTEN_LIMIT_MS = 29_000;
@@ -71,6 +73,8 @@ export function holdReducer(state: HoldState, event: HoldEvent): HoldState {
       return state.phase === "ready" && state.outcome?.kind === "failed" && state.outcome.retryable
         ? { ...state, phase: "sending" }
         : state;
+    case "new_call":
+      return initialHold;
     case "turn_off":
       return state.phase === "sending" ? state : { ...state, phase: "off" };
   }

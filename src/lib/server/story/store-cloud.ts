@@ -46,8 +46,12 @@ export class CloudStoryStore implements StoryStore {
 
   async remove(id: string): Promise<void> {
     const bucket = await this.bucket();
-    await bucket.deleteFiles({ prefix: `stories/${id}/`, force: true });
+    const files = { prefix: `stories/${id}/`, force: true };
+    // If this fails, the record is still there and deleting can be tried again.
+    await bucket.deleteFiles(files);
     await (await this.doc(id)).delete();
+    // A worker may have saved a file in between. Any later one sees that the record is gone and removes its own.
+    await bucket.deleteFiles(files);
   }
 
   async putFile(id: string, name: string, file: Blob): Promise<void> {
@@ -57,6 +61,10 @@ export class CloudStoryStore implements StoryStore {
       resumable: false,
       metadata: { cacheControl: "private, no-store" },
     });
+  }
+
+  async removeFile(id: string, name: string): Promise<void> {
+    await (await this.bucket()).file(this.objectName(id, name)).delete({ ignoreNotFound: true });
   }
 
   async getFile(id: string, name: string): Promise<Blob | null> {

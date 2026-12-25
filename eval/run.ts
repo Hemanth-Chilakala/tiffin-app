@@ -61,12 +61,13 @@ function estimate(items: Item[]): { audio: number; listen: number; support: numb
   return { audio, listen: listenCost, support };
 }
 
-/** Credits by kind for the ledger entries one call added. Calls run one at a time, so nothing else is mixed in. */
+/** Credits by kind for the ledger entries one call added. Only this run's own entries count, so other runs can share the ledger. */
 async function costSince(ledger: LocalLedger, seen: Set<string>): Promise<Record<string, number>> {
   const cost: Record<string, number> = {};
   for (const e of await ledger.entries()) {
     if (seen.has(e.id)) continue;
     seen.add(e.id);
+    if (e.actor !== process.env.SPEND_ACTOR) continue;
     if (e.status !== "released") cost[e.kind] = (cost[e.kind] ?? 0) + e.amount;
   }
   return cost;
@@ -77,6 +78,7 @@ function message(err: unknown): string {
 }
 
 async function runLive(data: Dataset, items: Item[], includesUnseen: boolean, sound: Sound): Promise<RawRun> {
+  process.env.SPEND_ACTOR = `${process.env.SPEND_ACTOR}:${sound}-${Date.now()}`;
   const ledger = new LocalLedger();
   const seen = new Set((await ledger.entries()).map((e) => e.id));
   mkdirSync(AUDIO_DIR, { recursive: true });

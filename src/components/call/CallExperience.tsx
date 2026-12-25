@@ -106,6 +106,10 @@ export function CallExperience() {
 
           {screen === "say" && suggestion ? (
             <>
+              <p className={`sm ${styles.said}`}>
+                She said: {line.en ?? line.roman}
+                {line.en && line.support.status === "listen" ? <b> This meaning may be wrong.</b> : null}
+              </p>
               <p className="big" data-size={sayLineSize(suggestion.roman)} ref={heading} tabIndex={-1}>
                 {suggestion.roman}
               </p>

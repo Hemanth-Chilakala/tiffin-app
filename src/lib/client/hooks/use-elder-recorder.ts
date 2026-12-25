@@ -19,16 +19,18 @@ export function useElderRecorder(storyId: string) {
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<ClipRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const aliveRef = useRef(true);
 
   useEffect(() => setToken(tokenFromHash(window.location.hash)), []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
       recRef.current?.dispose();
       stopStream(streamRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => () => void (clip && URL.revokeObjectURL(clip.url)), [clip]);
 
@@ -68,6 +70,7 @@ export function useElderRecorder(storyId: string) {
     dispatch({ type: state.phase === "review" ? "record_again" : "start" });
     try {
       const stream = await openMic("default");
+      if (!aliveRef.current) return stopStream(stream);
       streamRef.current = stream;
       const rec = new ClipRecorder(stream);
       recRef.current = rec;
