@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata = {
+  metadataBase: new URL("https://tiffin-516836776248.asia-south1.run.app"),
   title: "Tiffin",
   description: "The next time you call home, you'll have something to say.",
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport = {
