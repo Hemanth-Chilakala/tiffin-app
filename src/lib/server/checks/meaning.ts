@@ -17,7 +17,7 @@ const NOT_NAMES = new Set([
   "i", "i'm", "i've", "i'd", "i'll", "god", "mr", "mrs", "ms", "dr", "sir", "madam", "english", "telugu", "hindi", "tamil",
   "india", "indian", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february",
   "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "grandma",
-  "grandmother", "granny", "grandpa", "grandfather", "amma", "nanna", "ammamma", "nanamma", "ok", "okay", "tv",
+  "grandmother", "granny", "grandpa", "grandfather", "amma", "nanna", "ammamma", "nanamma", "tatayya", "thatha", "ok", "okay", "tv",
 ]);
 
 /** Names in the English that do not appear, even roughly spelt, in the Telugu: an invented or changed name. */
@@ -74,7 +74,7 @@ export function codeReasons(te: string, en: string, knownNames: string[] = []): 
  */
 export async function checkMeaning(te: string, en: string, knownNames: string[] = []): Promise<Support> {
   const reasons = codeReasons(te, en, knownNames);
-  const answers = await decide(`TELUGU (what she said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
+  const answers = await decide(`TELUGU (what the elder said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
   for (const key of ["added", "changed", "missing"] as const) {
     if (probability(answers, key) >= FLAG_AT) reasons.push(key);
   }

@@ -31,7 +31,8 @@ export type HoldEvent =
   | { type: "retry" }
   | { type: "turn_off" };
 
-export const LISTEN_LIMIT_MS = 30_000;
+/** One second under the 30 s the speech service accepts, because a recorder always stops slightly late. */
+export const LISTEN_LIMIT_MS = 29_000;
 export const LISTEN_WARN_MS = 25_000;
 export const MIN_TURN_MS = 600;
 

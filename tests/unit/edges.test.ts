@@ -1,4 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inspectAudio } from "../../src/lib/server/audio-info";
 import { takeLimits } from "../../src/lib/server/rate-limit";
@@ -104,7 +106,45 @@ describe("audio files", () => {
     const cluster = (ms: number) => [0x1f, 0x43, 0xb6, 0x75, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xe7, 0x82, (ms >> 8) & 0xff, ms & 0xff];
     const block = (rel: number) => [0xa3, 0x85, 0x81, (rel >> 8) & 0xff, rel & 0xff, 0x80, 0x00];
     const file = bytes(ebmlHeader, segmentUnknown, cluster(0), block(0), block(20), cluster(4000), block(0), block(2980));
-    expect(inspectAudio(file)).toMatchObject({ format: "webm", durationMs: 7000 });
+    expect(inspectAudio(file)).toMatchObject({ format: "webm", durationMs: 7040 });
+  });
+});
+
+describe("browser recordings (Chrome MediaRecorder, its fake microphone's tone)", () => {
+  const fixture = (name: string) => new Uint8Array(readFileSync(path.join(__dirname, "fixtures", name)));
+
+  it("reads a fragmented MP4 from its fragments, not the empty header", () => {
+    // ffmpeg decodes this file to 4.01 s; its header says 0.
+    const info = inspectAudio(fixture("tone-chrome.mp4"));
+    expect(info?.format).toBe("mp4");
+    expect(info?.durationMs).toBeGreaterThanOrEqual(3990);
+    expect(info?.durationMs).toBeLessThanOrEqual(4100);
+  });
+
+  it("reads a WebM with no duration from its block times", () => {
+    // ffmpeg decodes this file to 3.89 s; it has no duration element.
+    const info = inspectAudio(fixture("tone-chrome.webm"));
+    expect(info?.format).toBe("webm");
+    expect(info?.durationMs).toBeGreaterThanOrEqual(3890);
+    expect(info?.durationMs).toBeLessThanOrEqual(4000);
+  });
+
+  it("does not count sample by sample when a file claims billions of them", () => {
+    const mp4 = Buffer.from(fixture("tone-chrome.mp4"));
+    const trun = mp4.indexOf("trun");
+    mp4.writeUInt32BE(0, trun + 4); // no per-sample durations
+    mp4.writeUInt32BE(0xffffffff, trun + 8);
+    const started = performance.now();
+    inspectAudio(mp4);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  it("treats a length of zero as unknown", () => {
+    const mp4 = fixture("tone-chrome.mp4");
+    const moof = Buffer.from(mp4).indexOf("moof");
+    // Cut the file just before its first fragment: only the header, which says 0, is left.
+    expect(inspectAudio(mp4.subarray(0, moof - 4))).toEqual({ format: "mp4", mime: "audio/mp4", durationMs: null });
+    expect(inspectAudio(silentWav(0))?.durationMs).toBeNull();
   });
 });
 

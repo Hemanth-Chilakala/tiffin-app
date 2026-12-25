@@ -56,6 +56,20 @@ describe("question guards", () => {
     expect(guardQuestion(verb, heard, elder)).toContain("informal");
   });
 
+  it("refuses plain imperatives", () => {
+    const imperative = { te: "ఆ సైకిల్ గురించి చెప్పు?", en: "Tell me about that bicycle?", detail: "సైకిల్" };
+    expect(guardQuestion(imperative, heard, elder)).toContain("informal");
+    expect(guardQuestion({ ...imperative, te: "ఆ సైకిల్ గురించి చెప్పండి?" }, heard, elder)).not.toContain("informal");
+  });
+
+  it("works the same for a grandfather", () => {
+    const tatayya = { te: "తాతయ్య", roman: "Tatayya" };
+    const said = "మా నాన్నగారు పని కోసం పట్నం వెళ్ళారు.";
+    expect(guardQuestion({ te: "తాతయ్య, ఏ పట్నం వెళ్ళారు?", en: "Tatayya, which city did he go to?", detail: "పట్నం" }, said, tatayya)).toEqual([]);
+    expect(guardQuestion({ te: "అమ్మమ్మ, ఏ పట్నం వెళ్ళారు?", en: "Ammamma, which city?", detail: "పట్నం" }, said, tatayya)).toContain("address");
+    expect(restoreAddressEn("Grandpa, which city did he go to?", tatayya)).toBe("Tatayya, which city did he go to?");
+  });
+
   it("refuses a changed form of address but allows her own mother to be mentioned", () => {
     const changed = { te: "అమ్మా, ఆ సైకిల్ ఎలా ఉండేది?", en: "Amma, what did the bicycle look like?", detail: "సైకిల్" };
     expect(guardQuestion(changed, heard, elder)).toContain("address");

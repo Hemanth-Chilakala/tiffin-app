@@ -5,7 +5,7 @@ import { roughRoman, similar, skeleton, words } from "./text/telugu";
 /**
  * The roman reading of a question. Sarvam transliteration comes first; in testing it sometimes looped
  * ("kaiththirundhirundhir...") or turned అమ్మమ్మ into "Amma", so every reading is checked, the family's
- * own word for her is put back, and a checked fallback is used when the transliteration is not sane.
+ * own word for the elder is put back, and a checked fallback is used when the transliteration is not sane.
  */
 export function isSaneRoman(roman: string, te: string): boolean {
   const text = roman.trim();
@@ -27,7 +27,7 @@ export function isSaneRoman(roman: string, te: string): boolean {
   });
 }
 
-/** Wherever the Telugu addresses her by the family's word, the reading uses the family's own roman spelling. */
+/** Wherever the Telugu addresses the elder by the family's word, the reading uses the family's own roman spelling. */
 export function restoreAddress(roman: string, te: string, elder: Elder): string {
   const teWords = words(te);
   const ownIndexes = teWords.flatMap((w, i) => (w.replace(/(ా|గారు|గారూ)$/u, "") === elder.te.replace(/ా$/u, "") ? [i] : []));
@@ -79,16 +79,17 @@ export async function transliterateOrNull(te: string, timeoutMs: number): Promis
   }
 }
 
-const EN_ADDRESS = /^(grandma|granny|grandmother|grandmom|nana|amma|ammamma|ammammaa|nanamma|nannamma|nayanamma|bamma|avva|mom|mother|ma)$/i;
+const EN_ADDRESS =
+  /^(grandma|granny|grandmother|grandmom|nana|amma|ammamma|ammammaa|nanamma|nannamma|nayanamma|bamma|avva|mom|mother|ma|grandpa|grandfather|granddad|grandad|tatayya|thatha|tata|tatha|tathayya|thathayya)$/i;
 
-/** The English gloss uses the family's own word for her too, never "Grandma" or "Amma" in its place. */
+/** The English gloss uses the family's own word for the elder too, never "Grandma" or "Amma" in its place. */
 export function restoreAddressEn(en: string, elder: Elder): string {
   const tokens = en.split(/(\s+)/);
   return tokens
     .map((token, i) => {
       const bare = token.replace(/[^A-Za-z]/g, "");
       if (!EN_ADDRESS.test(bare)) return token;
-      // "your mother" is someone she talks about, not how she is addressed.
+      // "your mother" is someone the elder talks about, not how the elder is addressed.
       const before = tokens[i - 2]?.toLowerCase().replace(/[^a-z]/g, "") ?? "";
       if (["your", "my", "her", "his", "their", "our"].includes(before)) return token;
       return token.replace(bare, elder.roman);

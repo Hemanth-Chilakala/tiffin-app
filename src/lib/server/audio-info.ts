@@ -24,7 +24,8 @@ export function inspectAudio(bytes: Uint8Array): AudioInfo | null {
   } catch {
     durationMs = null;
   }
-  if (durationMs !== null && !(durationMs >= 0 && Number.isFinite(durationMs))) durationMs = null;
+  // Zero is never a real length: it means the file did not say, which callers treat as the longest allowed.
+  if (durationMs !== null && !(durationMs > 0 && Number.isFinite(durationMs))) durationMs = null;
   return { format, mime: MIME[format], durationMs: durationMs === null ? null : Math.round(durationMs) };
 }
 
@@ -80,30 +81,106 @@ function ogg(b: Uint8Array): number | null {
   return null;
 }
 
+interface Box {
+  type: string;
+  body: number;
+  end: number;
+}
+
+function boxes(b: Uint8Array, start: number, end: number): Box[] {
+  const v = view(b);
+  const out: Box[] = [];
+  for (let off = start; off + 8 <= end; ) {
+    let size = v.getUint32(off);
+    const type = String.fromCharCode(...b.subarray(off + 4, off + 8));
+    let header = 8;
+    if (size === 1) {
+      if (off + 16 > end) break;
+      size = Number(v.getBigUint64(off + 8));
+      header = 16;
+    } else if (size === 0) size = end - off;
+    if (size < header) break;
+    out.push({ type, body: off + header, end: Math.min(off + size, end) });
+    off += size;
+  }
+  return out;
+}
+
+function child(b: Uint8Array, parent: Box | undefined, type: string): Box | undefined {
+  return parent ? boxes(b, parent.body, parent.end).find((x) => x.type === type) : undefined;
+}
+
+/**
+ * MP4 and M4A. Browsers (Chrome's MediaRecorder, and Safari on iPhone) write fragmented files whose
+ * header says 0, so the length is read from the fragments: each one's start time plus its sample durations.
+ */
 function mp4(b: Uint8Array): number | null {
   const v = view(b);
-  const find = (start: number, end: number, name: string): [number, number] | null => {
-    for (let off = start; off + 8 <= end; ) {
-      let size = v.getUint32(off);
-      const type = String.fromCharCode(...b.subarray(off + 4, off + 8));
-      let header = 8;
-      if (size === 1) {
-        size = Number(v.getBigUint64(off + 8));
-        header = 16;
-      } else if (size === 0) size = end - off;
-      if (size < header) return null;
-      if (type === name) return [off + header, Math.min(off + size, end)];
-      off += size;
-    }
-    return null;
-  };
-  const moov = find(0, b.length, "moov");
+  const top = boxes(b, 0, b.length);
+  const moov = top.find((x) => x.type === "moov");
   if (!moov) return null;
-  const mvhd = find(moov[0], moov[1], "mvhd");
-  if (!mvhd) return null;
-  const at = mvhd[0];
-  if (b[at] === 1) return (Number(v.getBigUint64(at + 24)) / v.getUint32(at + 20)) * 1000;
-  return (v.getUint32(at + 16) / v.getUint32(at + 12)) * 1000;
+
+  let headerMs = 0;
+  const mvhd = child(b, moov, "mvhd");
+  if (mvhd) {
+    const at = mvhd.body;
+    const [scale, duration] = b[at] === 1
+      ? [v.getUint32(at + 20), Number(v.getBigUint64(at + 24))]
+      : [v.getUint32(at + 12), v.getUint32(at + 16)];
+    if (scale > 0) headerMs = (duration / scale) * 1000;
+  }
+
+  // Audio track: its own time scale and its default sample duration for fragments.
+  const tracks = boxes(b, moov.body, moov.end).filter((x) => x.type === "trak");
+  const audio = tracks.find((t) => {
+    const hdlr = child(b, child(b, t, "mdia"), "hdlr");
+    return hdlr ? String.fromCharCode(...b.subarray(hdlr.body + 8, hdlr.body + 12)) === "soun" : false;
+  }) ?? tracks[0];
+  const tkhd = child(b, audio, "tkhd");
+  const trackId = tkhd ? v.getUint32(tkhd.body + (b[tkhd.body] === 1 ? 20 : 12)) : 1;
+  const mdhd = child(b, child(b, audio, "mdia"), "mdhd");
+  const timescale = mdhd ? v.getUint32(mdhd.body + (b[mdhd.body] === 1 ? 20 : 12)) : 0;
+  const trex = boxes(b, child(b, moov, "mvex")?.body ?? 0, child(b, moov, "mvex")?.end ?? 0)
+    .filter((x) => x.type === "trex")
+    .find((x) => v.getUint32(x.body + 4) === trackId);
+  const trexDuration = trex ? v.getUint32(trex.body + 12) : 0;
+
+  let fragmentEnd = 0;
+  let running = 0;
+  if (timescale > 0) {
+    for (const moof of top.filter((x) => x.type === "moof")) {
+      for (const traf of boxes(b, moof.body, moof.end).filter((x) => x.type === "traf")) {
+        const tfhd = child(b, traf, "tfhd");
+        if (!tfhd || v.getUint32(tfhd.body + 4) !== trackId) continue;
+        const tfhdFlags = v.getUint32(tfhd.body) & 0xffffff;
+        let at = tfhd.body + 8;
+        if (tfhdFlags & 0x01) at += 8; // base data offset
+        if (tfhdFlags & 0x02) at += 4; // sample description index
+        const defaultDuration = tfhdFlags & 0x08 ? v.getUint32(at) : trexDuration;
+        const tfdt = child(b, traf, "tfdt");
+        let start = running;
+        if (tfdt) start = b[tfdt.body] === 1 ? Number(v.getBigUint64(tfdt.body + 4)) : v.getUint32(tfdt.body + 4);
+        let total = 0;
+        for (const trun of boxes(b, traf.body, traf.end).filter((x) => x.type === "trun")) {
+          const flags = v.getUint32(trun.body) & 0xffffff;
+          const count = v.getUint32(trun.body + 4);
+          let p = trun.body + 8;
+          if (flags & 0x01) p += 4; // data offset
+          if (flags & 0x04) p += 4; // first sample flags
+          const per = [0x100, 0x200, 0x400, 0x800].filter((f) => flags & f).length * 4;
+          // Without per-sample durations, multiply: the count comes from the file and could be billions.
+          if (!(flags & 0x100)) total += count * defaultDuration;
+          else for (let i = 0; i < count && p + 4 <= trun.end; i++, p += per) total += v.getUint32(p);
+        }
+        running = start + total;
+        fragmentEnd = Math.max(fragmentEnd, running);
+      }
+    }
+  }
+  // Decoders come out up to a few tens of milliseconds longer; 60 ms keeps the estimate from coming in short.
+  const fragmentMs = timescale > 0 && fragmentEnd > 0 ? (fragmentEnd / timescale) * 1000 + 60 : 0;
+  const best = Math.max(headerMs, fragmentMs);
+  return best > 0 ? best : null;
 }
 
 const MP3_KBPS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -157,7 +234,8 @@ function webm(b: Uint8Array): number | null {
     }
     off = end;
   }
-  if (latest >= 0) return (latest * scale) / 1e6 + 20; // plus one Opus frame
+  // The last block lasts one or a few Opus frames; 60 ms keeps the estimate from coming in short.
+  if (latest >= 0) return (latest * scale) / 1e6 + 60;
   if (declared !== null) return (declared * scale) / 1e6;
   return null;
 }

@@ -20,23 +20,25 @@ const JSON_SCHEMA = {
 const Reply = z.record(z.string(), z.string()).refine((r) => keys.every((k) => typeof r[k] === "string"));
 
 function systemPrompt(elder: Elder): string {
-  return `You help a grandchild who understands only a little Telugu talk with their grandmother on a phone call.
-The grandchild calls her "${elder.roman}", written ${elder.te}. You get what she just said, from speech recognition, and sometimes a few earlier lines in English.
+  const name = `"${elder.roman}"`;
+  return `You help a grandchild who understands only a little Telugu talk on a phone call with an elder of their family.
+The grandchild calls this elder ${name}, written ${elder.te}. Refer to the elder only by that word. You get what ${name} just said, from speech recognition, and sometimes a few earlier lines in English.
 
 Reply in JSON with these keys:
-- english: a faithful English translation of what she just said, in the first person as she said it. Keep every number, name, person, place and "not". Add nothing and leave nothing out.
-- q1_te, q2_te, q3_te: three different questions the grandchild could ask her next, in natural spoken Telugu script.
+- english: a faithful English translation of what ${name} just said, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing and leave nothing out.
+- q1_te, q2_te, q3_te: three different questions the grandchild could ask ${name} next, in natural spoken Telugu script.
 - q1_en, q2_en, q3_en: the English meaning of each question.
 - q1_roman, q2_roman, q3_roman: each question in easy English letters, as it is pronounced.
-- q1_detail, q2_detail, q3_detail: the words from what she just said that each question follows up on, copied exactly in Telugu script.
+- q1_detail, q2_detail, q3_detail: the words from what ${name} just said that each question follows up on, copied exactly in Telugu script.
 
 Rules for every question:
-- Ask about one concrete detail she just mentioned and left open: who, where, when, what it looked like, what happened next.
+- Ask about one concrete detail ${name} just mentioned and left open: who, where, when, what it looked like, what happened next.
 - Three to six words. Simple everyday Telugu, the way a grandchild speaks.
 - Respectful: మీరు, మీ, మీకు and respectful verb forms such as -ారా and -ండి. Never నువ్వు, నీ, నీకు or informal verb endings.
-- To address her, use exactly ${elder.te}, or do not address her at all. Never any other word for her.
-- Only a question. No praise, no admiration, no comment on her.
-- Do not assume anything she did not say. Keep any number exactly as she said it.`;
+- To address ${name}, use exactly ${elder.te}, or do not address them at all. Never any other word for them.
+- Only a question. No praise, no admiration, no comment on them.
+- Do not assume anything ${name} did not say. Never assume how something ended: if the outcome was not said, ask what happened, naming the event ("what happened after Ramu fell in?").
+- Keep any number exactly as it was said.`;
 }
 
 export interface ListenInput {
@@ -71,7 +73,7 @@ export async function listen(input: ListenInput, trace?: ListenTrace): Promise<L
   const { value } = await chatJson({
     messages: [
       { role: "system", content: systemPrompt(input.elder) },
-      { role: "user", content: `${recent}What she just said:\n${heardTe}` },
+      { role: "user", content: `${recent}What ${input.elder.roman} just said:\n${heardTe}` },
     ],
     jsonSchema: JSON_SCHEMA,
     schemaName: "listen_reply",

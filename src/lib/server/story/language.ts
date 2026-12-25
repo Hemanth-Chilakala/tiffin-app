@@ -27,8 +27,8 @@ export async function translateSegments(segments: DraftSegment[], elder: Elder):
     messages: [
       {
         role: "system",
-        content: `A grandmother, whom her grandchild calls "${elder.roman}" (${elder.te}), told a story in Telugu. It was transcribed by speech recognition and split into numbered lines.
-Translate each line into faithful, plain English, in the first person as she said it. Keep every number, name, person, place and "not". Add nothing; leave nothing out; do not merge or move lines.
+        content: `An elder of a family, whom the grandchild calls "${elder.roman}" (${elder.te}), told a story in Telugu. It was transcribed by speech recognition and split into numbered lines.
+Translate each line into faithful, plain English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing; leave nothing out; do not merge or move lines.
 Reply in JSON with one key per line id, holding that line's English, and "title": a short neutral English title for the story (at most six words).`,
       },
       { role: "user", content: lines },
@@ -87,16 +87,16 @@ export async function writeQuestions(segments: Segment[], elder: Elder): Promise
     messages: [
       {
         role: "system",
-        content: `A grandchild who understands only a little Telugu wants to ask their grandmother, "${elder.roman}" (${elder.te}), about a story she told.
-You get the story as numbered lines in Telugu with English. Suggest ${QUESTION_CANDIDATES} questions the grandchild could ask next time they call, each about a concrete detail she left open in one line.
+        content: `A grandchild who understands only a little Telugu wants to ask an elder of their family, whom they call "${elder.roman}" (${elder.te}), about a story the elder told.
+You get the story as numbered lines in Telugu with English. Suggest ${QUESTION_CANDIDATES} questions the grandchild could ask next time they call, each about a concrete detail the elder left open in one line.
 Reply in JSON with, for each question n from 1 to ${QUESTION_CANDIDATES}:
 - qn_segment: the id of the line it comes from
 - qn_te: the question in natural spoken Telugu script, three to six words
 - qn_en: its English meaning
 - qn_roman: the question in easy English letters
 - qn_detail: the words of that line it follows up on, copied exactly in Telugu script
-- qn_why: one short English sentence on what she left open, for the grandchild
-Rules: respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address her use exactly ${elder.te}, or do not address her. Only a question, never praise. Do not assume anything she did not say. Use lines from different parts of the story.`,
+- qn_why: one short English sentence on what was left open, for the grandchild
+Rules: respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. Use lines from different parts of the story.`,
       },
       { role: "user", content: usable.map((s) => `${s.id}: ${s.te}\n${s.id} English: ${s.en}`).join("\n") },
     ],
