@@ -76,7 +76,7 @@ export function markdownReport(run: RawRun, data: Dataset, s: Scores): string {
     const times = ok.map((u) => u.timings!.language);
     L.push(`| ${name} | ${frac(kept, facts)} | ${frac(ok.filter((u) => u.translation.allKept).length, ok.length)} | ${frac(conf.errors, ok.length)} | ${frac(conf.caught, conf.errors)} | ${frac(conf.missed, conf.errors)} | ${frac(conf.falseAlarms, conf.correct)} | ${secs(median(times))} / ${secs(p90(times))} |`);
   }
-  L.push("", "The language step also writes the candidate questions in the same request, so its time and cost cover both.", "");
+  L.push("", "The meaning and the candidate questions are written side by side, so this time is the longer of the two.", "");
   const trFail = s.utterances.filter((u) => u.support.status !== "none" && !u.translation.allKept);
   L.push(`Translations missing a listed fact (${trFail.length}):`, "");
   if (!trFail.length) L.push("None.");

@@ -30,7 +30,8 @@ const VIRAMA = "్";
 /** A rough reading in English letters, good enough to tell whether two spellings are the same name. */
 export function roughRoman(te: string): string {
   let out = "";
-  const chars = [...te];
+  // Joiners only shape the script; left in, they hide inside English letters ("teechar\u200Cgaa").
+  const chars = [...te.replace(/[\u200B-\u200D]/g, "")];
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i]!;
     const next = chars[i + 1];

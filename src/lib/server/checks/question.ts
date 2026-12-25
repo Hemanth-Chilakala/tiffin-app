@@ -1,7 +1,7 @@
 import { decide, probability, type PrismQuestion } from "../sarvam";
 import { englishNumbers, missingNumbers, teluguNumbers } from "../text/numbers";
 import { wordAgrees } from "../roman";
-import { letters, words } from "../text/telugu";
+import { letters, roughRoman, skeleton, words } from "../text/telugu";
 
 export interface Elder {
   te: string;
@@ -38,7 +38,7 @@ const PRAISE_EN = /\b(great|amazing|wonderful|inspir\w*|brave|proud|awesome|incr
 
 export type GuardFailure =
   | "not_a_question" | "length" | "informal" | "address" | "praise" | "number" | "not_anchored" | "english" | "first_person"
-  | "mirrored" | "broken" | "gloss" | "disrespectful";
+  | "mirrored" | "broken" | "gloss" | "disrespectful" | "who_told";
 
 /** Checks that need no paid call. Returns every rule the candidate breaks. */
 export function guardQuestion(candidate: Candidate, heardTe: string, family: Elder): GuardFailure[] {
@@ -63,6 +63,7 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   // Plural too: her "మేమంతా ... ఉన్నాం" copied as "ఏం చేశాం?" ("what did we do?").
   if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || /(ాను|ాం|ాళ్ళం|ాళ్లం|ేదాన్ని|ేవాడిని|గ్గురం|లుగురం|ద్దరం)$/u.test(t))) failures.push("first_person");
   if (mirrorsPossessive(tokens, words(heardTe))) failures.push("mirrored");
+  if (asksWhoWasTold(tokens, words(heardTe))) failures.push("who_told");
   if (!sameQuestionWord(tokens, c.en)) failures.push("gloss");
   // "ఆ పద్మ" ("that Padma") sounds dismissive about a person.
   if (pointsAtPerson(tokens, c.en, words(heardTe))) failures.push("disrespectful");
@@ -77,7 +78,7 @@ const YES_NO_VERB = /(ారా|ేరా|ందా|ాయా|ేదా|ాడ�
 const UNFINISHED_VERB = /^(జరిగి|వెళ్ళి|వెళ్లి|వచ్చి|చేసి|చూసి|తిని|తీసి|ఇచ్చి|ఉండి|అని)$|(ుకుని|ుకొని)$/u;
 
 /**
- * Telugu that no one would say, whatever it is about. Seen in testing and called wrong by a family member:
+ * Telugu that no one would say, whatever it is about. Seen in testing and called wrong by a Telugu listener:
  * "ఆ లాంతరు ఎలా ఉందా?" (a question word with a yes/no verb) and "బడికి ఏ వేసుకుని వెళ్ళేవారు?" (ఏ with no noun).
  */
 export function isBrokenTelugu(te: string, elder: Elder): boolean {
@@ -105,6 +106,14 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   if (/(ారో|ిందో|ేదో|ాడో|ాయో)$/u.test(last)) return true; // "ఎక్కడ పనిచేశారో?" stops half way
   // "ఏమైనా గుర్తుంది?" needs గుర్తుందా.
   return tokens.some((t) => /ైనా$/u.test(t)) && !tokens.some((t) => ASKING.test(t)) && /(ంది|ారు|ాయి)$/u.test(last);
+}
+
+/** "Who watered the jasmine?" right after "I watered it": the verb of the question is one she just used about herself. */
+function asksWhoWasTold(tokens: string[], heard: string[]): boolean {
+  if (!tokens.includes("ఎవరు")) return false;
+  const stem = (t: string, ending: RegExp) => (ending.test(t) ? skeleton(roughRoman(t.replace(ending, ""))) : "");
+  const asked = stem(tokens.at(-1) ?? "", /(ారు|ేవారు)$/u);
+  return asked.length > 0 && heard.some((t) => stem(t, /(ాను|ేదాన్ని|ేవాడిని)$/u) === asked);
 }
 
 /** The English must ask the same thing. Seen in testing: "ఎలా వేసుకుని వెళ్ళేవారు?" (how) given as "What did you wear?". */
@@ -338,6 +347,7 @@ export function openQuestion(elder: Elder, turn: number): { te: string; roman: s
 }
 
 const REASON_TEXT: Record<VerdictFailure, string> = {
+  who_told: "they just said they did it themselves",
   not_a_question: "it is not a question",
   length: "it is too long; use three to six words",
   informal: "it is informal; use మీరు and respectful verb forms",

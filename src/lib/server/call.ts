@@ -6,6 +6,7 @@ import type { Elder } from "./checks/question";
 import { config } from "./config";
 import { AppError } from "./errors";
 import { respond } from "./listen";
+import { letterReading } from "./roman";
 import { chatJson, speak, transcribeClip } from "./sarvam";
 import { sameSecret } from "./story/tokens";
 import { hasTelugu, letters, similar } from "./text/telugu";
@@ -90,7 +91,7 @@ export async function say(input: SayInput): Promise<CallSayResponse> {
     : input.audio
       ? (await transcribeClip(input.audio.bytes, input.audio.mime, input.audio.durationMs)).text.slice(0, 400)
       : "";
-  if (!heardTe.trim()) return { heardTe: "", reply: null };
+  if (!heardTe.trim()) return { heardTe: "", heardRoman: "", reply: null };
   const calls = input.history.map((l) => `${l.who === "her" ? "అమ్మమ్మ" : "Grandchild"}: ${l.te}`).join("\n");
   const hint = !input.say && input.suggested
     ? `\n(They speak with an accent and speech recognition slips. They were probably trying to say: ${input.suggested}. If what was heard is close to that, answer that. If it is clearly something else, answer what was heard.)`
@@ -114,7 +115,7 @@ export async function say(input: SayInput): Promise<CallSayResponse> {
   let te = await ask(0.5);
   if (flawed(te, input.history)) te = await ask(0.8).then((again) => (flawed(again, input.history) ? te : again), () => te);
   if (!hasTelugu(te)) throw new AppError("upstream", "She did not catch that. Please try again.");
-  return { heardTe, reply: ticketed(te) };
+  return { heardTe, heardRoman: letterReading(heardTe, AMMAMMA), reply: { ...ticketed(te), roman: letterReading(te, AMMAMMA) } };
 }
 
 /** Whole sentences only, and never more than can be voiced and shown. */

@@ -94,7 +94,7 @@ export function useCall() {
     history.current = [{ who: "her", te: her.te }];
     recent.current = [her.en];
     asked.current = [];
-    dispatch({ type: "call", line: { te: her.te, en: her.en, support: OK }, suggestion });
+    dispatch({ type: "call", line: { te: her.te, roman: her.roman, en: her.en, support: OK }, suggestion });
     speakHer(her.audioUrl, null);
     void loadEnvelope(her.audioUrl).then((env) => {
       if (envelope.current === null) envelope.current = env;
@@ -114,7 +114,7 @@ export function useCall() {
         const reply = r.reply;
         history.current.push({ who: "you", te: r.heardTe }, { who: "her", te: reply.te });
         asked.current.push(r.heardTe.slice(0, 300));
-        dispatch({ type: "reply", heard: r.heardTe, reply, closing: last });
+        dispatch({ type: "reply", heard: "say" in input ? (state.suggestion?.roman ?? r.heardRoman) : r.heardRoman, reply, closing: last });
 
         void callNext(reply, recent.current, asked.current).then(
           (n) => {

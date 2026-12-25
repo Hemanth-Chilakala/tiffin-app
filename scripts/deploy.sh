@@ -34,9 +34,12 @@ link_modules
   cd "$WORK"
   export NEXT_TELEMETRY_DISABLED=1
   npx next typegen
-  npx tsc --noEmit
-  npx vitest run
+  npx tsc --noEmit & types=$!
+  npx vitest run & tests=$!
+  wait "$types"; wait "$tests"
   npx next build
+  # Read by path at run time, so the build can leave it out without an error; voice notes then never start.
+  test -f .next/standalone/node_modules/@google-cloud/tasks/build/protos/protos.json
   # Lists the exact upload with gcloud's own code and stops if anything private is in it.
   CLOUDSDK_LIB="$(gcloud info --format='value(installation.sdk_root)')/lib" \
     "$(gcloud info --format='value(basic.python_location)')" -I infra/list-upload.py | tail -2

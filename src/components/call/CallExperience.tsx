@@ -88,11 +88,11 @@ export function CallExperience() {
 
           {screen === "hear" ? (
             <>
-              <p className={`big ${line.en ? "" : "te"}`} data-size={captionSize(line.en ?? line.te)} lang={line.en ? undefined : "te"} ref={heading} tabIndex={-1}>
-                {line.en ?? line.te}
+              <p className="big" data-size={captionSize(line.en ?? line.roman)} ref={heading} tabIndex={-1}>
+                {line.en ?? line.roman}
               </p>
-              <p className={`mid te ${styles.waiting}`} lang={line.en ? "te" : undefined}>
-                {line.en ? line.te : state.settled ? "The meaning did not come through this time." : "Working out what she means"}
+              <p className={`mid ${styles.waiting}`}>
+                {line.en ? line.roman : state.settled ? "The meaning did not come through this time." : "Working out what she means"}
               </p>
               {state.heard ? <p className={`sm ${styles.heard}`}>You said: {state.heard}</p> : null}
               {line.en && line.support.status === "listen" ? <p className={`sm ${styles.doubt}`}>This meaning may be wrong. Trust her voice over these words.</p> : null}

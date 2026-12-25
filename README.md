@@ -2,28 +2,124 @@
 
 **Every call home starts with "Tinnava?" Too many end there.**
 
-"Tinnava?" is Telugu for "Have you eaten?" It is how many of our grandparents say
-they are thinking of us. Then the call goes quiet. They speak Telugu, we half
-understand it, and nobody knows what to say next.
+"Tinnava?" is Telugu for "Have you eaten?" It is how many of our grandparents say they are thinking of us. Then the
+call goes quiet. They speak Telugu, we half understand it, and nobody knows what to say next.
 
-Tiffin helps you keep that conversation going. It does not talk for you. It helps
-you talk.
+Tiffin helps you keep that conversation going. **It does not talk for you. It helps you talk.**
+
+### [Call Ammamma now](https://tiffin-516836776248.asia-south1.run.app/call)
+
+No sign-up, no Telugu keyboard, nobody to disturb. She is a made-up grandmother, but the call is live: she hears your
+Telugu, answers in her own voice, and Tiffin helps you ask her the next question.
+
+![The practice call, from her words to your question](docs/call.png)
+
+## Three gaps, three answers
 
 | The gap between us | What Tiffin does |
 | --- | --- |
 | I don't fully understand them | Shows what they said in English, and tells you when it is not sure |
-| I don't know what to ask | Suggests a question based on what they just said |
+| I don't know what to ask | Suggests one question that follows from what they just said |
 | I can't say it properly | Writes the Telugu in English letters, reads it out slowly, and lets you practise |
 
-It works in two places:
+It is for people who grew up hearing Telugu and never learned to read it. So nothing important is ever shown only in
+Telugu script.
 
-- **During a call.** Hold the button while they speak, let go, and get one question to ask back.
-- **Between calls.** They send a voice note. You hear it in their own voice, with the meaning, and get questions for the next call.
+## Three ways to use it
 
-Try it: https://tiffin-516836776248.asia-south1.run.app
+| | | |
+| --- | --- | --- |
+| [**Practise**](https://tiffin-516836776248.asia-south1.run.app/call) | before the call | Talk to a made-up Ammamma until asking feels easy. |
+| [**Use it on a real call**](https://tiffin-516836776248.asia-south1.run.app/listen) | during the call | Put the call on speaker and open Tiffin on a second device. Hold the button while they talk, let go, and get one question to ask back. |
+| [**Send a voice note**](https://tiffin-516836776248.asia-south1.run.app/start) | between calls | They record a story from one link, with nothing to install. You hear it in their own voice, line by line with the meaning, and get two questions for the next call. |
 
-Tiffin works in Telugu and English today.
+## What happens when you let go of the button
 
-Built for the Sarvam Year-End Hackathon, in the Call Family More track.
+```mermaid
+flowchart LR
+  A["Her words<br/>(a few seconds)"] --> B["Saaras v4<br/>speech to text"]
+  B --> C["Sarvam 105B<br/>meaning in English"]
+  B --> D["Sarvam 105B<br/>three possible questions"]
+  C --> E["Code + Prism<br/>is the meaning right?"]
+  D --> F["Code + Prism<br/>is the question right?"]
+  E --> G["Meaning, or<br/>'listen again'"]
+  F --> H["One question,<br/>in English letters"]
+  H --> I["Bulbul v4 Flash<br/>says it slowly"]
+```
 
-Status: in development, 25 to 29 December 2026.
+The models write. **Code and Prism decide what you see.** A wrong question to a grandparent is worse than no
+question, so every suggestion must get past these first:
+
+- **Respect.** Only the respectful forms used with elders. Anything informal is thrown away.
+- **Her own words.** The detail it asks about must be in what she said, not in what the model imagined.
+- **Nothing assumed.** "How did he get out of the well?" is blocked if she only said that he fell in.
+- **Not already answered**, and not already asked in this call.
+- **Loss.** If someone has died, Tiffin never asks why, when or how. It asks what they were like.
+- **Real Telugu.** Broken grammar is blocked, and the English must ask the same thing as the Telugu.
+
+If none of the three survive, the model gets one more try with the reasons. If that fails too, Tiffin offers a simple
+question written by hand.
+
+The meaning is checked in the same way. Numbers and names are compared by code, then Prism is asked separately
+whether anything was added, changed or missed. When it is not sure, Tiffin says so and asks you to listen again.
+
+## Sarvam models used
+
+| Model | Where |
+| --- | --- |
+| **Saaras v4** | Hears elders, learners and the practice call. Batch jobs with word times for voice notes. |
+| **Sarvam 105B** | Ammamma's replies, the English meaning, the questions, and voice note translation. |
+| **Sarvam Prism** | Checks every meaning and every question, and decides whether your practice attempt asked the right thing. |
+| **Bulbul v4 Flash** | Ammamma's voice, and the slow reading of each question. |
+| **Transliteration** | Backup reading in English letters when the main one fails its check. |
+
+All calls go through one place: [`src/lib/server/sarvam`](src/lib/server/sarvam). Every paid call reserves its worst-case
+price first, so a public link can never spend past its limit.
+
+## Does it work?
+
+Measured on 25 December, on 12 short Telugu sentences, as clean audio and again as a phone call heard on speaker.
+
+| | Clean | Phone, quiet room | Phone, noisy room |
+| --- | --- | --- | --- |
+| Facts kept in the English meaning | 44 of 45 | 45 of 45 | 45 of 45 |
+| Numbers heard correctly | 7 of 7 | 7 of 7 | 7 of 7 |
+| Sentences where a word was misheard | 1 of 12 | 1 of 12 | 2 of 12 |
+| Questions that were respectful, short and about her words | 12 of 12 | 10 of 12 | 12 of 12 |
+
+We also planted 24 mistakes in translations. The check caught all 24, and flagged none of the 12 correct ones.
+
+**What these numbers are not.** The voice is synthetic, the set is small, and we tuned Tiffin on these sentences. No
+real grandparent has been recorded or tested yet, and a real, older voice will be harder. The method, the raw results
+and every failure are in [`eval/`](eval/README.md).
+
+## Privacy
+
+- On a real call, nothing is heard unless you hold the button, and Tiffin asks you to tell the other person first.
+- We do not save live clips or practice calls. A voice note is processed only after the person who recorded it presses
+  send, and you can delete it.
+- Audio is sent to Sarvam to be processed, and Sarvam may keep it for some time. Every page that records says so.
+- Tiffin never copies anyone's real voice. Elders are always heard as themselves.
+
+## What it cannot do yet
+
+- Telugu and English only.
+- It has not been tested with real elders, or on many different phones.
+- It can still mishear. That is why their own voice is always the thing to trust.
+
+## Run it yourself
+
+You need Node 24 and a Sarvam API key.
+
+```sh
+npm ci
+cp .env.example .env     # add your key; everything else can stay as it is
+npm run dev              # http://localhost:3000, data stays in .data/ on your machine
+npm test                 # no key needed
+```
+
+Next.js on Cloud Run, with Firestore, Cloud Storage and Cloud Tasks for voice notes. Setup is in [`infra/`](infra/README.md).
+
+---
+
+Built for the Sarvam Year-End Hackathon, 25 to 29 December 2026, in the Call Family More track.

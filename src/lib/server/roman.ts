@@ -106,7 +106,8 @@ export function roughReading(te: string, elder: Elder): string {
     const bare = token.replace(/[,.!?;:]+$/u, "");
     const trailing = token.slice(bare.length);
     if (bare.replace(/(ా|గారు|గారూ)$/u, "") === own) return elder.roman + trailing;
-    return roughRoman(bare) + trailing;
+    // For a reader ఓ is "o" (rojulu) and ఊ is "oo" (ooru), as in every other reading here.
+    return roughRoman(bare).replace(/oo/g, "o").replace(/uu/g, "oo") + trailing;
   });
   const text = parts.join(" ");
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -254,6 +255,11 @@ function tellOldFromSong(roman: string, te: string): string {
 function sayWhich(eased: string, te: string): string {
   if (!words(te).includes("ఏ")) return eased;
   return eased.replace(/(^|\s)(e|ee|ae|ay)(?=\s)/i, (_, gap: string, w: string) => gap + (w[0] === w[0]!.toUpperCase() ? "Ye" : "ye"));
+}
+
+/** A whole line read letter by letter, for following along. It needs no model, so it is never late and never invents a word. */
+export function letterReading(te: string, elder: Elder): string {
+  return forSaying(roughReading(te, elder), te, elder).replace(/([.!?]\s+)([a-z])/g, (_, gap: string, ch: string) => gap + ch.toUpperCase());
 }
 
 /**

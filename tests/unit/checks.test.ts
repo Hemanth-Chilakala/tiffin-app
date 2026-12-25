@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { codeReasons, numbersMatch, unmatchedNames } from "../../src/lib/server/checks/meaning";
 import { guardQuestion, isBrokenTelugu, openQuestion, pickPlainer, pickQuestion, rejectionNotes } from "../../src/lib/server/checks/question";
 import { codeVerdict } from "../../src/lib/server/practice";
-import { addressed, chooseRoman, isSaneRoman, lengthenVowels, plainLetters, readingPasses, restoreAddressEn, roughReading, setOffAddress } from "../../src/lib/server/roman";
+import { addressed, chooseRoman, isSaneRoman, lengthenVowels, letterReading, plainLetters, readingPasses, restoreAddressEn, roughReading, setOffAddress } from "../../src/lib/server/roman";
 import { buildSegments } from "../../src/lib/server/story/segments";
 import { englishNumbers, teluguNumbers } from "../../src/lib/server/text/numbers";
 
@@ -242,6 +242,16 @@ describe("question guards", () => {
 
 describe("roman reading", () => {
   const te = "అమ్మమ్మ, ఆ సైకిల్ ఎలా ఉండేది?";
+
+  it("does not ask who did what she just said she did herself", () => {
+    const c = { te: "మల్లె చెట్టుకి ఎవరు నీళ్ళు పోశారు?", roman: "", en: "Who watered the jasmine tree?", detail: "మల్లె చెట్టుకి" };
+    expect(guardQuestion(c, "పొద్దున్నే మల్లె చెట్టుకి నీళ్ళు పోశాను.", elder)).toContain("who_told");
+    expect(guardQuestion(c, "పొద్దున్నే మల్లె చెట్టుకి నీళ్ళు పోశారు.", elder)).not.toContain("who_told");
+  });
+
+  it("reads a whole line letter by letter, for people who cannot read the script", () => {
+    expect(letterReading("ఇంటి ముందు నాటారు కన్నా. ఇప్పుడు అక్కడ కూర్చోవాలని ఉంది.", elder)).toBe("Inti mundu naataaru kannaa. Ippudu akkada koorchovaalani undi.");
+  });
 
   it("writes long vowels where the Telugu has them, and leaves the family's own word alone", () => {
     expect(lengthenVowels("Ammamma, mokalu noppi enduku vachindi?", "అమ్మమ్మ, మోకాలు నొప్పి ఎందుకు వచ్చింది?", "Ammamma")).toBe("Ammamma, mokaalu noppi enduku vachindi?");

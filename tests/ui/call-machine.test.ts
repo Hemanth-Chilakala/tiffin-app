@@ -5,8 +5,8 @@ import { callReducer, initialCall, type CallEvent, type CallState } from "../../
 const OK = { status: "ok" as const, reasons: [] };
 const suggestion = { te: "ఎందుకు?", roman: "Enduku?", en: "Why?", ticket: "t" };
 const run = (events: CallEvent[], from: CallState = initialCall) => events.reduce(callReducer, from);
-const call: CallEvent = { type: "call", line: { te: "తిన్నావా?", en: "Eaten?", support: OK }, suggestion };
-const reply = (te: string, closing = false): CallEvent => ({ type: "reply", heard: "x", reply: { te, ticket: "t" }, closing });
+const call: CallEvent = { type: "call", line: { te: "తిన్నావా?", roman: "Tinnaavaa?", en: "Eaten?", support: OK }, suggestion };
+const reply = (te: string, closing = false): CallEvent => ({ type: "reply", heard: "x", reply: { te, roman: te, ticket: "t" }, closing });
 const next = (te: string): CallEvent => ({ type: "next", for: te, en: "meaning", support: OK, suggestion });
 
 describe("practice call steps", () => {

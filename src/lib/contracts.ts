@@ -126,8 +126,10 @@ export const Ticketed = z.object({ te: z.string().min(1).max(400), ticket: z.str
 /** POST /api/call/say  multipart: audio (at most 15 s) or say (Ticketed), history (CallLine[], at most 20), suggested?, last? */
 export const CallSayResponse = z.object({
   heardTe: z.string(),
+  /** Both sides also in English letters: the people this is for understand Telugu but often cannot read it. */
+  heardRoman: z.string(),
   /** Null when nothing could be made out, so she has nothing to answer. */
-  reply: Ticketed.nullable(),
+  reply: Ticketed.extend({ roman: z.string() }).nullable(),
 });
 
 /** POST /api/call/next  { line: Ticketed, recent: string[] }  what she said, in English, and one thing to ask next */
