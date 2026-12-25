@@ -7,7 +7,7 @@ import { englishNumbers, missingNumbers, teluguNumbers } from "../server/text/nu
 export function checkNumbers(te: string, en: string) {
   const inTelugu = teluguNumbers(te);
   const inEnglish = englishNumbers(en);
-  const leftOut = missingNumbers(inTelugu, inEnglish);
-  const added = missingNumbers(inEnglish, inTelugu);
+  const leftOut = missingNumbers(inTelugu, inEnglish, en);
+  const added = missingNumbers(inEnglish, inTelugu, te);
   return { inTelugu, inEnglish, leftOut, added, flagged: leftOut.length > 0 || added.length > 0 };
 }

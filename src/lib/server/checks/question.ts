@@ -48,10 +48,10 @@ export function guardQuestion(c: Candidate, heardTe: string, elder: Elder): Guar
   if (tokens.some(isInformal)) failures.push("informal");
   if (!addressIsRight(c.te, words(heardTe), elder)) failures.push("address");
   if (PRAISE_TE.some((p) => c.te.includes(p)) || PRAISE_EN.test(c.en)) failures.push("praise");
-  if (missingNumbers(teluguNumbers(c.te), teluguNumbers(heardTe)).length > 0) failures.push("number");
+  if (missingNumbers(teluguNumbers(c.te), teluguNumbers(heardTe), heardTe).length > 0) failures.push("number");
   const qNumbers = teluguNumbers(c.te);
   const enNumbers = englishNumbers(c.en);
-  if (missingNumbers(qNumbers, enNumbers).length > 0 || missingNumbers(enNumbers, qNumbers).length > 0) failures.push("number");
+  if (missingNumbers(qNumbers, enNumbers, c.en).length > 0 || missingNumbers(enNumbers, qNumbers, c.te).length > 0) failures.push("number");
   if (!isAnchored(c, heardTe)) failures.push("not_anchored");
   // The elder's "I fell" copied into the grandchild's mouth: "how did I fall?".
   // Plural too: her "మేమంతా ... ఉన్నాం" copied as "ఏం చేశాం?" ("what did we do?").

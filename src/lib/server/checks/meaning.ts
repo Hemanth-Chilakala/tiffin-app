@@ -9,7 +9,7 @@ type Reason = Support["reasons"][number];
 export function numbersMatch(te: string, en: string): boolean {
   const t = teluguNumbers(te);
   const e = englishNumbers(en);
-  return missingNumbers(t, e).length === 0 && missingNumbers(e, t).length === 0;
+  return missingNumbers(t, e, en).length === 0 && missingNumbers(e, t, te).length === 0;
 }
 
 /** Capitalised words that are not names, or that the reader already knows. */

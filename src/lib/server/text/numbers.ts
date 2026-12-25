@@ -197,8 +197,12 @@ function addDigits(acc: Accumulator, digits: number[]): void {
   }
 }
 
-/** Values present in `from` but absent from `to`. */
-export function missingNumbers(from: number[], to: number[]): number[] {
+/** "Both" can stand for a two on the other side ("ఇద్దరం" as "both of us"), but never asks for one itself. */
+const BOTH = /\bboth\b|ఇద్దరూ|ఇద్దరమూ|రెండూ/iu;
+
+/** Values present in `from` but absent from `to`. `toText` is the wording `to` was read from. */
+export function missingNumbers(from: number[], to: number[], toText = ""): number[] {
   const pool = new Set(to);
+  if (BOTH.test(toText)) pool.add(2);
   return [...new Set(from)].filter((v) => !pool.has(v));
 }

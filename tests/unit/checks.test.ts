@@ -25,6 +25,15 @@ describe("numbers", () => {
   });
 });
 
+describe("both", () => {
+  it("stands for a two, never asks for one, and hides no other number", () => {
+    expect(numbersMatch("ఇద్దరం కలిసి స్కూల్ కి వెళ్ళేవాళ్ళం.", "Both of us went to school together.")).toBe(true);
+    expect(numbersMatch("ఇద్దరూ వచ్చారు.", "The two of them came.")).toBe(true);
+    expect(numbersMatch("అమ్మా నాన్నా వచ్చారు.", "Both my parents came.")).toBe(true);
+    expect(numbersMatch("ముగ్గురం వెళ్ళాం.", "Both of us went.")).toBe(false);
+  });
+});
+
 describe("Telugu number words with endings", () => {
   it("reads ordinals, ages, times, compounds and people", () => {
     expect(teluguNumbers("అది కూడా ఐదో తరగతి వరకే.")).toEqual([5]);
