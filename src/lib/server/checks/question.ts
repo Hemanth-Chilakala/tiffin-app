@@ -312,6 +312,21 @@ export function pickPlainer(verdicts: CandidateVerdict[]): Candidate | null {
   return soft[0]?.candidate ?? null;
 }
 
+/** Someone is no longer alive, or may not be. */
+const LOSS = /(చనిపో|మరణి|కన్నుమూ|కాలం చేశ|దేవుడి దగ్గర|దేవుడి దగ్గిర|స్వర్గస్తు|స్వర్గంలో|ఇప్పుడు లేరు|ఇప్పుడు లేదు|ఇక లేరు|ఆయన లేరు|ఆవిడ లేరు|లేరు కదా)/u;
+
+/** After news of a loss, nothing about why, how or when. Seen in testing: "ఆయన ఇప్పుడు ఎందుకు లేరు?" ("why is he not here?"). */
+export function isKind(te: string, heardTe: string): boolean {
+  if (LOSS.test(te) || /(చనిపో|మరణ)/u.test(te)) return false;
+  return !LOSS.test(heardTe) || !/(ఎందుకు|ఎప్పుడు|వయసు|జబ్బు|ఆరోగ్యం|లేరు)/u.test(te);
+}
+
+/** For someone who has gone, "what were they like?" rather than "how did you feel then?". */
+export function aboutThem(heardTe: string, elder: Elder): { te: string; roman: string; en: string } | null {
+  if (!LOSS.test(heardTe)) return null;
+  return { te: `${elder.te}, వారు ఎలా ఉండేవారు?`, roman: `${elder.roman}, vaaru elaa undevaaru?`, en: `${elder.roman}, what were they like?` };
+}
+
 /**
  * Written by hand for the turns where no suggestion is good enough: true after anything an elder remembers, and
  * better than asking what they just said. Two of them, so two such turns in a row do not repeat.

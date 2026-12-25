@@ -69,6 +69,9 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
                 </svg>
                 <b>Hear {name}</b>
               </button>
+              <Link className="txt" href="/call">
+                Or call her yourself, live
+              </Link>
             </>
           ) : null}
 
@@ -112,12 +115,12 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
                 <br />
                 {d.next.en}
               </p>
-              <Link className="tier go" href="/listen" style={{ ["--c" as string]: "var(--pink)" }}>
-                <b>Try it on a call</b>
+              <Link className="tier go" href="/call" style={{ ["--c" as string]: "var(--pink)" }}>
+                <b>Call her yourself</b>
               </Link>
               <div className={styles.links}>
-                <Link className="txt" href="/start">
-                  Ask for a voice note
+                <Link className="txt" href="/listen">
+                  Use it on a real call
                 </Link>
                 {d.other ? (
                   <button type="button" className="txt" onClick={d.tryOther}>

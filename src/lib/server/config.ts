@@ -11,13 +11,17 @@ export function config() {
     killSwitch: env.SPEND_KILL_SWITCH === "true",
     /** Who is spending, recorded on each ledger entry: "app", or an agent's letter in scripts. */
     actor: env.SPEND_ACTOR || "app",
-    inviteCodes: (env.INVITE_CODES ?? "").split(",").map((c) => c.trim()).filter(Boolean),
     sarvamBaseUrl: env.SARVAM_BASE_URL || "https://api.sarvam.ai",
     limits: {
       listenPerVisitorPerHour: numberOr(env.LIMIT_LISTEN_PER_VISITOR_HOUR, 60),
       listenPerDay: numberOr(env.LIMIT_LISTEN_PER_DAY, 600),
       practicePerVisitorPerHour: numberOr(env.LIMIT_PRACTICE_PER_VISITOR_HOUR, 40),
       practicePerDay: numberOr(env.LIMIT_PRACTICE_PER_DAY, 1500),
+      callPerVisitorPerHour: numberOr(env.LIMIT_CALL_PER_VISITOR_HOUR, 60),
+      callPerDay: numberOr(env.LIMIT_CALL_PER_DAY, 1000),
+      /** One story is one recording of up to 3 minutes, a few credits at most. */
+      storiesPerVisitorPerDay: numberOr(env.LIMIT_STORIES_PER_VISITOR_DAY, 6),
+      storiesPerDay: numberOr(env.LIMIT_STORIES_PER_DAY, 40),
       liveConcurrent: numberOr(env.LIMIT_LIVE_CONCURRENT, 6),
     },
     cloud: {

@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inspectAudio } from "../../src/lib/server/audio-info";
 import { takeLimits, visitorId } from "../../src/lib/server/rate-limit";
 import { verifyTasksToken } from "../../src/lib/server/story/identity";
-import { hashToken, isInvited, matchesHash, roleFor } from "../../src/lib/server/story/tokens";
+import { hashToken, matchesHash, roleFor } from "../../src/lib/server/story/tokens";
 import { silentWav } from "./fake-sarvam";
 import { jsonResponse, useTempData } from "./helpers";
 
 describe("tokens", () => {
-  beforeEach(() => useTempData({ INVITE_CODES: "alpha, beta" }));
+  beforeEach(() => useTempData());
 
   it("matches only the right token against its hash", () => {
     const hash = hashToken("secret-token");
@@ -26,13 +26,6 @@ describe("tokens", () => {
     expect(roleFor("r", record)).toBe("record");
     expect(roleFor("x", record)).toBeNull();
     expect(roleFor(null, record)).toBeNull();
-  });
-
-  it("checks invite codes", () => {
-    expect(isInvited("alpha")).toBe(true);
-    expect(isInvited("beta")).toBe(true);
-    expect(isInvited("gamma")).toBe(false);
-    expect(isInvited("")).toBe(false);
   });
 });
 

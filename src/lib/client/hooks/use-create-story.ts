@@ -1,8 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Story } from "../../contracts";
-import { ApiError, createStory, describeFailure } from "../api";
+import { approve, createStory, describeFailure, putAudio } from "../api";
 import { recordLink, savedStories, saveStory, storyLink, type SavedStory } from "../links";
 
 type Elder = Story["elder"];
@@ -11,11 +12,15 @@ export type CreatedStory = { storyId: string; ownerToken: string; recordToken: s
 /** Telugu here needs a fluent check. The WhatsApp message that carries her recording link. */
 export const elderMessage = (elder: Elder, link: string) => `${elder.te}, మీకు గుర్తున్న కథ ఒకటి రికార్డ్ చేసి పంపండి. ఒక్క బటన్ నొక్కితే చాలు.\n${link}`;
 
+/** The made-up story of the demo, for seeing the whole thing work without a recording of your own. */
+const SAMPLE = { elder: { te: "అమ్మమ్మ", roman: "Ammamma" }, audioUrl: "/demo/story.mp3" };
+
 /**
- * Starting a private story with an invite code. On success the owner token is saved in this browser,
+ * Starting a private story. On success the owner token is saved in this browser,
  * and the two links are ready: hers (records and approves only) and yours (reads and deletes).
  */
 export function useCreateStory() {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedStory | null>(null);
@@ -27,21 +32,40 @@ export function useCreateStory() {
     setMine(savedStories());
   }, []);
 
-  const create = async (inviteCode: string, elder: Elder) => {
-    if (!inviteCode.trim()) return;
+  const run = async (work: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await createStory({ inviteCode: inviteCode.trim(), elder });
-      saveStory({ id: res.storyId, ownerToken: res.ownerToken, elder, savedAt: new Date().toISOString() });
-      setCreated({ ...res, elder });
+      await work();
     } catch (err) {
-      if (err instanceof ApiError && (err.code === "unauthorised" || err.code === "bad_request")) setError("That invite code did not work. Check it and try again.");
-      else setError(describeFailure(err).message);
+      setError(describeFailure(err).message);
     } finally {
       setBusy(false);
     }
   };
+
+  const start = async (elder: Elder) => {
+    const res = await createStory({ elder });
+    saveStory({ id: res.storyId, ownerToken: res.ownerToken, elder, savedAt: new Date().toISOString() });
+    return res;
+  };
+
+  const create = (elder: Elder) =>
+    run(async () => {
+      setCreated({ ...(await start(elder)), elder });
+    });
+
+  /** Sends the demo recording through the same steps as a real one, then opens its page. */
+  const createSample = () =>
+    run(async () => {
+      const recording = await fetch(SAMPLE.audioUrl);
+      if (!recording.ok) throw new Error("sample missing");
+      const { storyId, ownerToken } = await start(SAMPLE.elder);
+      await putAudio(storyId, ownerToken, await recording.blob());
+      await approve(storyId, ownerToken);
+      router.push(`/story/${encodeURIComponent(storyId)}#${ownerToken}`);
+    });
 
   const elderUrl = created ? recordLink(origin, created.storyId, created.recordToken) : null;
   return {
@@ -51,6 +75,7 @@ export function useCreateStory() {
     /** Stories this browser has an owner token for. */
     mine,
     create,
+    createSample,
     elderUrl,
     ownerUrl: created ? storyLink(origin, created.storyId, created.ownerToken) : null,
     /** Same-site path to the story page, token after #. */

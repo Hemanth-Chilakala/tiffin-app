@@ -1,0 +1,36 @@
+.hang {
+  position: absolute;
+  right: var(--edge);
+  top: 18px;
+  z-index: 5;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.heard {
+  margin-top: 0.9rem;
+  max-width: 34rem;
+  opacity: 0.92;
+}
+
+.doubt {
+  margin-top: 0.8rem;
+  max-width: 34rem;
+}
+
+/* Her Telugu fills the space until the meaning arrives, so the words never jump far. */
+.waiting {
+  min-height: 1.4em;
+}
+
+.notice {
+  margin-top: 22px;
+  max-width: 34rem;
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .notice {
+    margin-top: 16px;
+    font-size: 0.9375rem;
+  }
+}

@@ -5,15 +5,14 @@ import { checkAudio } from "../http";
 import { enqueueStory } from "./queue";
 import { isStoryId, toPublic, type StoryRecord } from "./record";
 import { getStore, type Blob } from "./store";
-import { hashToken, isInvited, newStoryId, newToken, roleFor, type Role } from "./tokens";
+import { hashToken, newStoryId, newToken, roleFor, type Role } from "./tokens";
 
 export const STORY_MAX_BYTES = 24 * 1024 * 1024;
 export const STORY_MAX_MS = 3 * 60 * 1000;
 
 const BEFORE_APPROVAL: Story["status"][] = ["awaiting_audio", "awaiting_approval"];
 
-export async function createStory(inviteCode: string, elder: Story["elder"]): Promise<z.infer<typeof CreateStoryResponse>> {
-  if (!isInvited(inviteCode)) throw new AppError("unauthorised", "That invitation code is not valid.");
+export async function createStory(elder: Story["elder"]): Promise<z.infer<typeof CreateStoryResponse>> {
   const ownerToken = newToken();
   const recordToken = newToken();
   const now = new Date().toISOString();

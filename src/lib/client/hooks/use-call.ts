@@ -1,0 +1,230 @@
+"use client";
+
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { CALL_OPENING } from "../../../content/call";
+import type { CallLine, CallVoiceResponse, Ticketed } from "../../contracts";
+import { callNext, callSay, callVoice, describeFailure, getStatus } from "../api";
+import { callReducer, initialCall, MAX_TURNS, SAY_LIMIT_MS } from "../call-machine";
+import { ClipRecorder, MicError, openMic, SILENCE_PEAK, stopStream } from "../capture";
+import { envelopeAt, loadEnvelope, type Envelope } from "../envelope";
+import { useFrame } from "../frame-loop";
+import { useAudio } from "../use-audio";
+
+const OK = { status: "ok" as const, reasons: [] };
+
+function blobUrl(v: CallVoiceResponse): string {
+  const bytes = Uint8Array.from(atob(v.audio), (c) => c.charCodeAt(0));
+  return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+}
+
+/**
+ * A live call with the made-up Ammamma, with no markup. She answers what you really said; while she talks,
+ * the same pipeline as a real call works out the meaning and the next question.
+ */
+export function useCall() {
+  const [state, dispatch] = useReducer(callReducer, initialCall);
+  const [live, setLive] = useState<boolean | null>(null);
+  const [slowBusy, setSlowBusy] = useState(false);
+  const audio = useAudio();
+  const history = useRef<CallLine[]>([]);
+  const recent = useRef<string[]>([]);
+  const asked = useRef<string[]>([]);
+  const envelope = useRef<Envelope | null>(null);
+  const speaking = useRef(false);
+  const levelRef = useRef(0);
+  const stream = useRef<MediaStream | null>(null);
+  const recorder = useRef<ClipRecorder | null>(null);
+  const timer = useRef<number | null>(null);
+  const holding = useRef(false);
+  const opening = useRef(false);
+  const urls = useRef<string[]>([]);
+  const slow = useRef<{ te: string; url: string } | null>(null);
+  /** Grows with every call and hang-up, so an answer to an earlier call is dropped. */
+  const session = useRef(0);
+
+  useEffect(() => {
+    getStatus().then((s) => setLive(s.live), () => setLive(false));
+  }, []);
+
+  const closeMic = useCallback(() => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+    recorder.current?.dispose();
+    recorder.current = null;
+    stopStream(stream.current);
+    stream.current = null;
+  }, []);
+  useEffect(
+    () => () => {
+      session.current++;
+      closeMic();
+      urls.current.forEach((u) => URL.revokeObjectURL(u));
+    },
+    [closeMic],
+  );
+
+  useFrame(() => {
+    levelRef.current = speaking.current && audio.status === "playing" ? envelopeAt(envelope.current, audio.currentMs()) : 0;
+  }, state.phase === "her");
+
+  // Her voice failed or the browser refused to start it: leave time to read, then go on.
+  useEffect(() => {
+    if (state.phase !== "her" || state.spoken || (audio.status !== "error" && audio.status !== "blocked")) return;
+    const t = window.setTimeout(() => dispatch({ type: "spoken" }), 3500);
+    return () => window.clearTimeout(t);
+  }, [state.phase, state.spoken, audio.status]);
+
+  const speakHer = useCallback(
+    (url: string, env: Envelope | null) => {
+      envelope.current = env;
+      speaking.current = true;
+      void audio.play(url, {
+        onEnd: () => {
+          speaking.current = false;
+          dispatch({ type: "spoken" });
+        },
+      });
+    },
+    [audio],
+  );
+
+  const start = useCallback(() => {
+    session.current++;
+    const { her, suggestion } = CALL_OPENING;
+    history.current = [{ who: "her", te: her.te }];
+    recent.current = [her.en];
+    asked.current = [];
+    dispatch({ type: "call", line: { te: her.te, en: her.en, support: OK }, suggestion });
+    speakHer(her.audioUrl, null);
+    void loadEnvelope(her.audioUrl).then((env) => {
+      if (envelope.current === null) envelope.current = env;
+    });
+  }, [speakHer]);
+
+  const turn = useCallback(
+    async (input: { audio: Blob } | { say: Ticketed }) => {
+      const mine = session.current;
+      const last = state.turns + 1 >= MAX_TURNS;
+      audio.stop();
+      dispatch({ type: "send" });
+      try {
+        const r = await callSay({ ...input, history: history.current.slice(-16), suggested: state.suggestion?.te ?? null, last });
+        if (session.current !== mine) return;
+        if (!r.reply) return dispatch({ type: "nothing_heard" });
+        const reply = r.reply;
+        history.current.push({ who: "you", te: r.heardTe }, { who: "her", te: reply.te });
+        asked.current.push(r.heardTe.slice(0, 300));
+        dispatch({ type: "reply", heard: r.heardTe, reply, closing: last });
+
+        void callNext(reply, recent.current, asked.current).then(
+          (n) => {
+            if (session.current !== mine) return;
+            if (n.heardEn) recent.current.push(n.heardEn);
+            dispatch({ type: "next", for: reply.te, en: n.heardEn, support: n.support, suggestion: n.question });
+          },
+          () => session.current === mine && dispatch({ type: "next", for: reply.te, en: null, support: OK, suggestion: null }),
+        );
+        try {
+          const v = await callVoice(reply, "her");
+          if (session.current !== mine) return;
+          const url = blobUrl(v);
+          urls.current.push(url);
+          speakHer(url, v.envelope);
+        } catch {
+          // Without her voice, the words stay up long enough to read.
+          window.setTimeout(() => session.current === mine && dispatch({ type: "spoken" }), 4500);
+        }
+      } catch (error) {
+        if (session.current === mine) dispatch({ type: "failed", message: describeFailure(error).message });
+      }
+    },
+    [audio, speakHer, state.suggestion, state.turns],
+  );
+
+  const stop = useCallback(async () => {
+    const rec = recorder.current;
+    if (!rec) return;
+    recorder.current = null;
+    dispatch({ type: "send" });
+    const { blob, durationMs } = await rec.stop();
+    const peak = rec.peak();
+    rec.dispose();
+    closeMic();
+    if (durationMs < 500 || (peak !== null && peak < SILENCE_PEAK)) return dispatch({ type: "nothing_heard" });
+    await turn({ audio: blob });
+  }, [closeMic, turn]);
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+
+  const press = useCallback(async () => {
+    holding.current = true;
+    if (opening.current || recorder.current) return;
+    opening.current = true;
+    audio.stop();
+    try {
+      const s = await openMic("default");
+      stream.current = s;
+      // Let go while the browser was asking for the microphone.
+      if (!holding.current) return closeMic();
+      const rec = new ClipRecorder(s);
+      recorder.current = rec;
+      rec.start();
+      dispatch({ type: "record" });
+      timer.current = window.setTimeout(() => void stopRef.current(), SAY_LIMIT_MS);
+    } catch (error) {
+      closeMic();
+      dispatch({ type: "record" });
+      const denied = error instanceof MicError && error.kind === "denied";
+      dispatch({ type: "failed", message: denied ? "The microphone is blocked. You can still press Say it for me." : "The microphone did not start. You can still press Say it for me." });
+    } finally {
+      opening.current = false;
+    }
+  }, [audio, closeMic]);
+
+  const release = useCallback(() => {
+    holding.current = false;
+    if (recorder.current) void stopRef.current();
+  }, []);
+
+  const hearSlowly = useCallback(async () => {
+    const s = state.suggestion;
+    if (!s || slowBusy) return;
+    if (slow.current?.te === s.te) return void audio.play(slow.current.url);
+    setSlowBusy(true);
+    try {
+      const v = await callVoice({ te: s.te, ticket: s.ticket }, "slow");
+      const url = blobUrl(v);
+      urls.current.push(url);
+      slow.current = { te: s.te, url };
+      void audio.play(url);
+    } catch {
+      // The words are on screen; hearing them is a help, not a step.
+    } finally {
+      setSlowBusy(false);
+    }
+  }, [audio, slowBusy, state.suggestion]);
+
+  return {
+    state,
+    /** Null until known. */
+    live,
+    levelRef,
+    /** The browser wants a tap before it will play her. */
+    voiceBlocked: state.phase === "her" && audio.status === "blocked",
+    resumeVoice: () => void audio.resume(),
+    slowBusy,
+    start,
+    press: () => void press(),
+    release,
+    /** Loudness 0 to 1 while recording; call it inside a frame. */
+    level: () => recorder.current?.level() ?? 0,
+    sayForMe: () => state.suggestion && void turn({ say: { te: state.suggestion.te, ticket: state.suggestion.ticket } }),
+    hearSlowly: () => void hearSlowly(),
+    hangUp: () => {
+      session.current++;
+      audio.stop();
+      closeMic();
+      dispatch({ type: "hang_up" });
+    },
+  };
+}

@@ -56,7 +56,7 @@ describe("paid calls", () => {
     const fetch = vi.fn(async () => jsonResponse({ error: { code: "rate_limit_exceeded_error" } }, 429));
     vi.stubGlobal("fetch", fetch);
     await expect(call()).rejects.toBeInstanceOf(SarvamError);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(4);
     expect((await ledger.totals()).committed).toBe(10);
   });
 

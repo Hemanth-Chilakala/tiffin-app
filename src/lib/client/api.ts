@@ -1,13 +1,18 @@
 import type { z } from "zod";
 import {
+  CallNextResponse,
+  CallSayResponse,
+  CallVoiceResponse,
   CreateStoryResponse,
   ErrorResponse,
   ListenResponse,
   PracticeResponse,
   StatusResponse,
   Story,
+  type CallLine,
   type ErrorCode,
   type Phrase,
+  type Ticketed,
 } from "../contracts";
 
 export type ApiFailure = ErrorCode | "network" | "bad_response";
@@ -65,12 +70,15 @@ export async function listen(input: {
   audio: Blob;
   elder: Story["elder"];
   recent: string[];
+  /** Questions already asked in this call, in Telugu. */
+  asked?: string[];
   signal?: AbortSignal;
 }): Promise<ListenResponse> {
   const form = new FormData();
   form.append("audio", input.audio, fileName(input.audio, "turn"));
   form.append("elder", JSON.stringify(input.elder));
   form.append("recent", JSON.stringify(input.recent.slice(-4)));
+  form.append("asked", JSON.stringify((input.asked ?? []).slice(-12)));
   return json(await send("/api/listen", { method: "POST", body: form, signal: input.signal }), ListenResponse);
 }
 
@@ -82,7 +90,33 @@ export async function practice(input: { audio: Blob; target: Phrase } | { audio:
   return json(await send("/api/practice", { method: "POST", body: form }), PracticeResponse);
 }
 
-export async function createStory(input: { inviteCode: string; elder: Story["elder"] }) {
+export async function callSay(input: {
+  audio?: Blob;
+  say?: Ticketed;
+  history: CallLine[];
+  suggested: string | null;
+  last: boolean;
+}): Promise<CallSayResponse> {
+  const form = new FormData();
+  if (input.audio) form.append("audio", input.audio, fileName(input.audio, "turn"));
+  if (input.say) form.append("say", JSON.stringify(input.say));
+  form.append("history", JSON.stringify(input.history));
+  form.append("suggested", JSON.stringify(input.suggested));
+  form.append("last", JSON.stringify(input.last));
+  return json(await send("/api/call/say", { method: "POST", body: form }), CallSayResponse);
+}
+
+const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+export async function callNext(line: Ticketed, recent: string[], asked: string[]): Promise<CallNextResponse> {
+  return json(await send("/api/call/next", post({ line, recent: recent.slice(-4), asked: asked.slice(-12) })), CallNextResponse);
+}
+
+export async function callVoice(line: Ticketed, voice: "her" | "slow"): Promise<CallVoiceResponse> {
+  return json(await send("/api/call/voice", post({ line, voice })), CallVoiceResponse);
+}
+
+export async function createStory(input: { elder: Story["elder"] }) {
   const res = await send("/api/stories", {
     method: "POST",
     headers: { "content-type": "application/json" },

@@ -1,5 +1,4 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { config } from "../config";
 
 export function newToken(): string {
   return randomBytes(32).toString("base64url");
@@ -23,13 +22,6 @@ export function matchesHash(token: string, storedHash: string): boolean {
   const presented = Buffer.from(hashToken(token), "hex");
   const stored = Buffer.from(storedHash, "hex");
   return stored.length === presented.length && timingSafeEqual(presented, stored);
-}
-
-export function isInvited(code: string): boolean {
-  // Every configured code is compared, so the time taken does not reveal which one matched.
-  let ok = false;
-  for (const valid of config().inviteCodes) ok = sameSecret(code, valid) || ok;
-  return ok;
 }
 
 export type Role = "owner" | "record";

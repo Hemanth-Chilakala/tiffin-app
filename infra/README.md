@@ -131,13 +131,8 @@ Change a setting without a new image, for example the spending cap:
 gcloud run services update $SERVICE --region=$REGION --update-env-vars=SPEND_CAP_CREDITS=300
 ```
 
-Invite codes (needed only to create a private story, not for `/listen`) should not pass through a command line,
-where shell history and gcloud's own log keep them. Make one into a git-ignored file, then paste it into the Cloud
-Run console: service `tiffin`, Edit and deploy new revision, Variables, `INVITE_CODES` (several separated by commas).
-
-```sh
-node -e "process.stdout.write(require('crypto').randomBytes(9).toString('base64url'))" > .scratch/invite-code.txt
-```
+Anyone can make a private story. The limits (6 a day for one visitor, 40 a day in all, 3 minutes each) and the spending
+cap keep the cost bounded; `LIMIT_STORIES_PER_DAY=0` closes it.
 
 Rotate the Sarvam key (new version, then a new revision picks it up):
 

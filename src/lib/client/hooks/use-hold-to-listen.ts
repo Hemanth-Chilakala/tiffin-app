@@ -60,6 +60,7 @@ export function useHoldToListen(options: Options = {}) {
   const lastClipRef = useRef<Blob | null>(null);
   const pendingRef = useRef<Pending | null>(null);
   const recentRef = useRef<string[]>([]);
+  const askedRef = useRef<string[]>([]);
   const onLevelRef = useRef(options.onLevel);
   onLevelRef.current = options.onLevel;
   const onResultRef = useRef(options.onResult);
@@ -138,6 +139,8 @@ export function useHoldToListen(options: Options = {}) {
     if (outcome.kind === "question" || outcome.kind === "no_question") {
       const en = outcome.response.heardEn;
       if (en) recentRef.current = [...recentRef.current, en].slice(-4);
+      const te = outcome.response.question?.te;
+      if (te) askedRef.current = [...askedRef.current, te].slice(-12);
     }
     onResultRef.current?.();
   }, [state.phase, state.outcome, testMode, logTurn]);
@@ -162,7 +165,7 @@ export function useHoldToListen(options: Options = {}) {
     async (blob: Blob) => {
       if (!elder) return;
       try {
-        const response: ListenResponse = await listen({ audio: blob, elder, recent: recentRef.current });
+        const response: ListenResponse = await listen({ audio: blob, elder, recent: recentRef.current, asked: askedRef.current });
         dispatch({ type: "reply", response });
       } catch (error) {
         const f = describeFailure(error);

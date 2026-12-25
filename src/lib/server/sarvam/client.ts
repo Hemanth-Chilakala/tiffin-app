@@ -49,7 +49,7 @@ export interface PaidCall<T> {
 }
 
 const RETRYABLE = new Set([429, 503]);
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 4;
 /** Network failures that happen before any byte is sent, so Sarvam cannot have billed. */
 const NOT_SENT = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ERR_INVALID_URL"]);
 

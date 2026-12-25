@@ -29,6 +29,8 @@ export async function translateSegments(segments: DraftSegment[], elder: Elder):
         role: "system",
         content: `An elder of a family, whom the grandchild calls "${elder.roman}" (${elder.te}), told a story in Telugu. It was transcribed by speech recognition and split into numbered lines.
 Translate each line into faithful, plain English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing; leave nothing out; do not merge or move lines.
+Telugu often leaves out who did it; the verb ending says so. -ాను and -ేదాన్ని are "I", -ాం and -ేవాళ్ళం are "we", -ారు and -ేవారు are "he", "she" or "they" with respect, -ాడు is "he", -ింది is "she" or "it". Never turn he, she or they into I. కన్నా, నాన్నా or బంగారం said to the grandchild is only "dear".
+Write the English in English letters only.
 Reply in JSON with one key per line id, holding that line's English, and "title": a short neutral English title for the story (at most six words).`,
       },
       { role: "user", content: lines },

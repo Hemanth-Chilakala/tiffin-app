@@ -13,7 +13,7 @@ const elder = { te: "అమ్మమ్మ", roman: "Ammamma" };
 
 /** A story with a recording, approved and waiting for the worker. */
 async function queuedStory() {
-  const created = await createStory("family-code", elder);
+  const created = await createStory(elder);
   await putAudio(created.storyId, created.recordToken, silentWav(8));
   await getStore().update(created.storyId, (r) => ({ ...r, status: "queued" }));
   return created;
@@ -23,7 +23,7 @@ describe("private story flow", () => {
   let dir: string;
   let ledger: LocalLedger;
   beforeEach(() => {
-    dir = useTempData({ INVITE_CODES: "family-code,other-code" });
+    dir = useTempData();
     ledger = new LocalLedger(path.join(dir, "ledger.json"));
     setLedger(ledger);
     setStore(undefined);
@@ -33,9 +33,8 @@ describe("private story flow", () => {
     setLedger(undefined);
   });
 
-  it("refuses a wrong invite, a wrong token, and the recording token once approved", async () => {
-    await expect(createStory("nope", elder)).rejects.toMatchObject({ code: "unauthorised" });
-    const s = await createStory("other-code", elder);
+  it("refuses a wrong token, and the recording token once approved", async () => {
+    const s = await createStory(elder);
     await expect(readStory(s.storyId, "wrong")).rejects.toMatchObject({ code: "unauthorised" });
     await expect(readStory(s.storyId, s.recordToken)).rejects.toMatchObject({ code: "unauthorised" });
     await expect(authorise(s.storyId, s.recordToken, ["record"])).resolves.toBeTruthy();
@@ -45,14 +44,14 @@ describe("private story flow", () => {
   });
 
   it("stores only hashes of the tokens", async () => {
-    const s = await createStory("family-code", elder);
+    const s = await createStory(elder);
     const text = JSON.stringify(await getStore().get(s.storyId));
     expect(text).not.toContain(s.ownerToken);
     expect(text).not.toContain(s.recordToken);
   });
 
   it("refuses a recording longer than 3 minutes, or one that is not audio", async () => {
-    const s = await createStory("family-code", elder);
+    const s = await createStory(elder);
     await expect(putAudio(s.storyId, s.recordToken, silentWav(181))).rejects.toMatchObject({ code: "too_long" });
     await expect(putAudio(s.storyId, s.recordToken, new TextEncoder().encode("not a recording at all"))).rejects.toMatchObject({ code: "bad_request" });
   });

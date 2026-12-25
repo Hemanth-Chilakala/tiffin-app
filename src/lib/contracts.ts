@@ -75,8 +75,8 @@ export const Demo = z.object({
   nextAfter: z.record(z.string(), Question).optional(),
 });
 
-/** POST /api/stories  { inviteCode, elder } */
-export const CreateStoryRequest = z.object({ inviteCode: z.string().min(1), elder: Story.shape.elder });
+/** POST /api/stories  { elder } */
+export const CreateStoryRequest = z.object({ elder: Story.shape.elder });
 export const CreateStoryResponse = z.object({
   storyId: z.string(),
   /** Reads and deletes the story. Stays with the grandchild. */
@@ -103,7 +103,7 @@ export const PracticeResponse = z.object({
   verdict: z.enum(["match", "try_again", "not_heard"]),
 });
 
-/** POST /api/listen  multipart: audio (at most 30 s), elder (JSON), recent (JSON array of earlier English lines, at most 4) */
+/** POST /api/listen  multipart: audio (at most 30 s), elder (JSON), recent (JSON array of earlier English lines, at most 4), asked (JSON array of questions already asked) */
 export const ListenResponse = z.object({
   heardTe: z.string(),
   heardEn: z.string().nullable(),
@@ -111,6 +111,40 @@ export const ListenResponse = z.object({
   /** Null when nothing passed the checks. The interface then says so and shows no question. */
   question: Phrase.nullable(),
   timingsMs: z.object({ speech: z.number(), language: z.number(), checks: z.number(), total: z.number() }),
+});
+
+/** Questions already asked in this call, in Telugu, so none comes round again. */
+export const AskedAlready = z.array(z.string().max(300)).max(12).default([]);
+
+/**
+ * The practice call: a made-up grandmother who hears you and answers. The server keeps nothing between turns, so each
+ * line it wrote comes back with a `ticket` proving it, and only those lines can be voiced or followed up.
+ */
+export const CallLine = z.object({ who: z.enum(["her", "you"]), te: z.string().max(400) });
+export const Ticketed = z.object({ te: z.string().min(1).max(400), ticket: z.string().max(100) });
+
+/** POST /api/call/say  multipart: audio (at most 15 s) or say (Ticketed), history (CallLine[], at most 20), suggested?, last? */
+export const CallSayResponse = z.object({
+  heardTe: z.string(),
+  /** Null when nothing could be made out, so she has nothing to answer. */
+  reply: Ticketed.nullable(),
+});
+
+/** POST /api/call/next  { line: Ticketed, recent: string[] }  what she said, in English, and one thing to ask next */
+export const CallNextRequest = z.object({ line: Ticketed, recent: z.array(z.string().max(600)).max(4), asked: AskedAlready });
+export const CallNextResponse = z.object({
+  heardEn: z.string().nullable(),
+  support: Support,
+  question: Phrase.extend({ ticket: z.string() }).nullable(),
+});
+
+/** POST /api/call/voice  { line: Ticketed, voice }  "her" speaks as Ammamma, "slow" reads a question for you to copy */
+export const CallVoiceRequest = z.object({ line: Ticketed, voice: z.enum(["her", "slow"]) });
+export const CallVoiceResponse = z.object({
+  /** WAV, base64. */
+  audio: z.string(),
+  durationMs: z.number().positive(),
+  envelope: z.object({ fps: z.number(), values: z.array(z.number()) }),
 });
 
 /** GET /api/status  tells the interface whether live features can run right now */
@@ -131,5 +165,10 @@ export type Demo = z.infer<typeof Demo>;
 export type CreateStoryResponse = z.infer<typeof CreateStoryResponse>;
 export type PracticeResponse = z.infer<typeof PracticeResponse>;
 export type ListenResponse = z.infer<typeof ListenResponse>;
+export type CallLine = z.infer<typeof CallLine>;
+export type Ticketed = z.infer<typeof Ticketed>;
+export type CallSayResponse = z.infer<typeof CallSayResponse>;
+export type CallNextResponse = z.infer<typeof CallNextResponse>;
+export type CallVoiceResponse = z.infer<typeof CallVoiceResponse>;
 export type StatusResponse = z.infer<typeof StatusResponse>;
 export type ErrorCode = z.infer<typeof ErrorCode>;
