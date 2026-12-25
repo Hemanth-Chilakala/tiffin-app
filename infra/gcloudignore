@@ -19,6 +19,7 @@ playwright-report/
 *.tsbuildinfo
 *.log
 eval/
+scripts/
 tests/
 docs/
 .github/

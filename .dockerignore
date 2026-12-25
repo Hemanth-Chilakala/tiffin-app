@@ -18,5 +18,7 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 *.log
-eval/results/
+eval/
+scripts/
+tests/
 infra/
