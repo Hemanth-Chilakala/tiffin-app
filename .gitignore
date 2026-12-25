@@ -1,0 +1,16 @@
+# secrets
+.env
+.env.*
+!.env.example
+# private event material (contains links we were asked not to share)
+reference/
+.scratch/
+# build
+node_modules/
+.next/
+dist/
+out/
+__pycache__/
+.venv/
+*.log
+.DS_Store
