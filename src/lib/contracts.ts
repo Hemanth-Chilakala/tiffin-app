@@ -125,6 +125,7 @@ export type Answer = z.infer<typeof Answer>;
 export type Question = z.infer<typeof Question>;
 export type Story = z.infer<typeof Story>;
 export type Demo = z.infer<typeof Demo>;
+export type CreateStoryResponse = z.infer<typeof CreateStoryResponse>;
 export type PracticeResponse = z.infer<typeof PracticeResponse>;
 export type ListenResponse = z.infer<typeof ListenResponse>;
 export type StatusResponse = z.infer<typeof StatusResponse>;

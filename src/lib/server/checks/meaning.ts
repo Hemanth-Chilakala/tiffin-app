@@ -1,0 +1,82 @@
+import type { Support } from "../../contracts";
+import { decide, probability, type PrismQuestion } from "../sarvam";
+import { englishNumbers, missingNumbers, teluguNumbers } from "../text/numbers";
+import { roughRoman, similar, skeleton, words } from "../text/telugu";
+
+type Reason = Support["reasons"][number];
+
+/** Every number in one text must be in the other. */
+export function numbersMatch(te: string, en: string): boolean {
+  const t = teluguNumbers(te);
+  const e = englishNumbers(en);
+  return missingNumbers(t, e).length === 0 && missingNumbers(e, t).length === 0;
+}
+
+/** Capitalised words that are not names, or that the reader already knows. */
+const NOT_NAMES = new Set([
+  "i", "i'm", "i've", "i'd", "i'll", "god", "mr", "mrs", "ms", "dr", "sir", "madam", "english", "telugu", "hindi", "tamil",
+  "india", "indian", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february",
+  "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "grandma",
+  "grandmother", "granny", "grandpa", "grandfather", "amma", "nanna", "ammamma", "nanamma", "ok", "okay", "tv",
+]);
+
+/** Names in the English that do not appear, even roughly spelt, in the Telugu: an invented or changed name. */
+export function unmatchedNames(te: string, en: string, known: string[] = []): string[] {
+  const teSkeletons = words(te).map((w) => skeleton(roughRoman(w))).filter((s) => s.length > 0);
+  const knownSet = new Set(known.map((k) => k.toLowerCase()));
+  const names: string[] = [];
+  for (const sentence of en.split(/(?<=[.!?])\s+/)) {
+    const tokens = sentence.split(/\s+/).map((t) => t.replace(/[^A-Za-z'-]/g, "")).filter(Boolean);
+    tokens.forEach((token, i) => {
+      if (i === 0 || !/^[A-Z][a-z]/.test(token)) return;
+      const bare = token.replace(/'s$/, "");
+      if (NOT_NAMES.has(bare.toLowerCase()) || knownSet.has(bare.toLowerCase())) return;
+      names.push(bare);
+    });
+  }
+  return names.filter((name) => {
+    const s = skeleton(name);
+    if (s.length < 2) return false;
+    return !teSkeletons.some((t) => t.startsWith(s) || similar(t.slice(0, s.length), s) >= 0.66);
+  });
+}
+
+const MEANING_QUESTIONS: Record<"added" | "changed" | "missing", PrismQuestion> = {
+  added: {
+    type: "noul",
+    instructions: "Does the ENGLISH state any fact, person, event or detail that the TELUGU does not say?",
+  },
+  changed: {
+    type: "noul",
+    instructions:
+      "Does the ENGLISH change any fact from the TELUGU, such as who did something, a relationship, a place, a time, a number, or yes into no?",
+  },
+  missing: {
+    type: "noul",
+    instructions: "Does the ENGLISH leave out any fact, person, event or detail that the TELUGU states?",
+  },
+};
+
+const FLAG_AT = 0.5;
+
+/** The checks that need no paid call. */
+export function codeReasons(te: string, en: string, knownNames: string[] = []): Reason[] {
+  const reasons: Reason[] = [];
+  if (!numbersMatch(te, en)) reasons.push("number");
+  if (unmatchedNames(te, en, knownNames).length > 0) reasons.push("name");
+  return reasons;
+}
+
+/**
+ * Compares a Telugu transcript with its English meaning: numbers and names by code, then added,
+ * changed and missing meaning as three separate Prism questions in one request.
+ * This only compares text with text; it cannot see speech recognition errors.
+ */
+export async function checkMeaning(te: string, en: string, knownNames: string[] = []): Promise<Support> {
+  const reasons = codeReasons(te, en, knownNames);
+  const answers = await decide(`TELUGU (what she said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
+  for (const key of ["added", "changed", "missing"] as const) {
+    if (probability(answers, key) >= FLAG_AT) reasons.push(key);
+  }
+  return { status: reasons.length ? "listen" : "ok", reasons };
+}

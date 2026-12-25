@@ -1,0 +1,8 @@
+/** The only way the app reaches Sarvam. Every function here reserves and settles through the spend ledger. */
+export { transcribeClip, REST_MAX_SECONDS, type Transcript, type Word } from "./stt";
+export { createBatchJob, uploadBatchAudio, startBatchJob, batchStatus, finishBatch, abandonBatch, type BatchJob } from "./batch";
+export { chatJson, type ChatMessage } from "./chat";
+export { decide, probability, type PrismAnswers, type PrismQuestion } from "./prism";
+export { romanise } from "./transliterate";
+export { speak, SLOW_PACE } from "./tts";
+export { getLedger, setLedger, SarvamError, AmbiguousCallError } from "./client";

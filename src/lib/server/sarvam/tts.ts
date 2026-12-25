@@ -1,0 +1,32 @@
+import { z } from "zod";
+import { paidCall } from "./client";
+import { charCost, PRICE } from "./pricing";
+
+const Response = z.object({ audios: z.array(z.string()).min(1) });
+
+export const SLOW_PACE = 0.75;
+
+/** Bulbul v4 Flash. Returns WAV bytes. */
+export async function speak(te: string, pace = SLOW_PACE, speaker = "kavitha_te_conversation"): Promise<Uint8Array> {
+  const text = te.slice(0, 2500);
+  const response = await paidCall({
+    kind: "tts_bulbul_v4_flash",
+    worstCase: charCost(text, PRICE.ttsFlashPerThousandChars),
+    path: "/text-to-speech",
+    contentType: "application/json",
+    timeoutMs: 20_000,
+    body: () =>
+      JSON.stringify({
+        text,
+        language_code: "te-IN",
+        model: "bulbul:v4-flash",
+        speaker,
+        pace,
+        speech_sample_rate: "24000",
+        output_audio_codec: "wav",
+      }),
+    parse: (json) => Response.parse(json),
+    cost: () => charCost(text, PRICE.ttsFlashPerThousandChars),
+  });
+  return new Uint8Array(Buffer.from(response.audios[0]!, "base64"));
+}
