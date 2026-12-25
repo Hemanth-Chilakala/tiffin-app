@@ -390,7 +390,7 @@ export function rejectionNotes(verdicts: CandidateVerdict[]): string[] {
 const strangeness = (v: CandidateVerdict) => (v.scores.grammar ?? 0) + (v.scores.strange ?? 0);
 
 /** "ఎలా ఉండేది?" leaves her asking "how was what?". Better when the question names what it follows up on. */
-function namesDetail(c: Candidate): boolean {
+export function namesDetail(c: Candidate): boolean {
   const question = letters(c.te);
   return words(c.detail).map(letters).some((w) => [...w].length >= 3 && question.includes([...w].slice(0, Math.max(3, [...w].length - 2)).join("")));
 }

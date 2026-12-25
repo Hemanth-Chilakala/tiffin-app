@@ -84,6 +84,7 @@
 }
 
 .row {
+  --steam: 40%;
   display: flex;
   gap: 34px;
   align-items: end;

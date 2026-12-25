@@ -77,8 +77,8 @@ export async function askMeaning(heardTe: string, recentLines: string[]): Promis
     maxTokens: 260,
     temperature: 0.1,
   });
-  // Now and then the model adds a lone "Not." after a finished sentence.
-  return value.english.trim().replace(/([.!?])\s+Not\.$/, "$1");
+  // Now and then the model adds a lone "Not." or "[END]" after a finished sentence.
+  return value.english.trim().replace(/([.!?])\s*(Not\.|\[[A-Z]+\])$/, "$1");
 }
 
 /** sarvam-105b-conversations: three candidate questions, each with the model's own roman reading. */

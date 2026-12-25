@@ -77,8 +77,9 @@
 /* Steam rising from under the lid while she speaks. */
 .steam {
   position: absolute;
-  left: 18%;
-  width: 64%;
+  /* Smaller where words sit right above the lid. */
+  width: var(--steam, 64%);
+  left: calc((100% - var(--steam, 64%)) / 2);
   bottom: 62%;
   aspect-ratio: 224 / 200;
   pointer-events: none;
