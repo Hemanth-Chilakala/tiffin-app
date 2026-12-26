@@ -14,6 +14,7 @@ import { Band } from "../Band";
 import { CallNow } from "../CallNow";
 import { SayBand } from "../SayBand";
 import { Scene } from "../Scene";
+import { useStepFocus } from "../use-step-focus";
 import { CopyLink } from "./CopyLink";
 import band from "../Band.module.css";
 import styles from "./StoryView.module.css";
@@ -38,6 +39,7 @@ function Another() {
 /** A family's own story: a first screen like the demo's, then the whole story, the questions, saying one, and the call. */
 export function StoryView({ storyId }: { storyId: string }) {
   const s = useStory(storyId);
+  useStepFocus(s.deleted ? "deleted" : s.story?.status ?? null);
 
   if (s.token === undefined) return <Scene theme="pea">{null}</Scene>;
   if (s.deleted)
@@ -127,7 +129,17 @@ function Waiting({ story, canSend, canAllowFamily, busy, onUpload, onSend }: { s
         <p className="mid">The story will appear here once {story.elder.roman} sends it. Already have a voice note from them? Add it, if they are happy for you to.</p>
         <label className="tier go" style={{ cursor: busy ? "progress" : "pointer" }}>
           <b>{busy ? "Adding" : "Add a voice note"}</b>
-          <input type="file" accept="audio/*" className="visually-hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
+          <input
+            type="file"
+            accept="audio/*"
+            className="visually-hidden"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) onUpload(file);
+            }}
+          />
         </label>
       </>
     );

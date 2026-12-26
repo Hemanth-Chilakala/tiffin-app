@@ -96,11 +96,6 @@ ${carrierMarkup(p, label, motif)}
 ${hand(214, 802, 1)}${hand(546, 802, -1)}`;
 }
 
-/** The tiffin alone, for anyone who is not a grandmother. Same viewBox and ids, cropped to the carrier. */
-export function tiffinMarkup(p: string, label: string, motif: Motif): string {
-  return `${steamMarkup(p)}${carrierMarkup(p, label, motif)}`;
-}
-
 /** Her mouth for loudness `o`, 0 (closed, a soft smile) to 1 (open). */
 export function mouthPath(o: number): string {
   const f = (n: number) => n.toFixed(1);

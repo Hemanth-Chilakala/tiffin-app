@@ -2,6 +2,7 @@ import type { Support } from "../../contracts";
 import { decide, IncompleteAnswers, probability, type PrismQuestion } from "../sarvam";
 import { englishNumbers, missingNumbers, teluguNumbers } from "../text/numbers";
 import { roughRoman, similar, skeleton, words } from "../text/telugu";
+import { ownership } from "./possessive";
 
 type Reason = Support["reasons"][number];
 
@@ -69,6 +70,7 @@ export function codeReasons(te: string, en: string, knownNames: string[] = []): 
   const reasons: Reason[] = [];
   if (!numbersMatch(te, en)) reasons.push("number");
   if (unmatchedNames(te, en, knownNames).length > 0) reasons.push("name");
+  if (ownership(te, en).mismatch) reasons.push("changed");
   return reasons;
 }
 
@@ -88,10 +90,10 @@ export async function checkMeaning(te: string, en: string, knownNames: string[] 
   } catch (err) {
     // Only part of the check came back. The meaning is still worth showing, as one to compare with their voice.
     if (!(err instanceof IncompleteAnswers)) throw err;
-    return { status: "listen", reasons: [...reasons, "changed"] };
+    return { status: "listen", reasons: [...new Set<Reason>([...reasons, "changed"])] };
   }
   for (const key of ["added", "changed", "missing"] as const) {
-    if (probability(answers, key) >= FLAG_AT) reasons.push(key);
+    if (probability(answers, key) >= FLAG_AT && !reasons.includes(key)) reasons.push(key);
   }
   return { status: reasons.length ? "listen" : "ok", reasons };
 }

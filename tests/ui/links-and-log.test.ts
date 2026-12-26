@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { recordLink, storyLink, telHref, tokenFromHash, whatsappNumber } from "../../src/lib/client/links";
+import { describe, expect, it, vi } from "vitest";
+import { forgetStory, recordLink, savedStories, saveStory, storyLink, telHref, tokenFromHash, whatsappNumber } from "../../src/lib/client/links";
 import { formatLog, median, type TurnLog } from "../../src/lib/client/test-log";
 
 describe("links", () => {
@@ -10,6 +10,21 @@ describe("links", () => {
     expect(storyLink("https://tiffin.example", "abc", "own")).toBe("https://tiffin.example/story/abc#own");
     expect(tokenFromHash("#tok123")).toBe("tok123");
     expect(tokenFromHash("")).toBeNull();
+    expect(tokenFromHash("#abc%")).toBeNull();
+  });
+
+  it("ignores damaged saved links and keeps working when storage is full", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify([{ id: "a", ownerToken: "b" }]),
+      setItem: () => { throw new Error("full"); },
+    });
+    try {
+      expect(savedStories()).toEqual([]);
+      saveStory({ id: "a", ownerToken: "b", elder: { te: "అమ్మ", roman: "Amma" }, savedAt: "2026-12-26" });
+      forgetStory("a");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("builds call links from what the family types", () => {

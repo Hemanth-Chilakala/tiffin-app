@@ -46,6 +46,7 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
       first.current = false;
       return;
     }
+    headingRef.current?.closest("main")?.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
   }, [scene, d.state.questionId]);
 
@@ -227,6 +228,7 @@ function Say({ d, question, headingRef }: { d: ReturnType<typeof useDemo>; quest
             disabled={p.state.phase === "checking"}
             onPress={p.press}
             onRelease={p.release}
+            onCancel={p.cancel}
             describedBy="say-result"
           />
         ) : null}

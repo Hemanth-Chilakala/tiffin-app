@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AskedAlready, ListenResponse, Story } from "@/lib/contracts";
-import { audioFromForm, checkContentLength, json, jsonField, toErrorResponse } from "@/lib/server/http";
+import { audioFromForm, checkContentLength, json, jsonField, toErrorResponse, whileConnected } from "@/lib/server/http";
 import { listen } from "@/lib/server/listen";
 import { log } from "@/lib/server/log";
 import { publicLimits, takeLimits, withLiveSlot } from "@/lib/server/rate-limit";
@@ -21,9 +21,9 @@ export async function POST(request: Request): Promise<Response> {
     const asked = AskedAlready.parse(jsonField(form, "asked") ?? []);
     const audio = await audioFromForm(form, MAX_BYTES, MAX_MS);
     await takeLimits(publicLimits("listen", request));
-    const response = await withLiveSlot(() =>
+    const response = await whileConnected(request, () => withLiveSlot(() =>
       listen({ audio: audio.bytes, mime: audio.info.mime, durationMs: audio.info.durationMs, elder, recent, asked }),
-    );
+    ));
     log("listen", {
       ...response.timingsMs,
       audioMs: audio.info.durationMs,

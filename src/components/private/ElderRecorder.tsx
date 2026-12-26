@@ -6,6 +6,7 @@ import { useElderRecorder } from "@/lib/client/hooks/use-elder-recorder";
 import { Carrier } from "../art/Carrier";
 import { LidButton, type LidHandle } from "../art/LidButton";
 import { Rays } from "../art/Rays";
+import { useStepFocus } from "../use-step-focus";
 import styles from "./ElderRecorder.module.css";
 
 /*
@@ -63,6 +64,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
   const lid = useRef<LidHandle | null>(null);
   /** She has pressed send, and is asked who may hear it. */
   const [asking, setAsking] = useState(false);
+  useStepFocus(r.token === undefined ? null : r.closed ? "closed" : phase === "asking" ? "intro" : asking && phase === "review" ? "consent" : phase);
   useFrame(() => lid.current?.level(r.level()), phase === "recording");
   useEffect(() => {
     if (phase !== "recording") lid.current?.level(0);
@@ -98,7 +100,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
           <h1 className={styles.say}>{T.badLink}</h1>
         ) : r.closed ? (
           <>
-            <h1 className={styles.say} role="status">
+            <h1 className={styles.say}>
               {T.linkUsed}
             </h1>
             <Carrier className={styles.carrier} tiers={[...painted]} />
@@ -126,7 +128,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
         ) : recording ? (
           <>
             <div>
-              <h1 className={styles.say} role="status">
+              <h1 className={styles.say}>
                 {T.recording}
               </h1>
               <p className={styles.clock} lang="en">

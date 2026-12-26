@@ -105,6 +105,15 @@ describe("English heard in Telugu letters", () => {
     expect(CallSayResponse.parse({ heardTe: "", heardRoman: "", reply: null }).heardEnglish).toBe(false);
   });
 
+  it("uses the clear English transcript when the Telugu one is empty", async () => {
+    fakeCall("", { code: "en-IN", p: 1 });
+    const heard = await say({ ...base, audio });
+    expect(heard).toMatchObject({ heardRoman: "Hi grandma, yes, I ate.", heardEnglish: true });
+    expect(saysAte(heard.heardTe)).toBe(true);
+    fakeCall("", { code: "en-IN", p: 0.5 });
+    expect((await say({ ...base, audio })).reply).toBeNull();
+  });
+
   it("tells her it is English, so she answers what was said", async () => {
     const prompts: string[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
@@ -229,6 +238,11 @@ describe("a 'why' she has already answered", () => {
     const why = { te: "ఆ పాటలు ఎందుకు పాడారు?", en: "Why did you sing those songs?", detail: "పాటలు" };
     const [told] = await judgeCandidates([why], "పని చేస్తూ పాటలు పాడాను.", "I sang songs while working.", elder);
     expect(told!.failures).toContain("answered");
+    const [heart] = await judgeCandidates(
+      [{ te: "అమ్మమ్మ, మీ మనసు ఎందుకు నిండిపోయింది?", en: "Why did your heart fill up, Ammamma?", detail: "మనసు" }],
+      "నీ మాటలు వింటుంటే నా మనసు నిండిపోయింది కన్నా.", "My heart is full hearing your words, dear.", elder,
+    );
+    expect(heart!.failures).toContain("answered");
     const [open] = await judgeCandidates([why], "నిన్న పాటలు పాడాను.", "I sang songs yesterday.", elder);
     expect(open!.failures).not.toContain("answered");
     // Why she added the tamarind twice is a mistake of hers: asked back, it is blame, whatever Prism says.

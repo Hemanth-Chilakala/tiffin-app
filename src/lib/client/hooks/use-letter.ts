@@ -2,16 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LetterResponse } from "../../contracts";
-import { readLetter } from "../api";
+import { getSample, readLetter } from "../api";
 import { LetterReader, type LetterStage } from "../letter-reader";
 import { preparePhoto } from "../photo";
 import type { Elder } from "../saved-elder";
-
-async function fetchSample(url: string, signal: AbortSignal): Promise<Blob> {
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error("sample missing");
-  return res.blob();
-}
 
 const savedSample = async () => LetterResponse.parse((await import("../../../content/letter-sample.json")).default);
 
@@ -24,7 +18,7 @@ export function useLetter() {
   const reader = useRef<LetterReader | null>(null);
   if (!reader.current) {
     reader.current = new LetterReader(
-      { fetchSample, prepare: preparePhoto, read: readLetter, savedSample, createUrl: (b) => URL.createObjectURL(b), revokeUrl: (u) => URL.revokeObjectURL(u) },
+      { fetchSample: getSample, prepare: preparePhoto, read: readLetter, savedSample, createUrl: (b) => URL.createObjectURL(b), revokeUrl: (u) => URL.revokeObjectURL(u) },
       setStage,
     );
   }

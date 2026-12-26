@@ -39,7 +39,7 @@ export const LETTER_WORDS = {
  */
 export class LetterReader {
   private turns = new Turns();
-  private running: { turn: number; source: LetterSource; abort: AbortController } | null = null;
+  private running: { turn: number; source: LetterSource; abort: AbortController; file?: Blob } | null = null;
   private url: string | null = null;
 
   constructor(
@@ -52,7 +52,8 @@ export class LetterReader {
   }
 
   readPhoto(file: Blob, who: Elder): Promise<void> {
-    return this.run("photo", who, () => Promise.resolve(file));
+    if (this.running?.file === file) return Promise.resolve();
+    return this.run("photo", who, () => Promise.resolve(file), file);
   }
 
   readSample(url: string, who: Elder): Promise<void> {
@@ -73,11 +74,11 @@ export class LetterReader {
     this.release();
   }
 
-  private async run(source: LetterSource, who: Elder, get: (signal: AbortSignal) => Promise<Blob>): Promise<void> {
+  private async run(source: LetterSource, who: Elder, get: (signal: AbortSignal) => Promise<Blob>, original?: Blob): Promise<void> {
     this.stopRunning();
     const turn = this.turns.claim();
     const abort = new AbortController();
-    this.running = { turn, source, abort };
+    this.running = { turn, source, abort, file: original };
     this.release();
     this.onStage({ at: "getting", source });
     const mine = () => this.turns.isCurrent(turn);

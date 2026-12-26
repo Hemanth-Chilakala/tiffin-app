@@ -157,6 +157,42 @@ describe("a turn", () => {
   const chat = (q: ReturnType<typeof reply>) => async (req: { schemaName: string }) =>
     req.schemaName === "listen_meaning" ? { value: { english: "I watered the jasmine; my knee hurts on the stairs." } } : q;
 
+  it("corrects the owner before judging a meaning, in the shared call and listen path", async () => {
+    chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
+      ? { value: { english: "My father also started a new job." } }
+      : reply("నాన్న ఏమన్నారు?", "What did my father say?", "నాన్నగారు"));
+    decide.mockImplementation(answer(said()));
+    const r = await respond("మీ నాన్నగారు కూడా కొత్త పనికి వెళ్ళారు.", elder, []);
+    expect(r.heardEn).toBe("Your father also started a new job.");
+    expect(r.support.status).toBe("ok");
+    expect(decide.mock.calls.some(([state]) => state.includes("ENGLISH (translation): Your father"))).toBe(true);
+  });
+
+  it("keeps a clear request for privacy even if the model misses it", async () => {
+    decide.mockResolvedValueOnce(said());
+    expect((await situationOf("అప్పు సంగతి ఇంట్లో ఎవరితోనూ చెప్పొద్దు")).is.doNotAsk).toBe(true);
+  });
+
+  it("does not repeat the last-resort news question when every other option was rejected", async () => {
+    chatJson.mockImplementation(chat(reply("ఏం జరిగింది?", "What happened?", "not there")));
+    decide.mockImplementation(async (state: string, questions: Record<string, unknown>) => {
+      if (state.includes("QUESTION 1")) return Object.fromEntries(Object.keys(questions).map((k) => [k, { type: "noul", noul: 1 }]));
+      return answer(said())(state, questions);
+    });
+    const r = await respond("నేను ఈరోజు పప్పు చేశాను.", elder, [], { asked: ["అమ్మమ్మ, ఇంకా ఏంటి విశేషాలు?"] });
+    expect(r.question).toBeNull();
+  });
+
+  it("does not pay for another set of questions when the meaning failed", async () => {
+    chatJson.mockImplementation(chat(reply("ఏం జరిగింది?", "What happened?", "not there")));
+    decide.mockImplementation(async (state: string, questions: Record<string, unknown>) => ({
+      ...await answer(said())(state, questions), changed: { type: "noul", noul: 1 },
+    }));
+    const r = await respond("నేను ఈరోజు పప్పు చేశాను.", elder, []);
+    expect(r.support.status).toBe("listen");
+    expect(chatJson).toHaveBeenCalledTimes(2);
+  });
+
   it("still asks the model, and shows its question when something else was said", async () => {
     const te = "పొద్దున్నే మల్లె చెట్టుకి నీళ్ళు పోశాను, మెట్లు ఎక్కితే మోకాలు నొప్పి";
     chatJson.mockImplementation(chat(reply("అమ్మమ్మ, ఆ మల్లె చెట్టు ఎక్కడ ఉంది?", "Ammamma, where is that jasmine plant?", "మల్లె చెట్టుకి")));

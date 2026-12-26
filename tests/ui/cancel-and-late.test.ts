@@ -98,7 +98,7 @@ describe("hold to record a clip", () => {
     s.mic.resolve(s.stream);
     await pressed;
     expect(s.track.readyState).toBe("ended");
-    expect(s.phases).not.toContain("recording");
+    expect(s.phases).toEqual(["asking", "idle"]);
     expect(s.clips).toHaveLength(0);
   });
 

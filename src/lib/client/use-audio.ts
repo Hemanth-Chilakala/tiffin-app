@@ -33,6 +33,8 @@ export function useAudio() {
         done?.();
       });
       a.addEventListener("error", () => setStatus((s) => (s === "idle" ? s : "error")));
+      a.addEventListener("waiting", () => setStatus((s) => (s === "playing" ? "loading" : s)));
+      a.addEventListener("playing", () => setStatus((s) => (s === "loading" ? "playing" : s)));
       a.addEventListener("loadedmetadata", () => setDurationMs(Number.isFinite(a.duration) ? a.duration * 1000 : null));
       audioRef.current = a;
     }
@@ -57,13 +59,24 @@ export function useAudio() {
     };
   }, [stop]);
 
+  // A stalled media download may never reject play() or fire an error. Let the screen use its text fallback.
+  useEffect(() => {
+    if (status !== "loading") return;
+    const timer = window.setTimeout(() => {
+      stop();
+      setStatus("error");
+    }, 20_000);
+    return () => window.clearTimeout(timer);
+  }, [src, status, stop]);
+
   const resume = useCallback(async () => {
     const a = element();
     const mine = turns.current.current;
+    setStatus("loading");
     try {
       await a.play();
-      // Stopped while the browser was starting it.
-      if (!turns.current.isCurrent(mine)) return a.pause();
+      // Another clip may already be playing on the same element.
+      if (!turns.current.isCurrent(mine) || a.paused) return;
       setStatus("playing");
     } catch (error) {
       if (!turns.current.isCurrent(mine)) return;
@@ -86,7 +99,7 @@ export function useAudio() {
       if (opts.turn === undefined) turns.current.claim();
       const a = element();
       endRef.current = opts.onEnd ?? null;
-      if (a.getAttribute("src") !== url) {
+      if (a.error || a.getAttribute("src") !== url) {
         a.src = url;
         setSrc(url);
         setDurationMs(null);
@@ -96,7 +109,6 @@ export function useAudio() {
       } catch {
         // Not seekable yet; it starts from the beginning.
       }
-      setStatus("loading");
       await resume();
       return true;
     },
@@ -111,7 +123,8 @@ export function useAudio() {
   /** Where the current clip is, in ms. Cheap; call it every frame. */
   const currentMs = useCallback(() => (audioRef.current ? audioRef.current.currentTime * 1000 : 0), []);
 
-  return { play, pause, resume, stop, claim, isCurrent, status, durationMs, src, currentMs };
+  const problem = status === "error" ? "The voice did not play. Try again." : null;
+  return { play, pause, resume, stop, claim, isCurrent, status, problem, durationMs, src, currentMs };
 }
 
 export type AudioPlayer = ReturnType<typeof useAudio>;

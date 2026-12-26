@@ -38,17 +38,19 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     stopStream(streamRef.current);
     streamRef.current = null;
   }, []);
+  const cancel = useCallback(() => {
+    if (!recRef.current && !busyRef.current) return;
+    session.current.cancel();
+    holdingRef.current = false;
+    busyRef.current = false;
+    cleanup();
+    dispatch({ type: "cancel" });
+  }, [cleanup]);
+
   useEffect(() => {
     aliveRef.current = true;
     const all = session.current;
-    const onHide = () => {
-      if (document.visibilityState !== "hidden" || (!recRef.current && !busyRef.current)) return;
-      all.cancel();
-      holdingRef.current = false;
-      busyRef.current = false;
-      cleanup();
-      dispatch({ type: "cancel" });
-    };
+    const onHide = () => document.visibilityState === "hidden" && cancel();
     document.addEventListener("visibilitychange", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
@@ -57,7 +59,7 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
       all.cancel();
       cleanup();
     };
-  }, [cleanup]);
+  }, [cancel, cleanup]);
 
   useEffect(() => {
     if (state.phase !== "result" || state.verdict !== "match" || !onMatch) return;
@@ -131,6 +133,7 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     busy: state.phase === "asking" || state.phase === "checking",
     press: () => void press(),
     release,
+    cancel,
     /** Loudness 0 to 1 while recording; call it inside a frame. */
     level: () => recRef.current?.level() ?? 0,
   };

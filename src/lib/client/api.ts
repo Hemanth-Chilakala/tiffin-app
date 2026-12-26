@@ -180,8 +180,12 @@ export async function callVoice(line: Ticketed, voice: "her" | "slow", signal?: 
   return request("/api/call/voice", { ...post({ line, voice }), signal }, "voice", json(CallVoiceResponse));
 }
 
-export async function createStory(input: { elder: Story["elder"] }) {
-  return request("/api/stories", post(input), "story", json(CreateStoryResponse));
+export async function getSample(path: string, signal: AbortSignal): Promise<Blob> {
+  return request(path, { signal, cache: "default" }, "story", (res) => res.blob());
+}
+
+export async function createStory(input: { elder: Story["elder"] }, signal?: AbortSignal) {
+  return request("/api/stories", { ...post(input), signal }, "story", json(CreateStoryResponse));
 }
 
 export async function getStory(id: string, token: string, signal?: AbortSignal): Promise<Story> {
@@ -192,20 +196,20 @@ export async function deleteStory(id: string, token: string): Promise<void> {
   return request(story(id), { method: "DELETE", headers: auth(token) }, "story", nothing);
 }
 
-export async function putAudio(id: string, token: string, audio: Blob): Promise<void> {
+export async function putAudio(id: string, token: string, audio: Blob, signal?: AbortSignal): Promise<void> {
   const init = { method: "PUT", headers: { ...auth(token), "content-type": audio.type || "application/octet-stream" }, body: audio };
-  return request(`${story(id)}/audio`, init, "upload", nothing);
+  return request(`${story(id)}/audio`, { ...init, signal }, "upload", nothing);
 }
 
-/** `family`: whoever told the story said the rest of the family may hear it too. */
 /** Resolves while the elder's recording link still works. */
 export async function checkRecordLink(id: string, token: string): Promise<void> {
   return request(`${story(id)}/record`, { headers: auth(token) }, "status", nothing);
 }
 
-export async function approve(id: string, token: string, family: boolean): Promise<void> {
+/** `family`: whoever told the story said the rest of the family may hear it too. */
+export async function approve(id: string, token: string, family: boolean, signal?: AbortSignal): Promise<void> {
   const init = post({ family });
-  return request(`${story(id)}/approve`, { ...init, headers: { ...init.headers, ...auth(token) } }, "story", nothing);
+  return request(`${story(id)}/approve`, { ...init, signal, headers: { ...init.headers, ...auth(token) } }, "story", nothing);
 }
 
 /** A new link for relatives. Any earlier one stops working. */

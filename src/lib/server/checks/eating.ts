@@ -16,6 +16,7 @@ const ATE_TE = /(తిన్నాను|తిన్నాం|భోజనం\
 const ATE_EN_WORDS = new Set(["et", "eet", "eeten", "iitan", "iiten", "eaten", "lunch", "lanch", "dinnar", "breekphaast", "brekphaast"]);
 
 export function saysAte(line: string): boolean {
+  if (/\b(?:I|we) (?:already |just )?(?:ate|have eaten)\b/i.test(line)) return true;
   if (ATE_TE.test(line) || words(line).includes("తిన్నా")) return true;
   return words(line).some((t) => ATE_EN_WORDS.has(roughRoman(t).replace(/[^a-z]/g, "")));
 }

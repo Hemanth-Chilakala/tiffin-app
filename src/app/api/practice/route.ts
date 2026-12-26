@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Phrase, PracticeResponse } from "@/lib/contracts";
 import { demoQuestion } from "@/lib/server/demo";
 import { AppError } from "@/lib/server/errors";
-import { audioFromForm, checkContentLength, json, jsonField, toErrorResponse } from "@/lib/server/http";
+import { audioFromForm, checkContentLength, json, jsonField, toErrorResponse, whileConnected } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
 import { practice } from "@/lib/server/practice";
 import { publicLimits, takeLimits } from "@/lib/server/rate-limit";
@@ -29,7 +29,7 @@ export async function POST(request: Request): Promise<Response> {
     const audio = await audioFromForm(form, MAX_BYTES, MAX_MS);
     await takeLimits(publicLimits("practice", request));
     const started = performance.now();
-    const response = await practice({ audio: audio.bytes, mime: audio.info.mime, durationMs: audio.info.durationMs, target });
+    const response = await whileConnected(request, () => practice({ audio: audio.bytes, mime: audio.info.mime, durationMs: audio.info.durationMs, target }));
     log("practice", { ms: Math.round(performance.now() - started), verdict: response.verdict, format: audio.info.format, demo: Boolean(demoId) });
     return json(PracticeResponse.parse(response));
   } catch (err) {

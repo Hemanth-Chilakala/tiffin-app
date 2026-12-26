@@ -1,6 +1,7 @@
 import { decide, IncompleteAnswers, probability, type PrismQuestion } from "../sarvam";
 import { englishNumbers, missingNumbers } from "../text/numbers";
 import { spokenNumbers } from "./meaning";
+import { KIN_EN, KIN_READING, ownership, thing } from "./possessive";
 import { letterReading, wordAgrees } from "../roman";
 import { hasStrayScript } from "../text/one-script";
 import { letters, roughRoman, skeleton, words } from "../text/telugu";
@@ -76,7 +77,8 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   // The elder's "I fell" copied into the grandchild's mouth: "how did I fall?".
   // Plural too: her "మేమంతా ... ఉన్నాం" copied as "ఏం చేశాం?" ("what did we do?").
   if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || /(ాను|ాం|ాళ్ళం|ాళ్లం|ేదాన్ని|ేవాడిని|గ్గురం|లుగురం|ద్దరం)$/u.test(t))) failures.push("first_person");
-  if (mirrorsPossessive(tokens, words(heardTe))) failures.push("mirrored");
+  if (mirrorsPossessive(tokens, words(heardTe)) || ownership(c.te, c.en).mismatch) failures.push("mirrored");
+  if (asksAboutLearnersTrip(tokens, c.en, heardTe)) failures.push("wrong_person");
   const now = isAboutNow(heardTe, situation);
   // లేదా is "or not", not a past habit.
   if (tokens.some((t) => /ే(ది|వి|దా|వారు)$/u.test(t) && t !== "లేదా") && now) failures.push("tense");
@@ -98,6 +100,20 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   if (tokens.includes("ఎప్పుడు") && saysWhen(heardTe)) failures.push("when_told");
   if (namesAnotherRelative(tokens, words(heardTe), elder) || givesTheirDeedToYou(tokens, c.en, heardTe, elder)) failures.push("wrong_person");
   return [...new Set(failures)];
+}
+
+/** "When you go on Monday" and "you are coming in January" describe the grandchild's plans. */
+function asksAboutLearnersTrip(tokens: string[], en: string, heard: string): boolean {
+  if (!/\byou\b/i.test(en)) return false;
+  const said = words(heard);
+  for (const verb of [/^వె[ళల]/u, /^(వస్త|వచ్చ)/u]) {
+    if (!tokens.some((t) => verb.test(t) && /ార[ుా]$/u.test(t))) continue;
+    const actions = said.filter((w) => verb.test(w));
+    if (actions.some((w) => /(ాను|ాం|ాము)$/u.test(w))) continue;
+    if (actions.some((w) => /ావ[ుా్]$/u.test(w))) return true;
+    if (heard.split(/[.!?।]/u).some((s) => s.includes("నువ్వు") && words(s).some((w) => verb.test(w)))) return true;
+  }
+  return false;
 }
 
 /**
@@ -272,7 +288,7 @@ function pointsAtPerson(tokens: string[], given: string, heard: string[]): boole
 /** Words with which an elder gives a reason. Without one, "why" is still open, whatever Prism says about it. */
 // "మాట్లాడుతూ ... వేసేశాను" ("I added it while talking") says why too. Seen in testing: "why did you add it twice?" right after.
 // "బేరమాడితే రెండు ఎక్కువ ఇచ్చాడు" ("when I bargained he gave two more") says why as well (26 Dec).
-const REASON = /(ఎందుకంటే|అందుకే|అందుకని|కాబట్టి|కనుక|వల్ల|వలన|కోసం|ందని|ారని|లేదని|లేక|తూ|ితే|స్తే)$/u;
+const REASON = /(ఎందుకంటే|అందుకే|అందుకని|కాబట్టి|కనుక|వల్ల|వలన|కోసం|ందని|ారని|లేదని|లేక|తూ|ితే|స్తే|ుంటే)$/u;
 function asksOpenWhy(c: Candidate, heardTe: string): boolean {
   return words(c.te).includes("ఎందుకు") && !words(heardTe).some((t) => REASON.test(t));
 }
@@ -290,13 +306,6 @@ function mirrorsPossessive(questionTokens: string[], heardTokens: string[]): boo
   return questionTokens.some((t, i) => questionTokens[i - 1] === "మీ" && theirs.has(kinOf(t) ?? ""));
 }
 
-/** English words for a relative, by KIN_READING's English. */
-const KIN_EN: Record<string, string> = {
-  grandfather: "grandfather|grandpa|granddad|grandad", grandmother: "grandmother|grandma|granny", father: "father|dad", mother: "mother|mom|mum",
-  uncle: "uncle", aunt: "aunt|aunty|auntie", "elder brother": "(?:elder |older |big )?brother", "elder sister": "(?:elder |older |big )?sister",
-  "younger brother": "(?:younger |little )?brother", "younger sister": "(?:younger |little )?sister",
-};
-
 /**
  * "మీ మావయ్య ఎలా ఉండేవారు?" about the grandchild's own uncle only needs మీ taken out: "మావయ్య ఎలా ఉండేవారు?" ("my uncle").
  * The English changes only the "your" of that relative; if that cannot be told, the English is dropped and the question with it.
@@ -305,6 +314,20 @@ export function ownRelative<T extends { te: string; roman: string; en: string }>
   const heard = words(heardTe);
   const te = q.te.trim().split(/\s+/);
   const roman = q.roman.trim().split(/\s+/);
+  const mine = heard.filter((_, i) => /^(మీ|నీ)$/u.test(heard[i - 1] ?? "")).map(thing).filter(Boolean);
+  const hers = heard.filter((_, i) => /^(మా|నా)$/u.test(heard[i - 1] ?? "")).map(thing);
+  const change = te.flatMap((t, i) => {
+    const noun = thing(te[i + 1] ?? "");
+    return t === "మీ" && noun && mine.includes(noun) && !hers.includes(noun) ? [i] : [];
+  });
+  if (change.length) {
+    for (const i of change) {
+      te[i] = "నా";
+      roman[i] = i === 0 ? "Naa" : "naa";
+    }
+    const fixed = te.join(" ");
+    q = { ...q, te: fixed, roman: roman.length === te.length ? roman.join(" ") : "", en: ownership(fixed, q.en).english };
+  }
   const at = te.flatMap((t, i) => (t === "మీ" && mirrorsPossessive([t, te[i + 1] ?? ""], heard) ? [i] : []));
   // The grandchild's relatives as she named them ("మీ మావయ్య"); in the grandchild's English they are "my".
   const theirs = new Set(heard.flatMap((t, i) => (/^(మీ|నీ)$/u.test(heard[i - 1] ?? "") && kinOf(t) ? [kinOf(t)!] : [])));
@@ -551,6 +574,9 @@ const RECENT = /(ఇవాళ|ఈరోజు|ఈ రోజు|నిన్న|�
 export function kindly(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe), eaten: EatenSoFar = NOTHING_EATEN): Care | null {
   const line = (te: string, roman: string, en: string): Line => ({ te: `${elder.te}, ${te}`, roman: `${elder.roman}, ${roman}`, en: `${elder.roman}, ${en}` });
   const care = (question: Line): Care => ({ question, first: !s.is.more });
+  if (s.is.doNotAsk) {
+    return { first: true, question: { te: `సరే ${elder.te}, మీరు ఎలా ఉన్నారు?`, roman: `Sare ${elder.roman}, meeru elaa unnaaru?`, en: `Okay ${elder.roman}, how are you?` } };
+  }
   // A death comes before anything else in the line: "since he passed I live alone" is not a complaint about calls.
   if (s.is.loss) return RECENT.test(heardTe) ? care(line("మీరు ఎలా ఉన్నారు?", "meeru elaa unnaaru?", "how are you?")) : null;
   // "You never call": asking "why don't you call?" back would blame her. Seen in testing.
@@ -580,9 +606,6 @@ export function kindly(heardTe: string, elder: Elder, s: Situation = situationFr
   if (/ఎన్ని\s*సార్లు చెప్పాలి/u.test(heardTe)) {
     return care({ te: `సరే ${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `Sare ${elder.roman}, inkaa enti viseshaalu?`, en: `Okay ${elder.roman}, what else is new?` });
   }
-  if (s.is.doNotAsk) {
-    return care({ te: `సరే ${elder.te}, మీరు ఎలా ఉన్నారు?`, roman: `Sare ${elder.roman}, meeru elaa unnaaru?`, en: `Okay ${elder.roman}, how are you?` });
-  }
   if (s.is.money) return care(line("నేను ఏమైనా సాయం చేయనా?", "nenu emainaa saayam cheyanaa?", "can I help in some way?"));
   if (s.is.unwell) {
     return care(/(డాక్టర్|ఆసుపత్రి|హాస్పిటల్|ఆపరేషన్|మందు|మాత్ర)/u.test(heardTe)
@@ -602,7 +625,7 @@ function theirHealth(heardTe: string, elder: Elder, line: (te: string, roman: st
   const one = named.find((k) => /(కి|కు)$/u.test(k.t)) ?? (named.length === 1 ? named[0] : undefined);
   if (one) {
     const [roman, en] = KIN_READING[one.kin!]!;
-    const hers = one.whose === "మా";
+    const hers = one.whose === "మా" || one.whose === "నా";
     return line(`${hers ? "మీ " : ""}${one.kin} ఇప్పుడు ఎలా ఉన్నారు?`, `${hers ? "mee " : ""}${roman} ippudu elaa unnaaru?`, `how is ${hers ? "your" : "my"} ${en} now?`);
   }
   if (heard.some((t) => /^ఆయన/u.test(t))) return line("ఆయన ఇప్పుడు ఎలా ఉన్నారు?", "aayana ippudu elaa unnaaru?", "how is he now?");
@@ -614,20 +637,13 @@ const ABOUT_A_DEATH = /(ఎందుకు|ఎప్పుడు|వయసు|�
 
 /** After news of a loss, nothing about why, how or when. Seen in testing: "ఆయన ఇప్పుడు ఎందుకు లేరు?" ("why is he not here?"). */
 export function isKind(te: string, heardTe: string, s: Situation = situationFromWords(heardTe)): boolean {
+  if (s.is.doNotAsk) return false;
   if (lossInWords(te).doubt || /(చనిపో|మరణ)/u.test(te)) return false;
   if ((s.is.unwell || s.is.otherUnwell) && /(ఎందుకు|ఎలా వచ్చింది|ఎలా పడ్డారు)/u.test(te)) return false;
   // "Why don't I call?" turned back on her.
   if (s.is.noCall && /(ఫోన్|ఫోను|కాల్)/u.test(te) && /(ఎందుకు|ఏంటి)/u.test(te)) return false;
   return !s.lossInDoubt || !ABOUT_A_DEATH.test(te);
 }
-
-const KIN_READING: Record<string, [roman: string, en: string]> = {
-  తాతయ్య: ["taatayya", "grandfather"], తాత: ["taata", "grandfather"], నానమ్మ: ["naanamma", "grandmother"], అమ్మమ్మ: ["ammamma", "grandmother"],
-  నాన్నమ్మ: ["naannamma", "grandmother"], నాయనమ్మ: ["naayanamma", "grandmother"], బామ్మ: ["baamma", "grandmother"],
-  నాన్న: ["naanna", "father"], అమ్మ: ["amma", "mother"], మామయ్య: ["maamayya", "uncle"], మావయ్య: ["maavayya", "uncle"], బాబాయి: ["baabaayi", "uncle"],
-  పెదనాన్న: ["pedanaanna", "uncle"], అత్తయ్య: ["attayya", "aunt"], పిన్ని: ["pinni", "aunt"], పెద్దమ్మ: ["peddamma", "aunt"], అన్నయ్య: ["annayya", "elder brother"], అక్క: ["akka", "elder sister"],
-  తమ్ముడు: ["tammudu", "younger brother"], చెల్లి: ["chelli", "younger sister"],
-};
 
 /** For someone who has gone, "what were they like?" rather than "how did you feel then?". */
 export function aboutThem(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe)): Line | null {
@@ -636,9 +652,9 @@ export function aboutThem(heardTe: string, elder: Elder, s: Situation = situatio
   const heard = words(heardTe);
   const named = heard.map((t, i) => ({ kin: kinOf(t), whose: heard[i - 1] })).filter((k) => k.kin && KIN_READING[k.kin]);
   const [one] = named;
-  if (one && named.length === 1 && (one.whose === "మీ" || one.whose === "నీ" || one.whose === "మా") && letters(one.kin!) !== letters(elder.te)) {
+  if (one && named.length === 1 && ["మీ", "నీ", "మా", "నా"].includes(one.whose ?? "") && letters(one.kin!) !== letters(elder.te)) {
     const [roman, en] = KIN_READING[one.kin!]!;
-    const hers = one.whose === "మా";
+    const hers = one.whose === "మా" || one.whose === "నా";
     return {
       te: `${elder.te}, ${hers ? "మీ " : ""}${one.kin} ఎలా ఉండేవారు?`,
       roman: `${elder.roman}, ${hers ? "mee " : ""}${roman} elaa undevaaru?`,
@@ -660,9 +676,9 @@ export function personQuestion(heardTe: string, elder: Elder, s: Situation = sit
     .filter((k) => k.kin && KIN_READING[k.kin] && letters(k.kin) !== letters(elder.te));
   const kinds = new Set(named.map((k) => k.kin));
   const one = named[0];
-  if (kinds.size !== 1 || !one || !["మీ", "నీ", "మా"].includes(one.whose ?? "")) return null;
+  if (kinds.size !== 1 || !one || !["మీ", "నీ", "మా", "నా"].includes(one.whose ?? "")) return null;
   const [roman, en] = KIN_READING[one.kin!]!;
-  const hers = one.whose === "మా";
+  const hers = one.whose === "మా" || one.whose === "నా";
   return {
     te: `${elder.te}, ${hers ? "మీ " : ""}${one.kin} ఏమన్నారు?`,
     roman: `${elder.roman}, ${hers ? "mee " : ""}${roman} emannaaru?`,
@@ -783,7 +799,7 @@ const REASON_TEXT: Record<VerdictFailure, string> = {
   not_anchored: "its detail is not in what was said",
   english: "its English is missing",
   first_person: "it speaks as the elder (నేను, -ాను)",
-  mirrored: "it says మీ before a relative the elder called మీ; to the grandchild that is a different person, so leave మీ out",
+  mirrored: "keep the owner the same in both languages when the speaker changes: the elder's నీ చదువు is నా చదువు (my studies) in the question",
   generic: "it is too general; ask about one specific thing that was said",
   wrong_fact: "it gets a fact wrong",
   assumes: "it assumes something that was not said",
@@ -844,8 +860,10 @@ export const questionRank = (v: CandidateVerdict, heardTe?: string) =>
   (heardTe === undefined ? 0 : (isFlat(v.candidate, heardTe) ? 0.4 : 0) - (hooksLine(v.candidate, heardTe) ? 0.3 : 0) - (words(v.candidate.te).includes("ఎందుకు") ? 0.15 : 0));
 
 /** The most natural-sounding candidate that passed, preferring one that names its subject, in 3 to 6 spoken words (2 if they name it). */
-export function pickQuestion(verdicts: CandidateVerdict[], heardTe?: string): Candidate | null {
-  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => questionRank(a, heardTe) - questionRank(b, heardTe));
+export function pickQuestion(verdicts: CandidateVerdict[], heardTe?: string, last = ""): Candidate | null {
+  const afterWhy = words(last).includes("ఎందుకు");
+  const rank = (v: CandidateVerdict) => questionRank(v, heardTe) + (afterWhy && words(v.candidate.te).includes("ఎందుకు") ? 0.3 : 0);
+  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => rank(a) - rank(b));
   // Two words are enough when they name what she said: "మావయ్య ఏమన్నారు?".
   const ideal = passing.find((v) => {
     const n = words(v.candidate.te).length;

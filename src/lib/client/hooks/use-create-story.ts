@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Story } from "../../contracts";
-import { approve, createStory, describeFailure, putAudio } from "../api";
+import { approve, createStory, describeFailure, getSample, putAudio } from "../api";
 import { recordLink, savedStories, saveStory, storyLink, type SavedStory } from "../links";
 
 type Elder = Story["elder"];
@@ -28,46 +28,51 @@ export function useCreateStory() {
   const [created, setCreated] = useState<CreatedStory | null>(null);
   const [mine, setMine] = useState<SavedStory[]>([]);
   const [origin, setOrigin] = useState("");
+  const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
     setMine(savedStories());
+    return () => pending.current?.abort();
   }, []);
 
-  const run = async (work: () => Promise<void>) => {
-    if (busy) return;
+  const run = async (work: (signal: AbortSignal) => Promise<void>) => {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
     setBusy(true);
     setError(null);
     setSampleFailed(false);
     try {
-      await work();
+      await work(controller.signal);
     } catch (err) {
       setError(describeFailure(err).message);
     } finally {
+      pending.current = null;
       setBusy(false);
     }
   };
 
-  const start = async (elder: Elder) => {
-    const res = await createStory({ elder });
+  const start = async (elder: Elder, signal: AbortSignal) => {
+    const res = await createStory({ elder }, signal);
     saveStory({ id: res.storyId, ownerToken: res.ownerToken, elder, savedAt: new Date().toISOString() });
     return res;
   };
 
   const create = (elder: Elder) =>
-    run(async () => {
-      setCreated({ ...(await start(elder)), elder });
+    run(async (signal) => {
+      setCreated({ ...(await start(elder, signal)), elder });
     });
 
   /** Sends the demo recording through the same steps as a real one, then opens its page. */
   const createSample = () =>
-    run(async () => {
+    run(async (signal) => {
       try {
-        const recording = await fetch(SAMPLE.audioUrl);
-        if (!recording.ok) throw new Error("sample missing");
-        const { storyId, ownerToken } = await start(SAMPLE.elder);
-        await putAudio(storyId, ownerToken, await recording.blob());
-        await approve(storyId, ownerToken, true);
+        const recording = await getSample(SAMPLE.audioUrl, signal);
+        const { storyId, ownerToken } = await start(SAMPLE.elder, signal);
+        await putAudio(storyId, ownerToken, recording, signal);
+        await approve(storyId, ownerToken, true, signal);
+        if (signal.aborted) return;
         router.push(`/story/${encodeURIComponent(storyId)}#${ownerToken}`);
       } catch (error) {
         setSampleFailed(true);

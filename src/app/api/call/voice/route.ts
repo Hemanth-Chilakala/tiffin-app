@@ -1,6 +1,6 @@
 import { CallVoiceRequest, CallVoiceResponse } from "@/lib/contracts";
 import { voice } from "@/lib/server/call";
-import { checkContentLength, json, toErrorResponse } from "@/lib/server/http";
+import { checkContentLength, json, toErrorResponse, whileConnected } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
 import { publicLimits, takeLimits } from "@/lib/server/rate-limit";
 
@@ -13,7 +13,7 @@ export async function POST(request: Request): Promise<Response> {
     const body = CallVoiceRequest.parse(await request.json());
     await takeLimits(publicLimits("call_voice", request));
     const started = performance.now();
-    const response = await voice(body.line, body.voice);
+    const response = await whileConnected(request, () => voice(body.line, body.voice));
     log("call_voice", { ms: Math.round(performance.now() - started), voice: body.voice, audioMs: response.durationMs });
     return json(CallVoiceResponse.parse(response));
   } catch (err) {

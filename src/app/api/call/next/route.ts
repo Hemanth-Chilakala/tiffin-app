@@ -1,6 +1,6 @@
 import { CallNextRequest, CallNextResponse } from "@/lib/contracts";
 import { next } from "@/lib/server/call";
-import { checkContentLength, json, toErrorResponse } from "@/lib/server/http";
+import { checkContentLength, json, toErrorResponse, whileConnected } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
 import { publicLimits, takeLimits } from "@/lib/server/rate-limit";
 
@@ -13,7 +13,7 @@ export async function POST(request: Request): Promise<Response> {
     const body = CallNextRequest.parse(await request.json());
     await takeLimits(publicLimits("call_next", request));
     const started = performance.now();
-    const response = await next(body.line, body.recent, body.asked);
+    const response = await whileConnected(request, () => next(body.line, body.recent, body.asked));
     log("call_next", { ms: Math.round(performance.now() - started), support: response.support.status, question: response.question !== null });
     return json(CallNextResponse.parse(response));
   } catch (err) {

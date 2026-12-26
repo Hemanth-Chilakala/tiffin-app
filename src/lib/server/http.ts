@@ -4,6 +4,7 @@ import { inspectAudio, type AudioInfo } from "./audio-info";
 import { AppError } from "./errors";
 import { log } from "./log";
 import { AmbiguousCallError, SarvamError } from "./sarvam";
+export { whileConnected } from "./sarvam/client";
 
 export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });

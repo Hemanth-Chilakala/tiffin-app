@@ -5,7 +5,7 @@ import { ApiError, approve, checkRecordLink, putAudio } from "../api";
 import { MicError, openMic, startClip, stopStream, type ClipRecorder } from "../capture";
 import { ELDER_LIMIT_MS, ELDER_MIN_MS, ELDER_WARN_MS, elderReducer, initialElder } from "../elder-machine";
 import { tokenFromHash } from "../links";
-import { silenceAll } from "../turns";
+import { silenceAll, Turns } from "../turns";
 
 const linkUsed = (error: unknown) =>
   error instanceof ApiError && (error.code === "unauthorised" || error.code === "conflict" || error.code === "not_found");
@@ -24,28 +24,32 @@ export function useElderRecorder(storyId: string) {
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<ClipRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const aliveRef = useRef(true);
+  const session = useRef(new Turns());
   /** Blocks a second tap on send before React has caught up. */
   const sendingRef = useRef(false);
 
   useEffect(() => setToken(tokenFromHash(window.location.hash)), []);
 
-  // Asked before she records, so she never tells a whole story to a link that no longer works. No answer changes nothing.
+  const cancel = useCallback(() => {
+    session.current.cancel();
+    recRef.current?.dispose();
+    recRef.current = null;
+    stopStream(streamRef.current);
+    streamRef.current = null;
+  }, []);
+
+  // The answer may arrive after she has already opened the microphone.
   useEffect(() => {
     if (!token) return;
     let current = true;
-    checkRecordLink(storyId, token).catch((error: unknown) => current && linkUsed(error) && setClosed(true));
+    checkRecordLink(storyId, token).catch((error: unknown) => {
+      if (!current || !linkUsed(error)) return;
+      cancel();
+      dispatch({ type: "cancel" });
+      setClosed(true);
+    });
     return () => void (current = false);
-  }, [storyId, token]);
-
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-      recRef.current?.dispose();
-      stopStream(streamRef.current);
-    };
-  }, []);
+  }, [storyId, token, cancel]);
 
   useEffect(() => () => void (clip && URL.revokeObjectURL(clip.url)), [clip]);
 
@@ -53,14 +57,33 @@ export function useElderRecorder(storyId: string) {
     const rec = recRef.current;
     if (!rec) return;
     recRef.current = null;
-    const { blob, durationMs } = await rec.stop();
+    const mine = session.current.current;
+    const finished = rec.stop();
     rec.dispose();
     stopStream(streamRef.current);
     streamRef.current = null;
+    const { blob, durationMs } = await finished;
+    if (!session.current.isCurrent(mine)) return;
     const tooShort = durationMs < ELDER_MIN_MS;
     if (!tooShort) setClip({ blob, url: URL.createObjectURL(blob) });
     dispatch({ type: "stop", capped, tooShort });
   }, []);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      audioRef.current?.pause();
+      setPlaying(false);
+      if (recRef.current) void stop();
+      else if (state.phase === "asking") {
+        cancel();
+        dispatch({ type: "cancel" });
+      }
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [cancel, state.phase, stop]);
+  useEffect(() => cancel, [cancel]);
 
   useEffect(() => {
     if (state.phase !== "recording") return;
@@ -79,19 +102,21 @@ export function useElderRecorder(storyId: string) {
 
   /** Starts a recording, or records again from the review. */
   const start = async () => {
+    const mine = session.current.claim();
     pausePlayback();
     setClip(null);
     setElapsedMs(0);
     dispatch({ type: state.phase === "review" ? "record_again" : "start" });
     try {
       const stream = await openMic("default");
-      if (!aliveRef.current) return stopStream(stream);
+      if (!session.current.isCurrent(mine)) return stopStream(stream);
       silenceAll();
       // startClip stops the stream itself if recording cannot start, so no microphone is left on behind the message.
       recRef.current = startClip(stream);
       streamRef.current = stream;
       dispatch({ type: "mic_ready" });
     } catch (error) {
+      if (!session.current.isCurrent(mine)) return;
       dispatch({ type: error instanceof MicError && error.kind === "denied" ? "mic_denied" : "mic_error" });
     }
   };

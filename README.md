@@ -69,10 +69,11 @@ question, so every question the model suggests is checked for these first:
 - **Real Telugu.** Broken grammar is blocked, and the English must ask the same thing as the Telugu.
 
 If none of the three survive, the model gets one more try with the reasons. If that fails too, Tiffin offers a simple
-question written by hand, such as "What else do you remember?". These checks catch a lot, but not everything.
+question written by hand, such as "What else do you remember?". Bad news gets a caring line, also written by hand. These checks catch a lot, but not everything.
 
 The meaning is checked in the same way. Numbers and names are compared by code, then Prism is asked separately
-whether anything was added, changed or missed. When it is not sure, Tiffin says so and asks you to listen again.
+whether anything was added, changed or missed. When it is not sure, Tiffin says so, and
+during a call the question it gives you is "Ammamma, will you say that once more?"
 
 ## Sarvam models used
 
@@ -80,9 +81,9 @@ whether anything was added, changed or missed. When it is not sure, Tiffin says 
 | --- | --- |
 | **Saaras v4** | Hears elders, learners and the practice call. Batch jobs with word times for voice notes. |
 | **Sarvam 105B** | Ammamma's replies, the English meaning, the questions, your own news in Telugu, tidying a handwritten page, and stories in nine more languages. |
-| **Sarvam Prism** | Checks every meaning, question and translation, and decides whether your practice attempt asked the right thing. |
+| **Sarvam Prism** | Checks meanings, questions and translations, and decides whether your practice attempt asked the right thing. |
 | **Bulbul v4 Flash** | Ammamma's voice, and the slow reading of each question. |
-| **Document AI** | Reads the handwriting. Every page is read twice, and words where the two readings differ are marked. |
+| **Document AI** | Reads the handwriting. A page is read twice, unless the second reading is too slow, and words where the two differ are marked. |
 | **Mayura** | Second translator, for your own news or a story line that failed its check. |
 | **Transliteration** | Backup reading in English letters when the main one fails its check. |
 
@@ -112,7 +113,7 @@ On 26 December we tested the newer parts on inputs we made up:
 | Words read correctly from five printed pages, blurred and tilted | 167 of 186, and 6 of the 179 words shown were wrong without a warning mark |
 
 Bad news needs care instead of curiosity, so Tiffin also checks what a line is about: a death, an illness, a money worry.
-On 42 lines we wrote and kept aside while building it, it chose the right kind of answer for 40. We then fixed one of the two misses.
+On 42 lines we wrote and kept aside while building it, it chose the right kind of answer for 40. We have since added a rule for each of the two misses.
 
 The pages in the table use a handwriting-style font. Real handwriting is harder.
 

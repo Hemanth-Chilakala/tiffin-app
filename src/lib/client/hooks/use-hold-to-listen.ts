@@ -285,6 +285,7 @@ export function useHoldToListen(options: Options = {}) {
         startRecording();
       } else armIdle();
     } catch (error) {
+      if (callRef.current !== mine) return;
       if (error instanceof MicError && error.kind === "denied") dispatch({ type: "mic_denied" });
       else dispatch({ type: "mic_error", message: error instanceof Error ? error.message : "The microphone could not start." });
     }
@@ -356,7 +357,10 @@ export function useHoldToListen(options: Options = {}) {
     state,
     elder,
     editingElder,
-    startEditingElder: () => setEditingElder(true),
+    startEditingElder: () => {
+      closeMic();
+      setEditingElder(true);
+    },
     saveElder,
     /** Whether the grandchild has confirmed telling the person on the call about Sarvam. */
     told,

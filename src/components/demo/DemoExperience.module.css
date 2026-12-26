@@ -1,16 +1,25 @@
-/* One full screen per step. Nothing scrolls; only the colours, the words and her face change. */
+/* Reserve the actual height of the voice notice, including wrapped lines at large text sizes. */
 .scene {
   position: fixed;
   inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  container-type: size;
   overflow: clip;
   transition: background-color 0.6s, color 0.3s;
 }
 
+.scene > p[role="note"] {
+  position: relative;
+  grid-row: 2;
+}
+
 .main {
   position: absolute;
+  grid-row: 1 / 2;
   left: var(--edge);
   top: 0;
-  bottom: calc(var(--bar) + var(--safe-b));
+  bottom: 0;
   width: 47vw;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -48,9 +57,10 @@
 
 .her {
   position: absolute;
+  grid-row: 1 / 2;
   right: 2vw;
-  bottom: calc(var(--bar) + var(--safe-b));
-  height: calc(100% - var(--bar) - var(--safe-b) - 16px);
+  bottom: 0;
+  height: calc(100% - 16px);
   width: 46vw;
   pointer-events: none;
   z-index: 2;
@@ -104,7 +114,7 @@
     width: auto;
     top: 0;
     bottom: auto;
-    max-height: calc(100% - var(--bar) - var(--safe-b));
+    max-height: 100%;
     align-items: start;
     padding: max(64px, 3.9rem) 0 16px 10px;
   }
@@ -156,7 +166,7 @@
 
 @media (max-width: 760px) and (max-height: 740px) {
   .main {
-    padding-top: 54px;
+    padding-top: max(54px, 3.375rem);
   }
   .row {
     margin-top: 16px;
@@ -183,6 +193,13 @@
 @media (max-width: 760px) and (max-height: 41rem) {
   [data-s="pick"] .her,
   [data-s="say"] .her {
+    display: none;
+  }
+}
+
+/* Also works when only text is enlarged, which does not change the media query above. */
+@container (max-width: 20rem) and (max-height: 36rem) {
+  .her {
     display: none;
   }
 }

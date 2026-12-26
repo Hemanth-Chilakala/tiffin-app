@@ -19,3 +19,8 @@ test("the question writer is told every line, but may only ask about lines whose
   expect(sent).toContain("s2 English: It was red.");
   expect(sent).toContain("Ask only about these lines: s1.");
 });
+
+test("a request to leave the topic alone also rules out the open fallback", async () => {
+  const lines = [line("s1", "ఆ గొడవ గురించి అడగకు.", "Don't ask about the quarrel.", "ok")];
+  expect(await writeQuestions(lines, { te: "అమ్మమ్మ", roman: "Ammamma" }, true)).toEqual([]);
+});

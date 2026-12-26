@@ -82,6 +82,7 @@ export function OwnWordsScreen({ elder, onChangeElder, onBack }: { elder: Elder;
               disabled={own.working || !live}
               onPress={own.hold.press}
               onRelease={own.hold.release}
+              onCancel={own.hold.cancel}
             />
           }
           tiers={[
@@ -140,6 +141,7 @@ function SayOwn({ phrase, live, elder, onChange, onBack }: { phrase: OwnPhrase; 
                 pr.press();
               }}
               onRelease={pr.release}
+              onCancel={pr.cancel}
               describedBy="own-note"
             />
           }
@@ -175,7 +177,7 @@ function SayOwn({ phrase, live, elder, onChange, onBack }: { phrase: OwnPhrase; 
         )}
       </div>
       <p id="own-note" className={`sm ${styles.note}`} role="status">
-        {pr.state.phase === "idle" ? (slow.problem ?? `Practise it here, then say it to ${elder.roman} yourself.`) : practiceNote(pr.state, live)}
+        {slow.problem ?? (pr.state.phase === "idle" ? `Practise it here, then say it to ${elder.roman} yourself.` : practiceNote(pr.state, live))}
       </p>
     </Scene>
     {onBack ? null : (

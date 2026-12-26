@@ -52,7 +52,7 @@ export function SayBand({ phrase, live, slow, intro }: { phrase: Phrase; live: b
             </button>
           ) : null}
           <p id="practice-result" className={band.lead} role="status">
-            {(pr.state.phase === "idle" ? slow?.problem : null) ?? practiceNote(pr.state, live)}
+            {slow?.problem ?? practiceNote(pr.state, live)}
           </p>
         </div>
         {live ? (
@@ -61,7 +61,7 @@ export function SayBand({ phrase, live, slow, intro }: { phrase: Phrase; live: b
             top={<LidButton ref={lid} mode="hold" label={pr.recording ? "Let go when done" : "Hold and say it"} active={pr.recording} disabled={pr.state.phase === "checking"} onPress={() => {
                   slow?.stop?.();
                   pr.press();
-                }} onRelease={pr.release} describedBy="practice-result" />}
+                }} onRelease={pr.release} onCancel={pr.cancel} describedBy="practice-result" />}
             tiers={[{ key: "flowers", colour: "pea" }]}
           />
         ) : null}

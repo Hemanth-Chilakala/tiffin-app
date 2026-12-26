@@ -27,24 +27,28 @@ export function useStory(storyId: string) {
   const [busy, setBusy] = useState(false);
   const [familyUrl, setFamilyUrl] = useState<string | null>(null);
   const [family, setFamily] = useState<FamilyControl>({ state: "idle" });
-  /** Grows with each family change the server confirmed, so a look that started before it cannot undo it on screen. */
-  const familyEdits = useRef(0);
+  // A slow poll may finish after a newer answer, a sharing change or even deletion.
+  const requested = useRef(0);
+  const applied = useRef(0);
   const familyBusy = useRef(false);
 
   useEffect(() => {
     setToken(tokenFromHash(window.location.hash) ?? ownerTokenFor(storyId));
+    return () => void (applied.current = ++requested.current);
   }, [storyId]);
 
   const reload = useCallback(async () => {
     if (!token) return;
-    const seen = familyEdits.current;
+    const mine = ++requested.current;
     try {
       const s = await getStory(storyId, token);
-      setStory((old) => (familyEdits.current !== seen && old ? { ...s, family: old.family } : s));
+      if (mine < applied.current) return;
+      applied.current = mine;
+      setStory(s);
       setError(null);
       saveStory({ id: storyId, ownerToken: token, elder: s.elder, savedAt: s.createdAt });
     } catch (err) {
-      setError(describeFailure(err).message);
+      if (mine >= applied.current) setError(describeFailure(err).message);
     }
   }, [storyId, token]);
 
@@ -76,7 +80,7 @@ export function useStory(storyId: string) {
         await closeFamily(storyId, token);
         setFamilyUrl(null);
       }
-      familyEdits.current++;
+      applied.current = ++requested.current;
       setStory((old) => (old ? familyAfter(old, action) : old));
       setFamily({ state: "done", action });
       return true;
@@ -140,12 +144,15 @@ export function useStory(storyId: string) {
     /** Looks at the story again after an uncertain family change, then clears the message if the look worked. */
     checkFamily: async () => {
       if (!token) return;
+      const mine = ++requested.current;
       try {
         const s = await getStory(storyId, token);
+        if (mine < applied.current) return;
+        applied.current = mine;
         setStory(s);
         setFamily({ state: "idle" });
       } catch (err) {
-        setFamily((f) => (f.state === "failed" ? { ...f, message: describeFailure(err).message } : f));
+        if (mine === requested.current) setFamily((f) => (f.state === "failed" ? { ...f, message: describeFailure(err).message } : f));
       }
     },
     /** Removes the story from Tiffin and forgets it in this browser. Resolves true when done. */
@@ -153,6 +160,7 @@ export function useStory(storyId: string) {
       if (!token) return false;
       const ok = await run(() => deleteStory(storyId, token));
       if (ok) {
+        applied.current = ++requested.current;
         forgetStory(storyId);
         setDeleted(true);
       }
@@ -241,6 +249,8 @@ export function useStoryPlayback(story: Playable, token: string) {
   );
 
   const isStory = storyUrl !== null && audio.src === storyUrl;
+  const storyError = audioProblem ?? (isStory ? audio.problem : null);
+  const readingError = slowProblem ?? (!isStory ? audio.problem : null);
   const playing = isStory && audio.status === "playing";
   const [line, setLine] = useState(-1);
   /** Attach to an element whose width shows how far through her story we are. */
@@ -255,19 +265,22 @@ export function useStoryPlayback(story: Playable, token: string) {
   }, playing);
 
   return {
-    ready: storyUrl !== null,
-    audioState,
+    ready: storyUrl !== null && !storyError,
+    audioState: storyError ? "failed" : audioState,
     /** Plain words when her recording did not load. */
-    audioProblem,
-    retryAudio: () => audioState === "failed" && setAttempt((n) => n + 1),
+    audioProblem: storyError,
+    retryAudio: () => {
+      audio.stop();
+      setAttempt((n) => n + 1);
+    },
     playing,
     /** The line she is saying now, or -1. Changes only when the line does. */
     line: isStory ? line : -1,
     progressRef,
     /** Either problem, for screens that show one message. Prefer `audioProblem` and `slowProblem`. */
-    problem: audioProblem ?? slowProblem,
+    problem: storyError ?? readingError,
     /** Plain words when a slow reading did not load; cleared by the next tap and by `stop()`. */
-    slowProblem,
+    slowProblem: readingError,
     live,
     toggle: () => {
       if (!storyUrl) return;

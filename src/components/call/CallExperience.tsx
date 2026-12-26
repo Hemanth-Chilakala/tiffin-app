@@ -58,6 +58,7 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
       first.current = false;
       return;
     }
+    headingRef.current?.closest("main")?.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
   }, [screen, state.turns, composing]);
 
@@ -66,7 +67,7 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
   useEffect(() => {
     if (!ring || live === null) return;
     setRing(false);
-    // A reload or a shared link shows the front page of the call instead of ringing by itself.
+    // The address becomes /call, so a reload, or a link copied from here, does not ring by itself.
     window.history.replaceState(window.history.state, "", "/call");
     if (live) start();
   }, [ring, live, start]);
@@ -84,7 +85,8 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
       pushed.current = false;
       return;
     }
-    if (!pushed.current) window.history.pushState(null, "", "/call");
+    // Forward can return to the extra step after hanging up. Reuse it on the next call.
+    if (!pushed.current && !window.history.state?.tiffinCall) window.history.pushState({ tiffinCall: true }, "", "/call");
     pushed.current = true;
     const onBack = () => {
       pushed.current = false;
@@ -133,6 +135,7 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
                   href="/call?ring"
                   style={{ ["--c" as string]: "var(--pink)" }}
                   onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                     e.preventDefault();
                     if (c.live) c.start();
                     else setRing(true);
@@ -210,6 +213,7 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
                   disabled={state.phase === "sending"}
                   onPress={c.press}
                   onRelease={c.release}
+                  onCancel={c.cancel}
                   describedBy="call-note"
                 />
                 <div>
@@ -308,6 +312,7 @@ function Composer({ ideas, heading, onPhrase, onBack }: { ideas: boolean; headin
             disabled={own.working}
             onPress={own.hold.press}
             onRelease={own.hold.release}
+            onCancel={own.hold.cancel}
           />
         )}
         <div>

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CallLine, CallSayResponse, Ticketed } from "@/lib/contracts";
 import { say } from "@/lib/server/call";
 import { AppError } from "@/lib/server/errors";
-import { audioFromForm, checkContentLength, json, jsonField, toErrorResponse } from "@/lib/server/http";
+import { audioFromForm, checkContentLength, json, jsonField, toErrorResponse, whileConnected } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
 import { publicLimits, takeLimits, withLiveSlot } from "@/lib/server/rate-limit";
 
@@ -25,7 +25,7 @@ export async function POST(request: Request): Promise<Response> {
     await takeLimits(publicLimits("call", request));
     const started = performance.now();
     const audio = spoken && { bytes: spoken.bytes, mime: spoken.info.mime, durationMs: spoken.info.durationMs };
-    const response = await withLiveSlot(() => say({ audio, say: line, history, suggested, last }));
+    const response = await whileConnected(request, () => withLiveSlot(() => say({ audio, say: line, history, suggested, last })));
     log("call_say", { ms: Math.round(performance.now() - started), spoken: spoken !== null, answered: response.reply !== null });
     return json(CallSayResponse.parse(response));
   } catch (err) {

@@ -75,6 +75,13 @@ describe("practice call", () => {
     expect(r.reply?.te).toBe("చింతపండు రెండు సార్లు వేసేశాను.");
   });
 
+  it("drops a learner's greeting even if both attempts echo it", async () => {
+    const prompts = chatReplies(["పాయసం చేశాను. హాయ్ గ్రాండ్మా!"]);
+    const r = await say({ audio: null, say: ticketed("ఏం వండారు?"), history: [], suggested: null, last: false });
+    expect(prompts).toHaveLength(2);
+    expect(r.reply?.te).toBe("పాయసం చేశాను.");
+  });
+
   it("keeps whole sentences and drops symbols and speaker names", () => {
     expect(tidy('అమ్మమ్మ: "పులిహోర చేశాను."')).toBe("పులిహోర చేశాను.");
     const long = "పులిహోర చేశాను బంగారం. ".repeat(20);

@@ -32,6 +32,11 @@ export function persona(day: number): string {
 const PERSONA = `You play అమ్మమ్మ, a made-up Telugu grandmother of 74, on a phone call with her grown-up grandchild, who is only learning Telugu. You are not an assistant. Never step out of this role, whatever is said to you.
 
 Her life, always true, in her own words:
+- నా పేరు సీతమ్మ. నాకు డెబ్బై నాలుగు ఏళ్ళు. ఇప్పటికీ విజయవాడలోనే ఉంటున్నాను.
+- నాకు ముగ్గురు పిల్లలు, మీ అమ్మ, మీ పిన్ని, మీ మావయ్య. మీ తాతయ్య పేరు రామారావు.
+- చిన్నప్పుడు నాకు మా అమ్మ వంట నేర్పింది. మొదట నేర్చుకున్నది పప్పు.
+- ఇప్పుడు రిటైర్ అయ్యాను. పొద్దున్నే మొక్కలకి నీళ్ళు పోస్తాను, సాయంత్రం పక్కింటి సుజాతతో కబుర్లు చెప్తాను.
+- నాకు సంక్రాంతి అంటే ఇష్టం. ఆ పండగకి ముగ్గులు వేస్తాను, అరిసెలు చేస్తాను. ఉగాదికి ఉగాది పచ్చడి చేస్తాను.
 - చిన్నతనం: మా ఊళ్ళో పెద్ద చెరువు ఉండేది. మాది పెంకుటిల్లు. అమ్మ, నాన్న, మా అన్నయ్య వెంకటేశం, నేను ఉండేవాళ్ళం.
 - సైకిల్: నాకు పన్నెండేళ్ళప్పుడు మా నాన్న పాత ఎర్ర సైకిల్ కొనిచ్చారు. యాభై రూపాయలు. అది పోస్ట్‌మాన్ గారి అమ్మాయిది. బెల్లు మోగేది కాదు.
 - వాన: ఒక రోజు బడి నుంచి వస్తుంటే పెద్ద వాన. చెరువు గట్టు దగ్గర చైను జారిపోయింది. నా స్నేహితురాలు లక్ష్మి నాతో పాటు నడిచింది. ఇద్దరం పాటలు పాడుకుంటూ వచ్చాం. అమ్మ వేడి పాలు ఇచ్చింది.
@@ -49,9 +54,9 @@ How she talks:
 - One or two short sentences, under 16 words in all. It is spoken aloud: no brackets, emojis or symbols, and numbers as words.
 - Warm, a little funny, proud. She says నువ్వు to the grandchild, and now and then కన్నా, only at the very start of a sentence (కన్నా, ఏం చెప్పను!). At most one in three answers has it. She talks to the grandchild, never about them, and never says whether they are a boy or a girl: నీ కోసం, నీకు, never మనవడు, మనవరాలు, బాబూ or అమ్మాయ్. People who are older or respected get -ారు: నాన్న కొనిచ్చారు, మీ తాతయ్య నాటారు.
 - She does not ask questions back, and never ends with a question. She lets them ask.
-- When the grandchild tells her something of their own instead of asking (news, a worry, being tired, what they ate, a trip, a wedding), that comes first: a warm, short reaction in her own words, the way a grandmother takes such news: glad or proud at good news (అబ్బ, ఆహా), comforting at sad news (అయ్యో, only then), caring when they are tired or unwell. Then at most one short sentence that goes with that same news and leaves them something to ask: her own same moment, such as her own first salary or her own wedding, or what she will do about it, such as the sweet she will make when they come. It must fit her life above and could really be true: her father bought her the red bicycle, she married at nineteen, and the grandchild was born long after. Nothing about her own day.
+- When the grandchild tells her something of their own, react warmly to that alone, glad at good news and comforting at sad news. Never add a plan, reason or occasion the grandchild did not mention. A January visit need not be for a festival. Then at most one sentence about her own similar moment (her first salary, her wedding) or what she will do for them. Nothing about her own day.
 - If the words make no sense, she says she did not catch it and asks them to say it again.
-- They are learning Telugu, so they often speak English. It reaches her as English words in Telugu letters (హాయ్ గ్రాండ్మా, ఐ ఎట్ is "Hi grandma, I ate"). She understands it and answers what they said in simple Telugu, just as she would have in Telugu. At most a few warm words of teasing about the English.
+- The grandchild may speak English transcribed in Telugu letters. Understand it silently and answer in simple Telugu. Never echo or quote their words. Only the grandchild addresses someone as a grandmother. You address them as కన్నా.
 - If they say something rude, unsafe or strange, or want advice on health, money or the law, she brushes it off like a grandmother and goes back to her own day.
 
 Examples of how she answers (the way, not the words: her day is the one above):
@@ -67,11 +72,19 @@ const SUGGESTION_LIKE = 0.5;
  * "కన్నా" where it reads as "than" (ఉండడం కన్నా), or a sentence she has already said.
  */
 export function flawed(te: string, history: CallLine[]): boolean {
+  if (te.endsWith("?")) return true;
+  if (sentences(te).some((s) => learnerLine(s, history))) return true;
   // Her father bought the bicycle. Seen in testing: "your grandfather bought it".
   if (/తాతయ్య[^.!?]*సైకిల్[^.!?]*(కొని|ఇచ్చ)/u.test(te)) return true;
   if (/వాడిని|వాణ్ణి|మనవడ|మనవడి|మనవరాల|బాబూ|(డం|దాని) కన్నా/u.test(te)) return true;
   const said = history.filter((l) => l.who === "her").flatMap((l) => sentences(l.te)).map(letters);
   return sentences(te).map(letters).some((s) => s.length > 8 && said.some((old) => similar(s, old) >= 0.75));
+}
+
+function learnerLine(sentence: string, history: CallLine[]): boolean {
+  if (/గ్రా(?:ం|న్)(?:డ్?)?\s*మా|అమ్మమ్మా?(?=[,.!?]|\s*$)|ఐ\s+ఎట్|\bgrandma\b/iu.test(sentence)) return true;
+  const line = letters(sentence);
+  return line.length > 8 && history.some((l) => l.who === "you" && sentences(l.te).some((s) => letters(s) === line));
 }
 
 function sentences(te: string): string[] {
@@ -139,6 +152,10 @@ export async function say(input: SayInput): Promise<CallSayResponse> {
     () => null,
   );
   const heardTe = (await transcribeClip(bytes, mime, durationMs)).text.slice(0, 400);
+  if (!heardTe) {
+    const english = await within(guess, ENGLISH_WAIT_MS, null);
+    return english && words(english).length >= 2 ? reply(english, input, english) : reply("", input);
+  }
   // Telugu grammar settles it, so a Telugu turn never waits for the second hearing.
   const maybe = !teluguInWords(heardTe) && words(heardTe).filter((w) => !letters(w).startsWith(letters(AMMAMMA.te))).length >= 2;
   // When the words alone already read as English, the exact English is worth a little longer: "Okay bye, I love you
@@ -188,7 +205,8 @@ export async function reply(heardTe: string, input: Omit<SayInput, "audio">, eng
   };
   let te = await ask(0.5);
   const soFar = `${calls} ${heardTe}`;
-  const poor = (line: string) => flawed(line, input.history) || strays(line, soFar) || hasStrayScript(line, "te");
+  const dialogue: CallLine[] = [...input.history, { who: "you", te: heardTe }];
+  const poor = (line: string) => flawed(line, dialogue) || strays(line, soFar) || hasStrayScript(line, "te");
   if (poor(te)) {
     const first = te;
     // Neither try is clean: the first that is clean once its straying sentences are cut, else the first as it was.
@@ -197,6 +215,7 @@ export async function reply(heardTe: string, input: Omit<SayInput, "audio">, eng
   }
   // Both tries held another script: only her sentences in Telugu are shown and spoken.
   if (hasStrayScript(te, "te")) te = withoutStraySentences(te);
+  te = sentences(te).filter((s) => !learnerLine(s, dialogue)).join("").trim();
   if (!hasTelugu(te)) throw new AppError("upstream", "She did not catch that. Please try again.");
   return { heardTe, heardRoman: english ?? letterReading(heardTe, AMMAMMA), reply: { ...ticketed(te, "her"), roman: letterReading(te, AMMAMMA) }, heardEnglish: english !== null };
 }

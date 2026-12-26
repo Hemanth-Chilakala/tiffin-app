@@ -34,10 +34,11 @@ function fold(line: string): string {
   return [...out, now].join(`${CRLF} `);
 }
 
-/** The first Sunday that is still ahead of everyone, whatever their time zone: at least one whole day away. */
+/** At UTC+14, Sunday at 10 am is already here at 8 pm UTC on Saturday. */
 export function nextSunday(now: Date): string {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   while (d.getUTCDay() !== 0) d.setUTCDate(d.getUTCDate() + 1);
+  if (d.getTime() - 4 * 3_600_000 <= now.getTime()) d.setUTCDate(d.getUTCDate() + 7);
   return d.toISOString().slice(0, 10).replaceAll("-", "");
 }
 

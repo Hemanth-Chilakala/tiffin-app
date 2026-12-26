@@ -1,6 +1,6 @@
 import { LetterResponse, Story } from "@/lib/contracts";
 import { AppError } from "@/lib/server/errors";
-import { json, jsonField, readBody, toErrorResponse } from "@/lib/server/http";
+import { json, jsonField, readBody, toErrorResponse, whileConnected } from "@/lib/server/http";
 import { IMAGE_MAX_BYTES, inspectImage } from "@/lib/server/image-info";
 import { readLetter } from "@/lib/server/letter";
 import { log } from "@/lib/server/log";
@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!check.ok) throw new AppError("bad_request", check.reason);
     await takeLimits(publicLimits("letter", request));
     const started = performance.now();
-    const response = await withLiveSlot(() => readLetter({ image, info: check.info, elder }));
+    const response = await whileConnected(request, () => withLiveSlot(() => readLetter({ image, info: check.info, elder })));
     log("letter", {
       ms: Math.round(performance.now() - started),
       format: check.info.format,

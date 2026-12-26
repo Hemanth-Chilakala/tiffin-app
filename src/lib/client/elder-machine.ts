@@ -19,6 +19,7 @@ export type ElderState = {
 export type ElderEvent =
   | { type: "start" }
   | { type: "mic_ready" }
+  | { type: "cancel" }
   | { type: "mic_denied" }
   | { type: "mic_error" }
   | { type: "stop"; capped: boolean; tooShort: boolean }
@@ -45,6 +46,8 @@ export function elderReducer(state: ElderState, event: ElderEvent): ElderState {
       return state.phase === "intro" || state.phase === "review" ? { ...state, ...fresh, phase: "asking" } : state;
     case "mic_ready":
       return state.phase === "asking" ? { ...state, phase: "recording" } : state;
+    case "cancel":
+      return state.phase === "asking" || state.phase === "recording" ? initialElder : state;
     case "mic_denied":
       return state.phase === "asking" ? { ...state, phase: "intro", problem: "denied" } : state;
     case "mic_error":

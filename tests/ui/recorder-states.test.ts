@@ -85,6 +85,11 @@ describe("hold-to-listen", () => {
 describe("elder recording", () => {
   const elder = (events: ElderEvent[], start: ElderState = initialElder) => run(elderReducer, start, events);
 
+  it("ignores late permission on a hidden page and stops when a link has expired", () => {
+    expect(elder([{ type: "start" }, { type: "cancel" }, { type: "mic_ready" }])).toEqual(initialElder);
+    expect(elder([{ type: "start" }, { type: "mic_ready" }, { type: "cancel" }])).toEqual(initialElder);
+  });
+
   it("records, stops, and waits for her to choose", () => {
     const s = elder([{ type: "start" }, { type: "mic_ready" }, { type: "stop", capped: false, tooShort: false }]);
     expect(s.phase).toBe("review");

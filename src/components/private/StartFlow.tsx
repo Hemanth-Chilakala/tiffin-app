@@ -6,6 +6,7 @@ import { SAMPLE_ID } from "@/content/family";
 import { Figure } from "../art/Figure";
 import { ElderPick, OwnName, useElderPick } from "../ElderPick";
 import { Scene } from "../Scene";
+import { useStepFocus } from "../use-step-focus";
 import { CopyLink } from "./CopyLink";
 import styles from "./StartFlow.module.css";
 
@@ -17,6 +18,7 @@ export function StartFlow() {
   const c = useCreateStory();
   const pick = useElderPick((elder) => void c.create(elder));
   const { created, mine, busy, error } = c;
+  useStepFocus(created ? "links" : "who");
 
   const problem = error ? (
     <p className="mid" role="alert">

@@ -11,8 +11,12 @@ export const familyLink = (origin: string, id: string, familyToken: string) =>
   `${origin}/family/${encodeURIComponent(id)}#${familyToken}`;
 
 export function tokenFromHash(hash: string): string | null {
-  const token = decodeURIComponent(hash.replace(/^#/, "")).trim();
-  return token.length > 0 ? token : null;
+  try {
+    return decodeURIComponent(hash.replace(/^#/, "")).trim() || null;
+  } catch {
+    // A copied link can end halfway through an escape.
+    return null;
+  }
 }
 
 export type SavedStory = { id: string; ownerToken: string; elder: Story["elder"]; savedAt: string };
@@ -22,19 +26,29 @@ const KEY = "tiffin.stories";
 export function savedStories(): SavedStory[] {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]") as unknown;
-    return Array.isArray(raw) ? (raw as SavedStory[]).filter((s) => typeof s?.id === "string" && typeof s?.ownerToken === "string") : [];
+    return Array.isArray(raw) ? (raw as SavedStory[]).filter((s) =>
+      typeof s?.id === "string" && typeof s.ownerToken === "string" && typeof s.elder?.roman === "string" && typeof s.elder.te === "string"
+    ) : [];
   } catch {
     return [];
   }
 }
 
+function remember(stories: SavedStory[]): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(stories));
+  } catch {
+    // Storage may be disabled or full. The private link still works.
+  }
+}
+
 export function saveStory(story: SavedStory): void {
   const rest = savedStories().filter((s) => s.id !== story.id);
-  localStorage.setItem(KEY, JSON.stringify([story, ...rest]));
+  remember([story, ...rest]);
 }
 
 export function forgetStory(id: string): void {
-  localStorage.setItem(KEY, JSON.stringify(savedStories().filter((s) => s.id !== id)));
+  remember(savedStories().filter((s) => s.id !== id));
 }
 
 export function ownerTokenFor(id: string): string | null {

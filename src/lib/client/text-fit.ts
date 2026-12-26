@@ -25,7 +25,7 @@ export function sayLineSize(roman: string): CaptionSize {
 
 /** Grandmother names, as families write them. Only these get Ammamma drawn; anyone else gets the tiffin alone. */
 const GRANDMOTHER = new Set([
-  "ammamma", "amamma", "ammama", "amama", "nanamma", "nannamma", "naanamma", "nayanamma", "nayanamma", "bamma", "baamma",
+  "ammamma", "amamma", "ammama", "amama", "nanamma", "nannamma", "naanamma", "nayanamma", "bamma", "baamma",
   "avva", "ammammagaru", "nanammagaru", "grandma", "granny", "grandmother", "nani", "nanima", "dadi", "paati", "aaji",
 ]);
 const GRANDMOTHER_TE = ["అమ్మమ్మ", "నానమ్మ", "నాన్నమ్మ", "నాయనమ్మ", "బామ్మ", "అవ్వ"];

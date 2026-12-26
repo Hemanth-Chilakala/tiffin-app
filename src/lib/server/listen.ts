@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
 import { asksAgainAboutFood, eatenSoFar } from "./checks/eating";
 import { checkMeaning } from "./checks/meaning";
+import { ownership } from "./checks/possessive";
 import {
   aboutThem, againQuestion, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
   rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line,
@@ -45,6 +46,7 @@ Reply in JSON with these keys:
 - q1_detail, q2_detail, q3_detail: the words from what ${name} just said that each question follows up on, copied exactly in Telugu script.
 
 Rules for every question:
+- In the elder's words నీ, మీ and నువ్వు refer to the grandchild. Ask about the elder's part in that news. In the question నీ చదువు becomes నా చదువు (my studies). Never ask the elder to explain the grandchild's plans as if they were the elder's.
 - Ask about one concrete detail ${name} just mentioned and left open: why it was so, who else was there, how they knew or managed, where, when, what they did with it, what happened next. "Why" is often the best question. Never ask what they have already told you.
 - First find what makes this line worth telling, and make q1 about it: a person ${name} names (what that person said or did: "మీ నాన్న ఏమన్నారు?"), the funny, surprising or odd bit (why it happened), or, when ${name} says "we", who was with them ("ఎవరితో కలిసి వెళ్ళేవారు?").
 - The three questions ask three different kinds of thing. None is a question that would fit after almost anything, such as "ఎలా ఉంది?", "ఎలా ఉండేది?", "వేడిగా ఉందా?", "తర్వాత ఏం జరిగింది?" or "మీకు ఎలా అనిపించింది?". Ask how ${name} felt only when what they said is itself about a feeling. Ask what ${name} would enjoy answering: after a first salary, "ఆ మొదటి జీతంతో ఏం కొన్నారు?"; after a letter kept secret, "ఆ ఉత్తరంలో ఏం రాశారు?".
@@ -64,7 +66,7 @@ export type ListenCandidate = Candidate & { roman: string };
 const MEANING_PROMPT = `You translate one thing a Telugu elder just said on the phone into English, for a grandchild who understands only a little Telugu.
 - Faithful and complete, in natural everyday English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing and leave nothing out.
 - Telugu often leaves out who did it; the verb ending says so. -ాను, -ేదాన్ని and -ేవాడిని are "I". -ాం and -ేవాళ్ళం are "we". -ారు and -ేవారు are "he", "she" or "they" with respect, or "you". -ాడు is "he". -ింది and -ేది are "she" or "it". Never turn he, she or they into I. -తున్నాను is going on now: "I am" or "I have been", never "I was". ఈ మధ్య means "lately": ఈ మధ్య రోజూ నడుస్తున్నాను is "Lately I have been walking every day".
-- మీ తాతయ్య and మీ మావయ్య are "your grandfather" and "your uncle"; మా నాన్న is "my father".
+- మీ and నీ before relatives or belongings mean "your": మీ నాన్నగారు is "your father". మా and నా mean "my" or "our": మా నాన్న is "my father".
 - కన్నా, నాన్నా, బంగారం or బుజ్జీ said to the grandchild is only "dear". బంగారం is gold only when it is bought, sold or worn.
 - A dish, sweet or custom with no exact English word keeps its Telugu name in English letters: జున్ను is junnu, not cheese; ముగ్గు is muggu.
 - లేరు about a person can mean they have passed away.
@@ -189,9 +191,9 @@ export async function respond(
   const eaten = eatenSoFar(heardTe, recent, asked);
   const care = kindly(heardTe, elder, situation, eaten);
   const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
-  const heardEn = meant.status === "fulfilled" ? meant.value : "";
+  const heardEn = meant.status === "fulfilled" ? ownership(heardTe, meant.value).english : "";
   // Bad news with nothing else in it: the caring line is the question, so the model's need no checks.
-  const first = wondered.status === "fulfilled" && !caring?.first ? wondered.value : { candidates: [] };
+  const first = heardEn && wondered.status === "fulfilled" && !caring?.first ? wondered.value : { candidates: [] };
   const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation) && !asksAgainAboutFood(c.te, eaten);
   const [meaning, verdicts] = await timed("checks", Promise.all([
     heardEn ? checkMeaning(heardTe, heardEn, [elder.roman]) : UNSURE,
@@ -199,18 +201,18 @@ export async function respond(
   ]));
   const support: Support = hasStrayScript(heardEn, "latin") && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
   let all: CandidateVerdict[] = verdicts;
-  let chosen = pickQuestion(verdicts, heardTe);
+  let chosen = pickQuestion(verdicts, heardTe, asked.at(-1));
   // Nothing of the model's passed: the questions written by hand are judged now, beside its second attempt, so a turn
   // that ends up needing one hardly waits, and a turn that does not never pays for it in time.
   const byHand = chosen || caring?.first || support.status !== "ok" ? Promise.resolve(null) : handWritten(heardTe, heardEn, elder, recent, asked, situation, verdicts);
   byHand.catch(() => undefined);
   // Nothing passed everything: one second attempt with the reasons, if it can finish in time.
-  if (!chosen && verdicts.length > 0 && performance.now() - start < RETRY_IF_BEFORE_MS) {
+  if (!chosen && support.status === "ok" && verdicts.length > 0 && performance.now() - start < RETRY_IF_BEFORE_MS) {
     try {
       const second = await timed("language", askLanguage(heardTe, elder, recent, asked, rejectionNotes(verdicts), RETRY_CHAT_TIMEOUT_MS));
       const more = await timed("checks", judgeCandidates(second.candidates.filter(kind), heardTe, heardEn, elder, situation));
       all = [...verdicts, ...more];
-      chosen = pickQuestion(more, heardTe);
+      chosen = pickQuestion(more, heardTe, asked.at(-1));
     } catch {
       // A slow or failed second attempt only means falling back to the first one's candidates.
     }
@@ -252,7 +254,7 @@ async function handWritten(
     .filter((q): q is Line => q !== null && q.te !== last.te && isKind(q.te, heardTe, situation) && !asked.some((a) => sameQuestion(a, q.te)))
     .filter((q, i, all) => all.findIndex((o) => o.te === q.te) === i);
   const passed = await judgeByHand(lines, heardTe, heardEn, elder).catch(() => lines.map(() => false));
-  return lines.find((_, i) => passed[i]) ?? last;
+  return lines.find((_, i) => passed[i]) ?? (asked.some((a) => sameQuestion(a, last.te)) ? null : last);
 }
 
 function result(

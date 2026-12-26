@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { config } from "../config";
 import { AppError } from "../errors";
 import { sleep } from "../lock";
@@ -6,6 +7,13 @@ import { FirestoreLedger } from "./ledger-firestore";
 import { LocalLedger } from "./ledger-local";
 
 let ledger: Ledger | undefined;
+
+const connection = new AsyncLocalStorage<AbortSignal>();
+
+/** Live requests only. Work already sent can be billed, so let it settle and stop before the next paid step. */
+export function whileConnected<T>(request: Request, work: () => Promise<T>): Promise<T> {
+  return connection.run(request.signal, work);
+}
 
 export function getLedger(): Ledger {
   ledger ??= config().store === "cloud" ? new FirestoreLedger() : new LocalLedger();
@@ -92,6 +100,8 @@ export async function paidCallOpen<T>(call: PaidCall<T>): Promise<{ result: T; r
 }
 
 async function callWithReservation<T>(call: PaidCall<T>, settle: boolean): Promise<{ result: T; reservationId: string }> {
+  const signal = connection.getStore();
+  signal?.throwIfAborted();
   const cfg = config();
   if (!cfg.sarvamKey) throw new AppError("upstream", "The speech service is not set up.");
   const book = getLedger();
@@ -102,6 +112,10 @@ async function callWithReservation<T>(call: PaidCall<T>, settle: boolean): Promi
     if (call.pace && !(await call.pace.turn(deadline))) {
       await book.release(reservation.id);
       throw new BusyError(429);
+    }
+    if (signal?.aborted) {
+      await book.release(reservation.id);
+      signal.throwIfAborted();
     }
     let response: Response;
     try {

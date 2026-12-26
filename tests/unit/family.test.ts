@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FamilyStory } from "../../src/lib/contracts";
 import { chatPace } from "../../src/lib/server/sarvam/chat-pace";
-import { setLedger } from "../../src/lib/server/sarvam/client";
+import { getLedger, setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
 import { withoutExtraName,
   closeFamilyLink, codeReasons, elderGender, familyAudio, hasFamilyWord, openFamilyLink, readFamilyStory, singleStops, splitNumbered, writerPrompt,
@@ -524,7 +524,12 @@ describe("family link: reading in another language", () => {
     vi.stubGlobal("fetch", fake.fetch);
     let done = false;
     const reading = readFamilyStory(s.storyId, s.familyToken, "hi-IN", free).catch((e: unknown) => e).finally(() => (done = true));
-    await new Promise((r) => setTimeout(r, 1500));
+    // Wait for the refused batch to exhaust its retries, even when the writer ran slowly.
+    await vi.waitFor(async () => {
+      const entries = await (getLedger() as LocalLedger).entries();
+      expect(entries.some((e) => e.status === "released")).toBe(true);
+      expect(fake.calls.prism).toHaveLength(4);
+    }, { timeout: 8000 });
     expect(done).toBe(false);
     expect((await getStore().get(s.storyId))!.familyLeases?.["hi-IN"]).toBeTruthy();
     finish();
@@ -747,8 +752,14 @@ describe("family translation of a long story", () => {
     let skew = 0;
     vi.spyOn(Date, "now").mockImplementation(() => real() + skew);
     let writes = 0;
-    // The request's minute runs out just as the last group is written.
-    const fake = fakeSarvam({ onWrite: async () => void (++writes === 6 && (skew = 61_000)) });
+    // Move the clock only after all six writer charges settle. A jump inside the ledger lock would expire it.
+    const ledger = getLedger();
+    const settle = ledger.settle.bind(ledger);
+    vi.spyOn(ledger, "settle").mockImplementation(async (id, amount) => {
+      await settle(id, amount);
+      if (++writes === 6) skew = 61_000;
+    });
+    const fake = fakeSarvam();
     vi.stubGlobal("fetch", fake.fetch);
     const s = await sharedStory();
     await getStore().update(s.storyId, (r) => ({ ...r, segments: lines }));

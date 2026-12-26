@@ -207,6 +207,7 @@ export async function writeQuestions(segments: Segment[], elder: Elder, makeDo =
       break;
     }
     const situation = await known;
+    if (situation.is.doNotAsk) return [];
     // A story is over when it is told, however recent, so "what was it like?" is right unless its line says "now".
     const told = { ...situation, from: "words" as const };
     const fresh = drafts.filter((d) => isKind(d.te, story, situation) && !judged.some((j) => sameQuestion(j.d.te, d.te)));
@@ -223,6 +224,7 @@ export async function writeQuestions(segments: Segment[], elder: Elder, makeDo =
     );
   }
 
+  if ((await known).is.doNotAsk) return [];
   const last = usable.at(-1)!;
   // Plainer questions (only "generic") make up the two when too few pass; never anything else that failed.
   const plainer = judged

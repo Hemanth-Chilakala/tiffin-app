@@ -96,7 +96,11 @@ export function useOwnWords(elder: Elder | null, onPhrase: (p: OwnPhrase) => voi
     },
     working,
     problem,
-    submit: () => text.trim() && void send({ text: text.trim() }),
+    submit: () => {
+      if (working || !text.trim()) return;
+      holdCancel();
+      void send({ text: text.trim() });
+    },
     hold,
     /** For Back, Hang up and anything else that leaves the composer: no answer, recording or clip survives it. */
     cancel,

@@ -9,6 +9,7 @@ import { LidButton, type LidHandle } from "../art/LidButton";
 import { ElderPick, OwnName, useElderPick } from "../ElderPick";
 import { OwnWordsScreen } from "../say/SayScreen";
 import { Scene } from "../Scene";
+import { useStepFocus } from "../use-step-focus";
 import { TestPanel } from "./TestPanel";
 import styles from "./ListenScreen.module.css";
 
@@ -41,6 +42,7 @@ export function ListenScreen() {
   const [own, setOwn] = useState(false);
   const { phase } = l.state;
   const busy = phase === "recording" || phase === "sending";
+  useStepFocus(!l.loaded ? null : !l.told ? "before" : !l.elder || l.editingElder ? "who" : own ? "own" : "listen");
 
   if (!l.loaded) return <Scene theme="pea">{null}</Scene>;
 
@@ -101,6 +103,7 @@ export function ListenScreen() {
                 disabled={phase === "sending"}
                 onPress={l.press}
                 onRelease={l.release}
+                onCancel={l.closeMic}
               />
             }
             tiers={[
@@ -114,7 +117,7 @@ export function ListenScreen() {
           {phase === "recording" ? (
             <>
               <h1 className="big">Let go when {name} stops.</h1>
-              <p className={styles.clock}>{l.secondsLeft !== null ? `${l.secondsLeft} seconds left` : `${Math.floor(l.elapsedMs / 1000)} s`}</p>
+              <p className={styles.clock} aria-live="off">{l.secondsLeft !== null ? `${l.secondsLeft} seconds left` : `${Math.floor(l.elapsedMs / 1000)} s`}</p>
             </>
           ) : phase === "sending" ? (
             <h1 className="big">Finding a question.</h1>

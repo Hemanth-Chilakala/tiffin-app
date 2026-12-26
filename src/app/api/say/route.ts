@@ -1,6 +1,6 @@
 import { SayRequestText, SayResponse, Story } from "@/lib/contracts";
 import { AppError } from "@/lib/server/errors";
-import { audioFromForm, json, jsonField, readBody, toErrorResponse } from "@/lib/server/http";
+import { audioFromForm, json, jsonField, readBody, toErrorResponse, whileConnected } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
 import { publicLimits, takeLimits, withLiveSlot } from "@/lib/server/rate-limit";
 import { sayYourWay } from "@/lib/server/say";
@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<Response> {
     await takeLimits(publicLimits("say", request));
     const started = performance.now();
     const audio = spoken && { bytes: spoken.bytes, mime: spoken.info.mime, durationMs: spoken.info.durationMs };
-    const response = await withLiveSlot(() => sayYourWay({ text, audio, elder }));
+    const response = await whileConnected(request, () => withLiveSlot(() => sayYourWay({ text, audio, elder })));
     log("say", {
       ms: Math.round(performance.now() - started),
       spoken: spoken !== null,

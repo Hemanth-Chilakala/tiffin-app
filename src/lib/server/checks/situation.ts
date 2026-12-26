@@ -67,6 +67,7 @@ export async function situationOf(te: string): Promise<Situation> {
 /** Prism's answers as a situation. Exported for the evaluation, which scores saved answers again. */
 export function fromScores(te: string, scores: Record<SituationKey, number>): Situation {
   const is = Object.fromEntries(KEYS.map((k) => [k, scores[k] >= ASK[k].yesAt])) as Record<SituationKey, boolean>;
+  is.doNotAsk ||= DO_NOT_ASK.test(te);
   // Prism's doubt, or a plain death word, keeps the protection on.
   return { is, lossInDoubt: scores.loss >= LOSS_DOUBT_AT || deathWord(te), from: "prism", scores };
 }
@@ -148,9 +149,10 @@ function unwellInWords(te: string): { self: boolean; other: boolean } {
   const ill = ILL.test(te) && !/నవ్వ/u.test(te);
   const usable = !longAgoInWords(te) && !BETTER.test(te) && !FICTION.test(te) && !ANIMAL.test(te);
   const other = otherPerson(te);
+  const self = tokens.some((t, i) => OWN.test(t) && !(t === "నా" && kinOf(tokens[i + 1] ?? "")));
   return {
-    self: usable && ill && (!other || tokens.some((t) => OWN.test(t))),
-    other: usable && other && !tokens.some((t) => OWN.test(t)) && (ill || IN_HOSPITAL.test(te)),
+    self: usable && ill && (!other || self),
+    other: usable && other && !self && (ill || IN_HOSPITAL.test(te)),
   };
 }
 

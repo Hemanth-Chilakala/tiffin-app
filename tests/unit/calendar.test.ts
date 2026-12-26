@@ -12,6 +12,7 @@ const post = (fields: Record<string, string>, headers: Record<string, string> = 
 describe("a reminder to call", () => {
   it("falls on a Sunday that is still ahead in every time zone", () => {
     expect(nextSunday(new Date("2026-12-26T06:00:00Z"))).toBe("20261227");
+    expect(nextSunday(new Date("2026-12-26T21:00:00Z"))).toBe("20270103");
     // Already Sunday somewhere: the week after.
     expect(nextSunday(new Date("2026-12-27T00:30:00Z"))).toBe("20270103");
     expect(nextSunday(new Date("2026-12-28T10:00:00Z"))).toBe("20270103");
@@ -52,6 +53,7 @@ describe("a reminder to call", () => {
   });
 
   it("refuses another site's form and words that are too long", async () => {
+    expect((await POST(new Request("http://localhost/calendar", { method: "POST", body: "not a form" }))).status).toBe(400);
     expect((await post({}, { "sec-fetch-site": "cross-site" })).status).toBe(400);
     expect((await post({ roman: "a".repeat(401), en: "b" })).status).toBe(400);
   });

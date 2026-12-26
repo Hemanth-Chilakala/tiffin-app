@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { AMMAMMA, flawed, persona } from "../../src/lib/server/call";
+import { codeReasons } from "../../src/lib/server/checks/meaning";
+import { guardQuestion, isKind, kindly, ownRelative, pickQuestion } from "../../src/lib/server/checks/question";
+import { ownership } from "../../src/lib/server/checks/possessive";
+import { situationFromWords } from "../../src/lib/server/checks/situation";
+
+describe("the speaker changes between a meaning and a suggestion", () => {
+  it("catches reversed possessives even if the model missed them", () => {
+    expect(codeReasons("మీ నాన్నగారు కూడా ఇలాగే కొత్త పనికి వెళ్ళారు.", "My father also went to a new job like this.")).toContain("changed");
+    expect(codeReasons("మా సైకిల్ పోయింది.", "Your bicycle is gone.")).toContain("changed");
+    expect(codeReasons("నా ఫోన్ పోయింది.", "Our phone is gone.")).toEqual([]);
+  });
+
+  it("repairs only clear reversals and flags ambiguity", () => {
+    expect(ownership("మీ నాన్నగారు నా ఫోన్ తీసుకున్నారు.", "My father took your phone.").english).toBe("Your father took my phone.");
+    expect(ownership("నా సైకిల్, నీ సైకిల్.", "Your bike and my bike.")).toEqual({ english: "Your bike and my bike.", mismatch: true });
+    expect(ownership("మీ నాన్నగారు మా నాన్నతో వచ్చారు.", "My father came.").mismatch).toBe(true);
+    expect(ownership("నా సైకిల్, నీ సైకిల్.", "My bike.").mismatch).toBe(true);
+  });
+
+  it("does not ask about a topic she explicitly closed, even with other news", () => {
+    const heard = "ఆ గొడవ గురించి అడగకు, నేను పప్పు చేశాను.";
+    expect(situationFromWords(heard).is.doNotAsk).toBe(true);
+    expect(isKind("ఆ గొడవ ఎందుకు జరిగింది?", heard)).toBe(false);
+  });
+
+  it("does not turn her own sick father into the learner's father", () => {
+    const heard = "నా నాన్నకి జ్వరం వచ్చింది.";
+    expect(kindly(heard, AMMAMMA)?.question.en).toBe("Ammamma, how is your father now?");
+  });
+
+  it("changes your studies to my studies in all three readings", () => {
+    const heard = "ఆమె నీ చదువు గురించి అడిగింది.";
+    const q = { te: "ఆమె మీ చదువు గురించి ఏం అడిగారు?", en: "What did she ask about your studies?", roman: "Aame mee chaduvu gurinchi em adigaaru?" };
+    const changed = ownRelative(q, heard);
+    expect(changed).toEqual({ te: "ఆమె నా చదువు గురించి ఏం అడిగారు?", en: "What did she ask about my studies?", roman: "Aame naa chaduvu gurinchi em adigaaru?" });
+    expect(guardQuestion({ ...changed, detail: "చదువు" }, heard, AMMAMMA)).toEqual([]);
+  });
+
+  it("does not give the learner's Monday trip to Ammamma", () => {
+    const heard = "నాకు మొదటిసారి టీచర్‌గా ఉద్యోగం వచ్చినప్పుడు సంతోషం వేసింది. నువ్వు సోమవారం వెళ్ళేటప్పుడు మంచి భోజనం తిని వెళ్ళు.";
+    expect(guardQuestion({ te: "సోమవారం ఏ సమయానికి వెళ్తున్నారు?", en: "At what time are you going on Monday?", detail: "సోమవారం" }, heard, AMMAMMA)).toContain("wrong_person");
+    expect(guardQuestion({ te: "టీచర్‌గా ఎక్కడ పని చేశారు?", en: "Where did you work as a teacher?", detail: "టీచర్‌గా" }, heard, AMMAMMA)).toEqual([]);
+    expect(guardQuestion({ te: "సోమవారం ఎక్కడికి వెళ్తారు?", en: "Where will you go on Monday?", detail: "సోమవారం" }, "సోమవారం వెళ్తావు కదా కన్నా!", AMMAMMA)).toContain("wrong_person");
+    expect(guardQuestion({ te: "ఎప్పుడు వస్తున్నారు?", en: "When are you coming?", detail: "వస్తావు" }, "జనవరిలో వస్తావు కదా కన్నా!", AMMAMMA)).toContain("wrong_person");
+  });
+
+  it("breaks a tie against two whys in a row", () => {
+    const why = { candidate: { te: "ఆ పాటలు ఎందుకు పాడారు?", en: "Why did you sing those songs?", detail: "పాటలు" }, failures: [], scores: {} };
+    const where = { ...why, candidate: { ...why.candidate, te: "ఆ పాటలు ఎక్కడ పాడారు?", en: "Where did you sing those songs?" } };
+    expect(pickQuestion([why, where], "ఆ పాటలు పాడాను.", "అక్కడికి ఎందుకు వెళ్ళారు?")).toBe(where.candidate);
+  });
+});
+
+describe("Ammamma's own words", () => {
+  it("keeps a learner's greeting out of the prompt and the answer", () => {
+    expect(flawed("పూజారి గారు తాగారు, హాయ్ గ్రాండ్మా!", [])).toBe(true);
+    expect(flawed("తిన్నాను, అమ్మమ్మా.", [])).toBe(true);
+    expect(flawed("నీకు తెలుగు నేర్చుకోవడం ఎలా వెళ్తోంది?", [])).toBe(true);
+    expect(persona(7)).not.toMatch(/హాయ్ గ్రాండ్మా|hi grandma/i);
+  });
+
+  it("keeps her name, home, children, cooking teacher and festival the same on different days", () => {
+    for (const day of [0, 7]) {
+      for (const fact of ["సీతమ్మ", "డెబ్బై నాలుగు", "విజయవాడ", "ముగ్గురు పిల్లలు", "మా అమ్మ వంట నేర్పింది", "సంక్రాంతి"]) {
+        expect(persona(day)).toContain(fact);
+      }
+    }
+  });
+});

@@ -17,7 +17,9 @@ export async function POST(request: Request): Promise<Response> {
   try {
     if (request.headers.get("sec-fetch-site") === "cross-site") throw new AppError("bad_request", "Open this from Tiffin.");
     const body = (await readBody(request, 8 * 1024)) as Uint8Array<ArrayBuffer>;
-    const form = await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
+    const form = await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData().catch(() => {
+      throw new AppError("bad_request", "Open this from Tiffin.");
+    });
     const who = Name.parse(form.get("who") ?? "");
     const roman = Field.parse(form.get("roman") ?? "");
     const en = Field.parse(form.get("en") ?? "");

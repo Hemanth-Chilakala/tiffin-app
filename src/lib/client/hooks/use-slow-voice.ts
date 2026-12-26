@@ -61,7 +61,7 @@ export function useSlowVoice() {
     play: (line: Ticketed) => void play(line),
     busy,
     /** Plain words when the reading could not be fetched. Cleared by `stop()` and by the next tap. */
-    problem,
+    problem: problem ?? audio.problem,
     /** The browser wants one more tap before it plays. */
     blocked: audio.status === "blocked",
     /** For the moment someone starts speaking: the reading must not be recorded. */

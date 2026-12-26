@@ -78,6 +78,17 @@ describe("/letter reading a page", () => {
     expect(s.stages.at(-1)).toMatchObject({ at: "read", source: "photo", elder: nanamma });
   });
 
+  it("does not submit the same photo twice while its reading is running", async () => {
+    const s = setup();
+    const file = new Blob(["same"]);
+    void s.reader.readPhoto(file, ammamma);
+    await tick();
+    void s.reader.readPhoto(file, ammamma);
+    await tick();
+    expect(s.deps.read).toHaveBeenCalledTimes(1);
+    expect(s.reads[0]!.signal.aborted).toBe(false);
+  });
+
   it("drops a slower earlier reading, aborts it, and releases its photo", async () => {
     const s = setup();
     void s.reader.readPhoto(new Blob(["first"]), ammamma);

@@ -90,10 +90,10 @@ export class ClipHold {
 
   /** Back, hang up, a hidden page or leaving: stop everything and send nothing. */
   cancel(): void {
+    const busy = this.active;
     this.session.cancel();
     this.holding = false;
     this.opening = null;
-    const busy = this.recorder !== null || this.stream !== null || this.ending.size > 0;
     this.close();
     for (const s of this.ending) stopStream(s);
     this.ending.clear();

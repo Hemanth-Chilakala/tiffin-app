@@ -18,7 +18,7 @@ type Common = {
 };
 
 type Props =
-  | (Common & { mode: "hold"; onPress: () => void; onRelease: () => void })
+  | (Common & { mode: "hold"; onPress: () => void; onRelease: () => void; onCancel?: () => void })
   | (Common & { mode: "tap"; onTap: () => void });
 
 /** Lets the page feed loudness to the lid without React state: call `level(0..1)` every frame. */
@@ -32,6 +32,7 @@ export const LidButton = forwardRef<LidHandle, Props>(function LidButton(props, 
   const steam = useRef<SVGGElement | null>(null);
   /** When a finger, mouse or key last touched the lid. A click with none of them comes from a screen reader or a switch. */
   const touched = useRef(-Infinity);
+  const pointer = useRef<number | null>(null);
 
   useImperativeHandle(ref, () => ({
     level: (value: number) => {
@@ -56,22 +57,32 @@ export const LidButton = forwardRef<LidHandle, Props>(function LidButton(props, 
     lid.current?.style.setProperty("--lift", "0");
   }, [props.active]);
 
+  const cancelPointer = (e: PointerEvent<HTMLButtonElement>) => {
+    if (props.mode !== "hold" || pointer.current !== e.pointerId) return;
+    pointer.current = null;
+    // The permission question also ends the touch. Letting go then keeps "The microphone is ready. Hold again."
+    (props.active && props.onCancel ? props.onCancel : props.onRelease)();
+  };
   const hold =
     props.mode === "hold"
       ? {
           onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
-            if (e.pointerType === "mouse" && e.button !== 0) return;
+            if (e.button !== 0 || pointer.current !== null) return;
             e.preventDefault();
+            pointer.current = e.pointerId;
             touched.current = performance.now();
             e.currentTarget.setPointerCapture(e.pointerId);
             props.onPress();
           },
           onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
+            if (pointer.current !== e.pointerId) return;
+            pointer.current = null;
             touched.current = performance.now();
             if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
             props.onRelease();
           },
-          onPointerCancel: () => props.onRelease(),
+          onPointerCancel: cancelPointer,
+          onLostPointerCapture: cancelPointer,
           onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
             if (e.key !== " " && e.key !== "Enter") return;
             e.preventDefault();
@@ -82,7 +93,8 @@ export const LidButton = forwardRef<LidHandle, Props>(function LidButton(props, 
             e.preventDefault();
             props.onRelease();
           },
-          onBlur: () => props.active && props.onRelease(),
+          // Focus can leave before microphone permission arrives. The key-up then goes to another control.
+          onBlur: props.onRelease,
           onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
           onClick: (e: { preventDefault: () => void }) => {
             e.preventDefault();
