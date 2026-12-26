@@ -79,7 +79,7 @@ export interface StoryQuestionDraft {
 type Draft = { segmentId: string; te: string; roman: string; en: string; detail: string; why: string };
 
 /** One round of candidates from the model, each naming the line it follows up on. */
-async function proposeQuestions(usable: Segment[], elder: Elder, rejected: string[]): Promise<Draft[]> {
+async function proposeQuestions(all: Segment[], usable: Segment[], elder: Elder, rejected: string[]): Promise<Draft[]> {
   const keys = Array.from({ length: QUESTION_CANDIDATES }, (_, i) =>
     ["segment", "te", "en", "roman", "detail", "why"].map((f) => `q${i + 1}_${f}`),
   ).flat();
@@ -100,7 +100,11 @@ Reply in JSON with, for each question n from 1 to ${QUESTION_CANDIDATES}:
 Ask what brings out more of the story: why, how it felt, what someone was like, what happened next. They will be asked days later, so each question names the thing it asks about ("ఆ రేడియో ఎక్కడ ఉంది?", never only "ఎక్కడ ఉంది?"). Never ask which one or what kind about something they just described ("ఏ సైకిల్?"), and never ask what any line of the story already answers.
 Rules: correct spoken grammar, with one question word and a plain verb ("ఎలా ఉండేది?", "ఏం చేశారు?"), or for a yes or no question no question word at all ("నచ్చిందా?"); "what" is ఏం or ఏమి, and ఏ comes only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది, not ఉంది. Respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. If someone has died, never ask why, when or how; ask what they were like. Use lines from different parts of the story.`,
       },
-      { role: "user", content: usable.map((s) => `${s.id}: ${s.te}\n${s.id} English: ${s.en}`).join("\n") + retry },
+      // A line whose English is in doubt is never asked about, but what it says has still been said.
+      {
+        role: "user",
+        content: `${all.map((s) => `${s.id}: ${s.te}\n${s.id} English: ${s.en}`).join("\n")}${usable.length < all.length ? `\n\nAsk only about these lines: ${usable.map((s) => s.id).join(", ")}. The other lines are part of the story too, so never ask what they already say.` : ""}${retry}`,
+      },
     ],
     jsonSchema: flatSchema(keys),
     schemaName: "story_questions",
@@ -125,15 +129,15 @@ Rules: correct spoken grammar, with one question word and a plain verb ("ఎల�
 export async function writeQuestions(segments: Segment[], elder: Elder): Promise<StoryQuestionDraft[]> {
   const usable = segments.filter((s) => s.support.status === "ok");
   if (usable.length === 0) return [];
-  const story = usable.map((s) => s.te).join(" ");
-  const storyEn = usable.map((s) => s.en).join(" ");
+  const story = segments.map((s) => s.te).join(" ");
+  const storyEn = segments.map((s) => s.en).join(" ");
   const judged: { d: Draft; verdict: CandidateVerdict }[] = [];
   const passing = () => judged.filter((j) => j.verdict.failures.length === 0 && namesDetail(j.d)).sort((a, b) => questionRank(a.verdict) - questionRank(b.verdict)).map((j) => j.d);
 
   for (let round = 0; round < 2 && passing().length < 2; round++) {
     let drafts: Draft[];
     try {
-      drafts = await proposeQuestions(usable, elder, [
+      drafts = await proposeQuestions(segments, usable, elder, [
         ...rejectionNotes(judged.map((j) => j.verdict)),
         ...judged.filter((j) => j.verdict.failures.length === 0 && !namesDetail(j.d)).map((j) => `${j.d.te}: it does not name the thing it asks about`),
       ]);
