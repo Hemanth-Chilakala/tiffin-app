@@ -4,6 +4,7 @@ import { checkMeaning } from "./checks/meaning";
 import {
   aboutThem, isKind, judgeCandidates, kindly, moreQuestion, ownRelative, pickPlainer, pickQuestion, rejectionNotes, type Candidate, type CandidateVerdict, type Elder,
 } from "./checks/question";
+import { situationOf, situationWithin, type Situation } from "./checks/situation";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "./roman";
 import { chatJson, transcribeClip } from "./sarvam";
 import { hasTelugu, letters, similar, words } from "./text/telugu";
@@ -16,6 +17,8 @@ const RETRY_IF_BEFORE_MS = 1800;
 const RETRY_CHAT_TIMEOUT_MS = 1400;
 /** "How did you feel then?" needs something told; a greeting or a question to the grandchild gets no such reply. */
 const OPEN_QUESTION_FROM_WORDS = 4;
+/** The situation check runs beside the meaning and the questions; once they are back it may take only this much longer. */
+const SITUATION_WAIT_MS = 250;
 
 const keys = Array.from({ length: CANDIDATES }, (_, i) => [`q${i + 1}_te`, `q${i + 1}_en`, `q${i + 1}_roman`, `q${i + 1}_detail`]).flat();
 /** Flat on purpose: nested arrays made structured output stall in testing. */
@@ -110,7 +113,7 @@ export async function askLanguage(
       en: restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder),
     }, heardTe),
     detail: (value[`q${i + 1}_detail`] ?? "").trim(),
-  })).filter((c) => c.te && c.en && !asked.some((q) => sameQuestion(q, c.te)) && isKind(c.te, heardTe));
+  })).filter((c) => c.te && c.en && !asked.some((q) => sameQuestion(q, c.te)));
   return { candidates };
 }
 
@@ -133,6 +136,9 @@ export interface ListenInput {
 /** For the evaluation scripts: why each candidate passed or failed. Never sent to the browser or logged. */
 export interface ListenTrace {
   verdicts: CandidateVerdict[];
+  situation?: Situation;
+  /** How long the turn waited for the situation after the meaning and questions were back. */
+  situationWaitMs?: number;
 }
 
 /**
@@ -163,16 +169,23 @@ export async function respond(
     }
   };
 
-  const care = kindly(heardTe, elder);
-  const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
+  // Never rejects: when Prism fails it reads the words instead.
+  const situated = situationOf(heardTe);
   // In a rush Sarvam may refuse one of the two. The turn is still worth having with the other.
-  const [meant, wondered] = await timed("language", Promise.allSettled([askMeaning(heardTe, recent), caring?.only ? { candidates: [] } : askLanguage(heardTe, elder, recent, asked)]));
+  const [meant, wondered] = await timed("language", Promise.allSettled([askMeaning(heardTe, recent), askLanguage(heardTe, elder, recent, asked)]));
   if (meant.status === "rejected" && wondered.status === "rejected") throw meant.reason;
+  const waitFrom = performance.now();
+  const situation = await timed("language", situationWithin(situated, heardTe, SITUATION_WAIT_MS));
+  const situationWaitMs = performance.now() - waitFrom;
+  const care = kindly(heardTe, elder, situation);
+  const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
   const heardEn = meant.status === "fulfilled" ? meant.value : "";
-  const first = wondered.status === "fulfilled" ? wondered.value : { candidates: [] };
+  // Bad news with nothing else in it: the caring line is the question, so the model's need no checks.
+  const first = wondered.status === "fulfilled" && !caring?.first ? wondered.value : { candidates: [] };
+  const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation);
   const [meaning, verdicts] = await timed("checks", Promise.all([
     heardEn ? checkMeaning(heardTe, heardEn, [elder.roman]) : UNSURE,
-    judgeCandidates(first.candidates, heardTe, heardEn, elder),
+    judgeCandidates(first.candidates.filter(kind), heardTe, heardEn, elder, situation),
   ]));
   const support: Support = hasTelugu(heardEn) && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
   let all: CandidateVerdict[] = verdicts;
@@ -181,7 +194,7 @@ export async function respond(
   if (!chosen && verdicts.length > 0 && performance.now() - start < RETRY_IF_BEFORE_MS) {
     try {
       const second = await timed("language", askLanguage(heardTe, elder, recent, asked, rejectionNotes(verdicts), RETRY_CHAT_TIMEOUT_MS));
-      const more = await timed("checks", judgeCandidates(second.candidates, heardTe, heardEn, elder));
+      const more = await timed("checks", judgeCandidates(second.candidates.filter(kind), heardTe, heardEn, elder, situation));
       all = [...verdicts, ...more];
       chosen = pickQuestion(more);
     } catch {
@@ -189,19 +202,22 @@ export async function respond(
     }
   }
   // A plainer question beats none; it is never one with a wrong fact, informality or an assumption.
-  chosen ??= pickPlainer(all);
-  if (trace) trace.verdicts = all;
+  // After a death, "what were they like?" beats a general question.
+  chosen ??= situation.is.loss ? null : pickPlainer(all);
+  if (trace) Object.assign(trace, { verdicts: all, situation, situationWaitMs });
 
   let question: ListenResponse["question"] = null;
-  if (chosen) {
+  if (caring?.first) {
+    question = caring.question;
+  } else if (chosen) {
     const pick = chosen as ListenCandidate;
     const { roman } = await timed("checks", chooseRoman(pick.te, elder, pick.roman, () => transliterateOrNull(pick.te, ROMAN_TIMEOUT_MS)));
     question = { te: pick.te, roman, en: pick.en };
   } else if (caring) {
     question = caring.question;
   } else if (words(heardTe).length >= OPEN_QUESTION_FROM_WORDS && !heardTe.trim().endsWith("?")) {
-    const open = [aboutThem(heardTe, elder), ...[0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n))]
-      .filter((q) => q !== null && isKind(q.te, heardTe)) as NonNullable<ReturnType<typeof aboutThem>>[];
+    const open = [aboutThem(heardTe, elder, situation), ...[0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n, situation))]
+      .filter((q) => q !== null && isKind(q.te, heardTe, situation)) as NonNullable<ReturnType<typeof aboutThem>>[];
     question = open.find((q) => !asked.some((a) => sameQuestion(a, q.te))) ?? open.at(-1)!;
   }
   return result(heardTe, heardEn || null, support, question, timings, start);

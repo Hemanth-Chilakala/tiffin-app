@@ -111,7 +111,10 @@ On 26 December we tested the newer parts on inputs we made up:
 | Words read correctly from five printed pages, blurred and tilted | 167 of 186 |
 | Wrong words on those pages shown without a warning mark | 6 of the 179 shown |
 
-Those pages use a handwriting-style font. Real handwriting is harder.
+Bad news needs care instead of curiosity, so Tiffin also checks what a line is about: a death, an illness, a money worry.
+On 42 lines we wrote and kept aside while building it, it chose the right kind of answer for 40. We then fixed one of the two misses.
+
+The pages in the table use a handwriting-style font. Real handwriting is harder.
 
 **What these numbers are not.** The voice is synthetic, the set is small, and we tuned Tiffin on these sentences. No
 real grandparent has been recorded or tested yet, and a real, older voice will be harder. The method, the raw results

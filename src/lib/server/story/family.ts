@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FamilyLanguage, FamilyStory } from "../../contracts";
 import { unmatchedNames } from "../checks/meaning";
@@ -14,7 +14,7 @@ import { englishNumbers } from "../text/numbers";
 import { asTeluguLetters, canSayInScript, roughReading, shareInScript, sound, writeTelugu } from "../text/scripts";
 import { roughRoman } from "../text/telugu";
 import { audioFile, authorise } from "./service";
-import { isStoryId, type FamilyText, type ReadLanguage, type StoryRecord } from "./record";
+import { isStoryId, type FamilyText, type FamilyWork, type ReadLanguage, type StoryRecord } from "./record";
 import { getStore, type Blob } from "./store";
 import { hashToken, matchesHash, newToken } from "./tokens";
 
@@ -117,11 +117,18 @@ async function textFor(
       if (!ours(r)) throw notReady();
     },
   };
+  // What an earlier request paid for is carried on from, and what this one gets back is kept if it has to stop.
+  const keep: Keep = {
+    saved: leased.familyWork?.[lang],
+    save: async (work) => {
+      await s.update(start.id, (x) => (ours(x) ? { ...x, familyWork: { ...x.familyWork, [lang]: work } } : x));
+    },
+  };
   try {
     const text = await withLiveSlot(async () => {
       await beforeSpending();
       // A relative waits on this, but less closely than someone in the middle of a call: live turns go first.
-      return asBackground(() => translateStory(leased, lang, undefined, run)).catch((err: unknown) => {
+      return asBackground(() => translateStory(leased, lang, undefined, run, keep)).catch((err: unknown) => {
         // The account's per-minute limit, shared with the live site: nothing failed, it is only too soon.
         if (err instanceof BusyError) throw new AppError("rate_limited", "Many families are reading right now. Please try again in a minute.");
         throw err;
@@ -130,7 +137,10 @@ async function textFor(
     let wrote = false;
     const saved = await s.update(start.id, (r) => {
       wrote = ours(r);
-      return wrote ? { ...r, familyTexts: { ...r.familyTexts, [lang]: text } } : r;
+      if (!wrote) return r;
+      const work = { ...r.familyWork };
+      delete work[lang];
+      return { ...r, familyTexts: { ...r.familyTexts, [lang]: text }, familyWork: work };
     });
     // Turned off, replaced or deleted while it ran: nothing is shown, and nothing was stored.
     if (!shared(saved, hash)) throw denied();
@@ -265,25 +275,48 @@ export interface Run {
 
 const UNBOUNDED: Run = { check: async () => {}, left: () => Infinity };
 
+/** Where a translation keeps its paid work between requests: `saved` is carried on from, `save` is called after each stage and when it stops. */
+export interface Keep {
+  saved?: FamilyWork;
+  save: (work: FamilyWork) => Promise<void>;
+}
+
 /** A check that could not be asked twice: the item cannot be shown as fine, and another translation would not help. */
 const UNCHECKED = "unchecked";
 
 /** Every line, the title and the questions, from the English that already passed the story's checks, never the Telugu. */
-export async function translateStory(r: StoryRecord, lang: ReadLanguage, trace?: FamilyTrace, run: Run = UNBOUNDED): Promise<FamilyText> {
+export async function translateStory(
+  r: StoryRecord, lang: ReadLanguage, trace?: FamilyTrace, run: Run = UNBOUNDED, keep?: Keep,
+): Promise<FamilyText> {
   const started = performance.now();
   const items: Item[] = [
     ...r.segments.filter((s) => s.en.trim()).map((s) => ({ key: `line:${s.id}`, kind: "line" as const, en: s.en.trim(), doubtful: s.support.status !== "ok" })),
     ...(r.titleEn?.trim() ? [{ key: "title", kind: "title" as const, en: r.titleEn.trim(), doubtful: false }] : []),
     ...r.questions.map((q) => ({ key: `question:${q.id}`, kind: "question" as const, en: q.en.trim(), doubtful: false })),
   ];
-  await run.check();
-  const first = await writeAll(items, lang, r.elder, WRITER_MODEL, run);
-  const checked = await checkAll(items, first, lang, r.elder, run);
-  const failed = items.filter((item) => !item.doubtful && checked.get(item.key)!.reasons.some((x) => x !== UNCHECKED));
-  if (failed.length) await run.check();
-  const second = failed.length ? await translateAll(failed, lang, SECOND, r.elder, run) : new Map<string, string>();
-  // Only what the second translator wrote is checked again; anything past its budget keeps the first attempt.
-  const rechecked = await checkAll(failed.filter((item) => second.has(item.key)), second, lang, r.elder, run);
+  const basis = createHash("sha256").update(JSON.stringify(items)).digest("base64url");
+  const work: FamilyWork = keep?.saved?.basis === basis
+    ? structuredClone(keep.saved)
+    : { basis, first: {}, checked: {}, second: {}, secondChars: 0, rechecked: {} };
+  const save = async () => keep?.save(work);
+  let checked: Map<string, Attempt>, failed: Item[], rechecked: Map<string, Attempt>;
+  try {
+    await run.check();
+    const first = await writeAll(items, lang, r.elder, WRITER_MODEL, run, work.first);
+    await save();
+    checked = await checkAll(items, first, lang, r.elder, run, work.checked);
+    await save();
+    failed = items.filter((item) => !item.doubtful && checked.get(item.key)!.reasons.some((x) => x !== UNCHECKED));
+    if (failed.length) await run.check();
+    const second = failed.length ? await translateAll(failed, lang, SECOND, r.elder, run, work) : new Map<string, string>();
+    await save();
+    // Only what the second translator wrote is checked again; anything past its budget keeps the first attempt.
+    rechecked = await checkAll(failed.filter((item) => second.has(item.key)), second, lang, r.elder, run, work.rechecked);
+  } catch (err) {
+    // Out of time, busy or failed: whatever already came back is kept for the next request.
+    await save().catch(() => {});
+    throw err;
+  }
 
   const best = new Map<string, Attempt & { ok: boolean }>();
   for (const item of items) {
@@ -346,9 +379,12 @@ export function withoutExtraName(item: Pick<Item, "kind" | "en">, text: string, 
   return /^\s*,/.test(text.slice(name.length)) ? text.slice(name.length).replace(/^\s*,\s*/, "") : text;
 }
 
-/** The story in the reader's language from the language model, with the whole story as context for every call. */
+/**
+ * The story in the reader's language from the language model, with the whole story as context for every call.
+ * `kept` holds items already written, which are not asked for again; each new group is added to it as it comes back.
+ */
 export async function writeAll(
-  items: Item[], lang: ReadLanguage, elder: Elder, model: ChatModel = WRITER_MODEL, run: Run = UNBOUNDED,
+  items: Item[], lang: ReadLanguage, elder: Elder, model: ChatModel = WRITER_MODEL, run: Run = UNBOUNDED, kept: Record<string, string> = {},
 ): Promise<Map<string, string>> {
   const numbered = items.map((item, i) => {
     const label = item.kind === "title" ? " (title)" : item.kind === "question" ? ` (question to ${elder.roman})` : "";
@@ -357,8 +393,9 @@ export async function writeAll(
   const indexes = items.map((_, i) => i);
   const groups: number[][] = [];
   for (let i = 0; i < indexes.length; i += LINES_PER_WRITE) groups.push(indexes.slice(i, i + LINES_PER_WRITE));
-  const out = new Map<string, string>();
+  const out = new Map<string, string>(items.filter((item) => item.key in kept).map((item) => [item.key, kept[item.key]!]));
   await settled(groups.map(async (group) => {
+    if (group.every((i) => items[i]!.key in kept)) return;
     const keys = group.map((i) => `t${i + 1}`);
     const ask = `${numbered}\n\nWrite items ${group[0]! + 1} to ${group.at(-1)! + 1} in ${LANGUAGE_WORD[lang]}.`;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -373,13 +410,18 @@ export async function writeAll(
           temperature: 0.2,
           timeoutMs: callTimeout(run),
         });
-        group.forEach((i) => out.set(items[i]!.key, withoutExtraName(items[i]!, finish(value[`t${i + 1}`]!, lang, elder), lang, elder)));
+        group.forEach((i) => {
+          const text = withoutExtraName(items[i]!, finish(value[`t${i + 1}`]!, lang, elder), lang, elder);
+          out.set(items[i]!.key, text);
+          kept[items[i]!.key] = text;
+        });
         return;
       } catch (err) {
-        // An unreadable reply leaves these items empty: they fail their checks and go to the second translator.
         if (!(err instanceof ChatFormatError)) throw err;
       }
     }
+    // Unreadable twice: these items stay empty (and are not asked for again); they fail their checks and go to the second translator.
+    for (const i of group) kept[items[i]!.key] = "";
   }));
   return out;
 }
@@ -394,25 +436,32 @@ const SECOND_CHARS = 1000;
  * Numbered lines in as few requests as the length allows. A reply that does not come back line for line is asked again
  * one line at a time, while the budget lasts; lines past it keep their first attempt.
  */
-async function translateAll(items: Item[], lang: ReadLanguage, model: Model, elder: Elder, run: Run = UNBOUNDED): Promise<Map<string, string>> {
+async function translateAll(
+  items: Item[], lang: ReadLanguage, model: Model, elder: Elder, run: Run = UNBOUNDED,
+  kept: Pick<FamilyWork, "second" | "secondChars"> = { second: {}, secondChars: 0 },
+): Promise<Map<string, string>> {
   const gender = elderGender(elder);
   const speakerGender = gender === "woman" ? "Female" : gender === "man" ? "Male" : undefined;
-  let budget = SECOND_CHARS;
+  // The budget counts what earlier requests sent too, and lines they got back are not sent again.
   const affordable = (text: string) => {
-    if ([...text].length > budget) return false;
-    budget -= [...text].length;
+    if ([...text].length > SECOND_CHARS - kept.secondChars) return false;
+    kept.secondChars += [...text].length;
     return true;
+  };
+  const out = new Map<string, string>(items.filter((item) => item.key in kept.second).map((item) => [item.key, kept.second[item.key]!]));
+  const set = (key: string, text: string) => {
+    out.set(key, text);
+    kept.second[key] = text;
   };
   const one = (text: string) =>
     translate({ text, from: "en-IN", to: lang, model, timeoutMs: callTimeout(run, 10_000), ...(speakerGender ? { speakerGender } : {}) });
   const chunks: Item[][] = [];
-  for (const item of items) {
+  for (const item of items.filter((x) => !out.has(x.key))) {
     const last = chunks.at(-1);
     const size = last ? last.reduce((n, i) => n + i.en.length + 6, 0) : Infinity;
     if (!last || size + item.en.length + 6 > CHUNK_CHARS) chunks.push([item]);
     else last.push(item);
   }
-  const out = new Map<string, string>();
   await settled(chunks.map(async (chunk) => {
     // Mayura joins the lines but keeps their numbers.
     const joined = chunk.length === 1 ? chunk[0]!.en : chunk.map((l, i) => `${i + 1}. ${l.en}`).join("\n");
@@ -420,10 +469,10 @@ async function translateAll(items: Item[], lang: ReadLanguage, model: Model, eld
     const reply = await one(joined);
     const parts = chunk.length === 1 ? [reply] : splitNumbered(reply, chunk.length);
     if (parts) {
-      chunk.forEach((item, n) => out.set(item.key, finish(parts[n]!, lang, elder)));
+      chunk.forEach((item, n) => set(item.key, finish(parts[n]!, lang, elder)));
       return;
     }
-    await settled(chunk.filter((item) => affordable(item.en)).map(async (item) => out.set(item.key, finish(await one(item.en), lang, elder))));
+    await settled(chunk.filter((item) => affordable(item.en)).map(async (item) => set(item.key, finish(await one(item.en), lang, elder))));
   }));
   return out;
 }
@@ -637,15 +686,21 @@ Reply in JSON with, for each pair n: first pn_why, every fact that differs, in a
  * In a batch the judge sometimes pins one pair's difference on another, so a pair only it flagged is asked about
  * again on its own: on 24 quiet planted errors and 24 correct lines this kept 22 of the errors and none of its 6 false alarms.
  * Either check failing twice leaves its pairs "unchecked". Anything else that fails stops new batches from starting;
- * those already running finish before the failure is passed on.
+ * those already running finish before the failure is passed on. `kept` holds items already checked, which are not
+ * asked about again; each batch is added to it as it finishes.
  */
 export async function checkAll(
-  items: Item[], texts: Map<string, string>, lang: ReadLanguage, elder: Elder, run: Run = UNBOUNDED,
+  items: Item[], texts: Map<string, string>, lang: ReadLanguage, elder: Elder, run: Run = UNBOUNDED, kept: Record<string, Attempt> = {},
 ): Promise<Map<string, Attempt>> {
   const out = new Map<string, Attempt>();
   const toAsk: { item: Item; text: string; reasons: string[] }[] = [];
   for (const item of items) {
     const text = texts.get(item.key) ?? "";
+    const done = kept[item.key];
+    if (done && done.text === text) {
+      out.set(item.key, done);
+      continue;
+    }
     const reasons = codeReasons(item.en, text, lang, elder, item.kind === "question");
     // A line the story already marks "listen" is not checked again: it stays "listen" whatever this says.
     if (item.doubtful || reasons.includes("empty") || reasons.includes("script")) out.set(item.key, { text, reasons });
@@ -670,6 +725,7 @@ export async function checkAll(
         if (!alone || alone[0]) reasons.push("judge");
       }
       out.set(b.item.key, { text: b.text, reasons });
+      kept[b.item.key] = { text: b.text, reasons };
     }));
   }
   async function worker() {

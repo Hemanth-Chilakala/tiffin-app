@@ -17,6 +17,8 @@ import story from "../private/StoryView.module.css";
 import styles from "./FamilyView.module.css";
 
 const LANGUAGE_KEY = "tiffin.family.language";
+const TRIES = 4;
+const RETRY_MS = 4000;
 const SAMPLE_NOTE = "Synthetic voice, fictional family. Translated in advance and edited";
 
 function firstLanguage(): FamilyLanguage | null {
@@ -48,11 +50,20 @@ export function FamilyView({ storyId }: { storyId: string }) {
       } catch {
         // Not remembered; still works for this visit.
       }
-      try {
-        const s = storyId === SAMPLE_ID ? (await import("@/content/family-sample")).sampleStory(next) : await getFamilyStory(storyId, key, next);
-        if (turn.current === mine) setPage(s);
-      } catch (err) {
-        if (turn.current === mine) setError(describeFailure(err));
+      // A long story can take more than one request to translate, and each carries on where the last one stopped.
+      for (let tries = 1; turn.current === mine; tries++) {
+        try {
+          const s = storyId === SAMPLE_ID ? (await import("@/content/family-sample")).sampleStory(next) : await getFamilyStory(storyId, key, next);
+          if (turn.current === mine) setPage(s);
+          return;
+        } catch (err) {
+          const failure = describeFailure(err);
+          if (!failure.retryable || tries >= TRIES) {
+            if (turn.current === mine) setError(failure);
+            return;
+          }
+          await new Promise((done) => setTimeout(done, RETRY_MS));
+        }
       }
     },
     [storyId],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aboutThem, guardQuestion, isKind, kindly, moreQuestion, ownRelative } from "../../src/lib/server/checks/question";
+import { situationFromWords } from "../../src/lib/server/checks/situation";
 import { restoreAddressEn } from "../../src/lib/server/roman";
 
 const elder = { te: "అమ్మమ్మ", roman: "Ammamma" };
@@ -44,7 +45,9 @@ describe("loss and ordinary journeys", () => {
   it("names the one relative who has gone, as the grandchild would", () => {
     expect(aboutThem("మీ తాతయ్య పోయి రెండేళ్లయింది కన్నా.", elder)).toEqual({ te: "అమ్మమ్మ, తాతయ్య ఎలా ఉండేవారు?", roman: "Ammamma, taatayya elaa undevaaru?", en: "Ammamma, what was my grandfather like?" });
     expect(aboutThem("మా నాన్న చనిపోయారు.", elder)?.en).toBe("Ammamma, what was your father like?");
-    expect(aboutThem("మీ తాతయ్య, మా అన్నయ్య ఇద్దరూ ఇప్పుడు లేరు.", elder)?.en).toContain("what were they like");
+    const both = "మీ తాతయ్య, మా అన్నయ్య ఇద్దరూ ఇప్పుడు లేరు.";
+    const died = situationFromWords(both);
+    expect(aboutThem(both, elder, { ...died, is: { ...died.is, loss: true } })?.en).toContain("what were they like");
   });
   it("does not ask how a death happened", () => {
     expect(isKind("ఎలా జరిగింది?", "మా అన్నయ్య చనిపోయారు.")).toBe(false);
@@ -74,7 +77,7 @@ describe("care before curiosity", () => {
     "మీ తాతయ్య పోయి రెండేళ్లయింది కన్నా.",
   ])("leaves %s to the usual questions", (said) => expect(kindly(said, elder)).toBeNull());
   it("asks about the outing when the pain is only in passing", () => {
-    expect(kindly("మోకాళ్ళ నొప్పి ఉన్నా గుడికి వెళ్ళాను.", elder)?.only).toBe(false);
+    expect(kindly("మోకాళ్ళ నొప్పి ఉన్నా గుడికి వెళ్ళాను.", elder)?.first).toBe(false);
   });
   it("never asks why someone is ill", () => {
     expect(isKind("ఆ జ్వరం ఎందుకు వచ్చింది?", "నిన్న నుంచి జ్వరంగా ఉంది.")).toBe(false);
@@ -93,7 +96,7 @@ describe("whose relative, and when", () => {
     expect(guardQuestion(q, "నా కళ్లద్దాలు వెతుకుతుంటే నీ తాత నవ్వాడు.", elder)).toContain("mirrored");
   });
   it("refuses a question whose English is in another time", () => {
-    const said = "చెరువు గట్టు దగ్గర చైను జారిపోయింది.";
+    const said = "రోజూ పొద్దున్నే చెరువు గట్టు దాకా నడుస్తున్నాను.";
     expect(guardQuestion({ te: "ఆ చెరువు గట్టు ఎలా ఉంది?", en: "What was that pond bank like?", detail: "చెరువు గట్టు" }, said, elder)).toContain("gloss");
     expect(guardQuestion({ te: "ఆ చెరువు గట్టు ఎలా ఉండేది?", en: "What was that pond bank like?", detail: "చెరువు గట్టు" }, said, elder)).not.toContain("gloss");
   });
@@ -108,7 +111,9 @@ describe("whose relative, and when", () => {
     expect(guardQuestion(him, "మీ తాతయ్య ఇప్పుడు లేరు.", elder)).not.toContain("tense");
   });
   it("keeps 'how did you feel then?' for memories", () => {
-    for (const n of [0, 1, 2]) expect(moreQuestion("ఉగాదికి మీ అమ్మ ఇక్కడికి వస్తానంది.", elder, n).en).toMatch(/tell me more|what else is new/);
+    const now = [0, 1, 2].map((n) => moreQuestion("ఉగాదికి మీ అమ్మ ఇక్కడికి వస్తానంది.", elder, n).en);
+    expect(new Set(now).size).toBe(3);
+    for (const en of now) expect(en).toMatch(/tell me more|what else is new|what else did you do today/);
     expect(moreQuestion("చిన్నప్పుడు కాలవలో ఈత కొట్టేవాళ్లం.", elder, 0).en).toContain("how did you feel then");
   });
 });

@@ -723,3 +723,52 @@ describe("Telugu in other scripts", () => {
     expect(["ta-IN", "bn-IN", "pa-IN", "od-IN", "en-IN"].some((l) => canSayInScript(l as never))).toBe(false);
   });
 });
+
+describe("family translation of a long story", () => {
+  beforeEach(() => {
+    const dir = useTempData();
+    setLedger(new LocalLedger(path.join(dir, "ledger.json")));
+    setStore(undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    setLedger(undefined);
+    chatPace.reset();
+  });
+
+  it("keeps what one request paid for when it runs out of time, so the next request carries on and finishes", async () => {
+    // 40 lines, each different, with no numbers or names for the code checks to trip on.
+    const lines = Array.from({ length: 40 }, (_, i) => ({
+      id: `s${i + 1}`, startMs: i * 1000, endMs: i * 1000 + 900, te: "మేము నడిచాము.", en: `We walked on${" and on".repeat(i)}.`,
+      support: { status: "ok" as const, reasons: [] },
+    }));
+    const real = Date.now.bind(Date);
+    let skew = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => real() + skew);
+    let writes = 0;
+    // The request's minute runs out just as the last group is written.
+    const fake = fakeSarvam({ onWrite: async () => void (++writes === 6 && (skew = 61_000)) });
+    vi.stubGlobal("fetch", fake.fetch);
+    const s = await sharedStory();
+    await getStore().update(s.storyId, (r) => ({ ...r, segments: lines }));
+
+    await expect(readFamilyStory(s.storyId, s.familyToken, "hi-IN", free)).rejects.toMatchObject({ code: "upstream" });
+    const after = (await getStore().get(s.storyId))!;
+    expect(after.familyTexts).toBeUndefined();
+    expect(Object.keys(after.familyWork!["hi-IN"]!.first)).toHaveLength(43);
+    expect(fake.calls.writer).toHaveLength(6);
+    expect(fake.calls.prism).toHaveLength(0);
+
+    skew = 0;
+    const story = FamilyStory.parse(await readFamilyStory(s.storyId, s.familyToken, "hi-IN", free));
+    // Nothing written again; the checks ran once, in 9 batches of 5.
+    expect(fake.calls.writer).toHaveLength(6);
+    expect(fake.calls.prism).toHaveLength(9);
+    expect(story.lines).toHaveLength(40);
+    expect(story.lines.every((l) => l.text === "अनुवाद" && l.support === "ok")).toBe(true);
+    const done = (await getStore().get(s.storyId))!;
+    expect(done.familyTexts?.["hi-IN"]).toBeTruthy();
+    expect(done.familyWork).toEqual({});
+  });
+});

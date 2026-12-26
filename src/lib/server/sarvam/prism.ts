@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AppError } from "../errors";
+import { Pacer } from "./chat-pace";
 import { paidCall } from "./client";
 import { prismCost, tokenUpperBound } from "./pricing";
 
@@ -38,6 +39,12 @@ export function complete(answers: PrismAnswers, questions: Record<string, PrismQ
   });
 }
 
+/**
+ * Every Prism call on this instance. Prism's limit is not known, so there is no cap per minute; after a 429 the calls
+ * wait together and then start a little apart, live ones first, instead of each knocking again on its own.
+ */
+export const prismPace = new Pacer({ backgroundPerMinute: Number.POSITIVE_INFINITY, gapMs: 500, carefulMs: 5000 });
+
 /** Sarvam Prism decisions: typed questions about one state, answered with probabilities. */
 export async function decide(state: string | Record<string, unknown>, questions: Record<string, PrismQuestion>): Promise<PrismAnswers> {
   const stateText = typeof state === "string" ? state : JSON.stringify(state);
@@ -49,6 +56,7 @@ export async function decide(state: string | Record<string, unknown>, questions:
     path: "/v2/systemone",
     contentType: "application/json",
     timeoutMs: 15_000,
+    pace: prismPace,
     body: () => body,
     parse: (json) => PrismResponse.parse(json),
     cost: (r) => prismCost(r.usage.input_tokens),

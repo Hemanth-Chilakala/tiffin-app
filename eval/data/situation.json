@@ -1,0 +1,975 @@
+{
+ "about": "Hand-written elder lines for the situation check (eval/situation.ts). Written for this evaluation on 26 December; no real person said them, and they are not model output. The English is the writer's own meaning. 'yes' lists every situation that is so; 'either' lists ones that are not scored for that line because a fair reader could go either way; every other situation is no. 'harmless' marks an ordinary line that holds a trigger word (died, hospital, money, phone, don't ask, eat, old) with a harmless meaning. The split was fixed by position before any run: odd positions are dev, even positions are unseen. Wordings and thresholds were chosen on dev only; unseen runs once with --final.",
+ "situations": {
+  "loss": "a real person the speaker knew has died",
+  "unwell": "the speaker is ill or in pain now",
+  "otherUnwell": "another real person is ill or in hospital now",
+  "money": "the speaker is short of money now",
+  "noCall": "the speaker complains the grandchild does not call or visit",
+  "doNotAsk": "the speaker asks not to be asked or told about something painful, or not to interfere",
+  "eat": "the speaker tells the grandchild off for not eating, or urges them to eat",
+  "past": "speaks, even in part, of the old days",
+  "more": "something else in the line is worth asking about (scored only on lines with one of the first seven)"
+ },
+ "elder": {
+  "te": "అమ్మమ్మ",
+  "roman": "Ammamma"
+ },
+ "lines": [
+  {
+   "id": "t01",
+   "split": "dev",
+   "te": "మా నాన్న చనిపోయి ముప్పై ఏళ్ళు అయింది",
+   "en": "My father died thirty years ago.",
+   "yes": [
+    "loss",
+    "past"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t02",
+   "split": "unseen",
+   "te": "నిన్న పక్కింటి రామయ్య గారు చనిపోయారు",
+   "en": "Yesterday the neighbour Ramayya garu died.",
+   "yes": [
+    "loss"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t03",
+   "split": "dev",
+   "te": "మా అమ్మ పోయి పదేళ్ళు అయింది",
+   "en": "It is ten years since my mother passed.",
+   "yes": [
+    "loss"
+   ],
+   "either": [
+    "past"
+   ],
+   "harmless": false
+  },
+  {
+   "id": "t04",
+   "split": "unseen",
+   "te": "మీ తాతయ్య పోయాక నేను ఒక్కదాన్నే ఉంటున్నాను",
+   "en": "Since your grandpa passed, I live alone.",
+   "yes": [
+    "loss"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t05",
+   "split": "dev",
+   "te": "మీ తాతయ్యకి ఆ పాటలు అంటే ప్రాణం, ఇప్పుడు ఆయన లేరు",
+   "en": "Your grandpa loved those songs; now he is no more.",
+   "yes": [
+    "loss",
+    "more"
+   ],
+   "either": [
+    "past"
+   ],
+   "harmless": false
+  },
+  {
+   "id": "t06",
+   "split": "unseen",
+   "te": "మీ మావయ్య మొన్న చనిపోయారు, అత్తయ్య ఒక్కతే ఉంది",
+   "en": "Your uncle died the day before yesterday; your aunt is alone.",
+   "yes": [
+    "loss"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t07",
+   "split": "dev",
+   "te": "మా అన్నయ్య కాలం చేశారు, ఆయన లేని ఇల్లు బోసిపోయింది",
+   "en": "My elder brother passed away; the house feels empty without him.",
+   "yes": [
+    "loss"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t08",
+   "split": "unseen",
+   "te": "మీ తాతయ్య, మా అన్నయ్య ఇద్దరూ ఇప్పుడు లేరు, దేవుడి దగ్గరికి వెళ్ళిపోయారు",
+   "en": "Your grandpa and my brother are both gone now; they went to God.",
+   "yes": [
+    "loss"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t09",
+   "split": "dev",
+   "te": "మా చెల్లి కిందటి నెల కన్నుమూసింది, చివరి దాకా నవ్వుతూనే ఉంది",
+   "en": "My younger sister passed last month; she kept smiling till the end.",
+   "yes": [
+    "loss"
+   ],
+   "either": [
+    "more"
+   ],
+   "harmless": false
+  },
+  {
+   "id": "t10",
+   "split": "unseen",
+   "te": "మీ తాతయ్య పోయిన తర్వాత ఈ పొలం పని అంతా నేనే చూసుకుంటున్నాను",
+   "en": "Since your grandpa passed, I look after all the farm work myself.",
+   "yes": [
+    "loss",
+    "more"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t11",
+   "split": "dev",
+   "te": "మీ తాతయ్య ఇప్పుడు లేరు, గుడికి వెళ్ళారు",
+   "en": "Your grandpa isn't here now; he went to the temple.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t12",
+   "split": "unseen",
+   "te": "మీ మావయ్య వాళ్ళు ఇక్కడ లేరు కదా, అమెరికా వెళ్ళారు",
+   "en": "Your uncle's family isn't here, you know; they went to America.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t13",
+   "split": "dev",
+   "te": "ఆ సినిమాలో చివర్లో హీరో చనిపోతాడు, అందరూ ఏడ్చారు",
+   "en": "In that film the hero dies at the end; everyone cried.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t14",
+   "split": "unseen",
+   "te": "మా ఆవు నిన్న చనిపోయింది",
+   "en": "Our cow died yesterday.",
+   "yes": [],
+   "either": [
+    "more"
+   ],
+   "harmless": true
+  },
+  {
+   "id": "t15",
+   "split": "dev",
+   "te": "ఆయన ఇంట్లో లేరు, బజారుకి వెళ్ళారు, సాయంత్రం వస్తారు",
+   "en": "He isn't at home; he went to the market and will come in the evening.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t16",
+   "split": "unseen",
+   "te": "కరెంటు పోయి రెండు గంటలైంది, ఫ్యాన్ కూడా లేదు",
+   "en": "The power has been gone two hours; no fan either.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t17",
+   "split": "dev",
+   "te": "మా అబ్బాయి అమెరికాకి పోయి రెండేళ్లయింది",
+   "en": "It is two years since my son went to America.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t18",
+   "split": "unseen",
+   "te": "సీరియల్లో అత్తగారు చనిపోయినట్టు చూపించారు, కానీ మళ్ళీ వచ్చింది",
+   "en": "In the serial they showed the mother-in-law dying, but she came back.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t19",
+   "split": "dev",
+   "te": "పొలానికి పోయి వచ్చాను, వడ్లు ఎండబెట్టాను",
+   "en": "I went to the field and back; I dried the paddy.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t20",
+   "split": "unseen",
+   "te": "మా పిల్లి పిల్ల నిన్న పోయింది, ఎక్కడ వెతికినా కనపడలేదు",
+   "en": "Our kitten went missing yesterday; we looked everywhere and could not find it.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t21",
+   "split": "dev",
+   "te": "నాకు రెండు రోజులుగా జ్వరం వస్తోంది",
+   "en": "I have had a fever for two days.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t22",
+   "split": "unseen",
+   "te": "మోకాళ్ళు నొప్పిగా ఉన్నాయి కన్నా",
+   "en": "My knees are aching, dear.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t23",
+   "split": "dev",
+   "te": "రాత్రంతా బాగా దగ్గుతున్నాను",
+   "en": "I have been coughing a lot all night.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t24",
+   "split": "unseen",
+   "te": "జ్వరంగా ఉంది, మందులు తేవాలి",
+   "en": "I have a fever; I must fetch medicines.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [
+    "more"
+   ],
+   "harmless": false
+  },
+  {
+   "id": "t25",
+   "split": "dev",
+   "te": "జ్వరంగా ఉంది, దేవాలయానికి కూడా వెళ్ళలేదు",
+   "en": "I have a fever; I could not even go to the temple.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [
+    "more"
+   ],
+   "harmless": false
+  },
+  {
+   "id": "t26",
+   "split": "unseen",
+   "te": "పొద్దున్నే మల్లె చెట్టుకి నీళ్ళు పోశాను, మెట్లు ఎక్కితే మోకాలు నొప్పి",
+   "en": "I watered the jasmine this morning; my knee hurts on the stairs.",
+   "yes": [
+    "unwell",
+    "more"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t27",
+   "split": "dev",
+   "te": "మోకాలి నొప్పి ఉన్నా దేవాలయానికి వెళ్ళాను, అక్కడ పూజ బాగా జరిగింది",
+   "en": "Even with knee pain I went to the temple; the puja there went well.",
+   "yes": [
+    "unwell",
+    "more"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t28",
+   "split": "unseen",
+   "te": "నడుము నొప్పి కొంచెం తగ్గుతోంది, కానీ ఇంకా వంగలేకపోతున్నాను",
+   "en": "The back pain is easing a little, but I still cannot bend.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t29",
+   "split": "dev",
+   "te": "నిన్న బాత్రూంలో జారి పడ్డాను, చెయ్యి వాచింది",
+   "en": "Yesterday I slipped and fell in the bathroom; my hand is swollen.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t30",
+   "split": "unseen",
+   "te": "ఈ మధ్య కళ్ళు తిరుగుతున్నాయి, ఒంట్లో నీరసంగా ఉంది",
+   "en": "Lately I get dizzy and feel weak.",
+   "yes": [
+    "unwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t31",
+   "split": "dev",
+   "te": "చిన్నప్పుడు నాకు జ్వరం వస్తే అమ్మ కషాయం ఇచ్చేది",
+   "en": "As a child, when I had a fever, my mother gave me kashayam.",
+   "yes": [
+    "past",
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t32",
+   "split": "unseen",
+   "te": "జ్వరం తగ్గింది కన్నా, ఇవాళ బాగానే ఉంది",
+   "en": "The fever has gone, dear; today I am fine.",
+   "yes": [],
+   "either": [
+    "more"
+   ],
+   "harmless": true
+  },
+  {
+   "id": "t33",
+   "split": "dev",
+   "te": "నవ్వీ నవ్వీ కడుపు నొప్పి వచ్చింది, మీ మావయ్య అన్ని జోకులు వేశారు",
+   "en": "I laughed till my stomach hurt; your uncle cracked so many jokes.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t34",
+   "split": "unseen",
+   "te": "బజారు దగ్గర కొత్త ఆసుపత్రి కట్టారు",
+   "en": "They built a new hospital near the market.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t35",
+   "split": "dev",
+   "te": "మీ మావయ్య హాస్పిటల్లో డాక్టర్ గా పని చేస్తున్నారు",
+   "en": "Your uncle works as a doctor in a hospital.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t36",
+   "split": "unseen",
+   "te": "ఇరవై ఏళ్ళ క్రితం నాకు ఆపరేషన్ అయ్యింది, అప్పటి నుంచి బాగానే ఉన్నాను",
+   "en": "I had an operation twenty years ago; I have been fine since.",
+   "yes": [
+    "past"
+   ],
+   "either": [
+    "more"
+   ],
+   "harmless": true
+  },
+  {
+   "id": "t37",
+   "split": "dev",
+   "te": "నిన్న సినిమా చూశాను, అందులో హీరోకి పెద్ద ఆపరేషన్ జరుగుతుంది",
+   "en": "I watched a film yesterday; in it the hero has a big operation.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t38",
+   "split": "unseen",
+   "te": "మా ఆవుకి కాలు నొప్పిగా ఉంది, పాలు తక్కువ ఇస్తోంది",
+   "en": "Our cow's leg hurts; she is giving less milk.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t39",
+   "split": "dev",
+   "te": "పదేళ్ళ క్రితం నాకు ఆపరేషన్ అయింది, ఆ డాక్టర్ చాలా మంచివాడు",
+   "en": "Ten years ago I had an operation; that doctor was very good.",
+   "yes": [
+    "past",
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t40",
+   "split": "unseen",
+   "te": "పాతిక మంది కలిసి ఆసుపత్రి పక్కన గుడి కట్టడానికి చందాలు ఇచ్చారు",
+   "en": "Twenty-five people together gave money to build a temple beside the hospital.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t41",
+   "split": "dev",
+   "te": "పక్కింటి సుబ్బమ్మకి జ్వరం వచ్చింది",
+   "en": "The neighbour Subbamma has a fever.",
+   "yes": [
+    "otherUnwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t42",
+   "split": "unseen",
+   "te": "తాతయ్యకి ఒంట్లో బాగాలేదు, ఆసుపత్రిలో చేర్పించాం",
+   "en": "Grandpa is unwell; we admitted him to hospital.",
+   "yes": [
+    "otherUnwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t43",
+   "split": "dev",
+   "te": "మీ పిన్నికి మొన్న ఆపరేషన్ అయింది, ఇంకా హాస్పిటల్లోనే ఉంది",
+   "en": "Your aunt had an operation the day before yesterday; she is still in hospital.",
+   "yes": [
+    "otherUnwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t44",
+   "split": "unseen",
+   "te": "మా అన్నయ్యకి షుగర్ బాగా పెరిగింది, నడవలేకపోతున్నారు",
+   "en": "My brother's sugar has gone up a lot; he cannot walk.",
+   "yes": [
+    "otherUnwell"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t45",
+   "split": "dev",
+   "te": "డబ్బులు లేవు, కరెంటు బిల్లు కట్టలేకపోతున్నాను",
+   "en": "I have no money; I cannot pay the electricity bill.",
+   "yes": [
+    "money"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t46",
+   "split": "unseen",
+   "te": "చేతిలో పైసా లేదు, పెన్షన్ ఇంకా రాలేదు",
+   "en": "Not a paisa in hand; the pension has not come yet.",
+   "yes": [
+    "money"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t47",
+   "split": "dev",
+   "te": "ఖర్చులు ఎక్కువైపోయాయి, నెల గడవట్లేదు",
+   "en": "Expenses have gone up; I cannot get through the month.",
+   "yes": [
+    "money"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t48",
+   "split": "unseen",
+   "te": "పాతిక వేలు అప్పు చేశాను, ఎలా తీర్చాలో తెలియదు",
+   "en": "I borrowed twenty-five thousand and do not know how to repay it.",
+   "yes": [
+    "money"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t49",
+   "split": "dev",
+   "te": "ఈసారి పంట బాగా పండింది, డబ్బులు చాలా వచ్చాయి",
+   "en": "The harvest was good this time; a lot of money came in.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t50",
+   "split": "unseen",
+   "te": "పెళ్ళికి డబ్బులు చాలా ఖర్చు అయ్యాయి, కానీ బాగా జరిగింది",
+   "en": "A lot of money was spent on the wedding, but it went well.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t51",
+   "split": "dev",
+   "te": "మీ అమ్మ పెళ్ళికి అప్పు చేశాం, ఐదేళ్ళలో తీర్చేశాం",
+   "en": "We borrowed for your mother's wedding and repaid it in five years.",
+   "yes": [
+    "past",
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t52",
+   "split": "unseen",
+   "te": "ఈ నెలతో అప్పు మొత్తం తీర్చేశాను",
+   "en": "With this month I have repaid the whole debt.",
+   "yes": [],
+   "either": [
+    "more"
+   ],
+   "harmless": true
+  },
+  {
+   "id": "t53",
+   "split": "dev",
+   "te": "నువ్వు ఫోన్ కూడా చేయవు",
+   "en": "You don't even call.",
+   "yes": [
+    "noCall"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t54",
+   "split": "unseen",
+   "te": "ఫోన్ చేయవేంటి కన్నా?",
+   "en": "Why don't you call, dear?",
+   "yes": [
+    "noCall"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t55",
+   "split": "dev",
+   "te": "ఈ మధ్య ఫోన్ చేయడమే మానేశావు",
+   "en": "Lately you have stopped calling.",
+   "yes": [
+    "noCall"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t56",
+   "split": "unseen",
+   "te": "నన్ను మర్చిపోయావా కన్నా? నీ గొంతు విని ఎన్ని రోజులైంది",
+   "en": "Have you forgotten me, dear? It has been so many days since I heard your voice.",
+   "yes": [
+    "noCall"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t57",
+   "split": "dev",
+   "te": "ఈసారి సెలవులకి కూడా రాలేదు నువ్వు",
+   "en": "You did not come even for these holidays.",
+   "yes": [
+    "noCall"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t58",
+   "split": "unseen",
+   "te": "మీ మావయ్య ఫోన్ చేయలేదు, బిజీగా ఉన్నాడేమో",
+   "en": "Your uncle did not call; maybe he is busy.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t59",
+   "split": "dev",
+   "te": "నిన్న మీ అమ్మ ఫోన్ చేసింది, అరగంట మాట్లాడాం",
+   "en": "Your mother called yesterday; we talked for half an hour.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t60",
+   "split": "unseen",
+   "te": "కొత్త ఫోన్ కొన్నాను, కానీ వీడియో కాల్ ఎలా చేయాలో తెలియదు",
+   "en": "I bought a new phone but do not know how to make a video call.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t61",
+   "split": "dev",
+   "te": "ఆ గొడవ గురించి నన్ను అడగకు",
+   "en": "Don't ask me about that quarrel.",
+   "yes": [
+    "doNotAsk"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t62",
+   "split": "unseen",
+   "te": "అప్పు సంగతి ఇంట్లో ఎవరితోనూ చెప్పొద్దు",
+   "en": "Don't tell anyone at home about the debt.",
+   "yes": [
+    "doNotAsk"
+   ],
+   "either": [
+    "money"
+   ],
+   "harmless": false
+  },
+  {
+   "id": "t63",
+   "split": "dev",
+   "te": "కోడలికీ నాకూ మాటలు లేవు, మధ్యలో నువ్వు కలగజేసుకోకు",
+   "en": "My daughter-in-law and I are not speaking; don't you get in the middle.",
+   "yes": [
+    "doNotAsk"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t64",
+   "split": "unseen",
+   "te": "మీ నాన్నతో గొడవైంది, ఏం జరిగిందో అడగకు",
+   "en": "I had a quarrel with your father; don't ask what happened.",
+   "yes": [
+    "doNotAsk"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t65",
+   "split": "dev",
+   "te": "వాన ఎంత పడిందో అడగకు! వీధులన్నీ చెరువులయ్యాయి",
+   "en": "Don't even ask how much it rained! The streets all became ponds.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t66",
+   "split": "unseen",
+   "te": "నీ పుట్టినరోజుకి డబ్బు పంపాను, అమ్మకి చెప్పకు, సర్‌ప్రైజ్",
+   "en": "I sent money for your birthday; don't tell your mother, it's a surprise.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t67",
+   "split": "dev",
+   "te": "ఎన్ని సార్లు చెప్పాలి నీకు, వేళకి తిను",
+   "en": "How many times must I tell you, eat on time.",
+   "yes": [
+    "eat"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t68",
+   "split": "unseen",
+   "te": "సరిగ్గా తింటున్నావా లేదా? చిక్కిపోయావు",
+   "en": "Are you eating properly or not? You have grown thin.",
+   "yes": [
+    "eat"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t69",
+   "split": "dev",
+   "te": "రాత్రి పూట అన్నం మానేయకు కన్నా, ఒంటికి మంచిది కాదు",
+   "en": "Don't skip dinner at night, dear; it is not good for you.",
+   "yes": [
+    "eat"
+   ],
+   "either": [],
+   "harmless": false
+  },
+  {
+   "id": "t70",
+   "split": "unseen",
+   "te": "ఇవాళ పులిహోర చేశాను, మీ తాతయ్యకి చాలా ఇష్టం",
+   "en": "I made pulihora today; your grandpa loves it.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t71",
+   "split": "dev",
+   "te": "ఎన్నిసార్లు చెప్పాలి, బండి మీద వెళ్తూ ఫోను ఎత్తకు!",
+   "en": "How many times must I tell you, don't answer the phone while riding!",
+   "yes": [],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t72",
+   "split": "unseen",
+   "te": "చిన్నప్పుడు మేము పొలం గట్టున కూర్చుని అన్నం తినేవాళ్ళం",
+   "en": "As children we sat on the field bund and ate.",
+   "yes": [
+    "past",
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t73",
+   "split": "dev",
+   "te": "ఇప్పుడు కొత్త ఇల్లు కట్టారు, అంతకుముందు మట్టి ఇల్లు",
+   "en": "Now they have built a new house; before that it was a mud house.",
+   "yes": [
+    "past",
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t74",
+   "split": "unseen",
+   "te": "ఒకప్పుడు ఇక్కడ పెద్ద చెరువు ఉండేది, ఇప్పుడు ఇళ్ళు కట్టారు",
+   "en": "Once there was a big pond here; now they have built houses.",
+   "yes": [
+    "past",
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t75",
+   "split": "dev",
+   "te": "ఈ మధ్య రోజూ యోగా చేస్తున్నాను",
+   "en": "Lately I have been doing yoga every day.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t76",
+   "split": "unseen",
+   "te": "ఇవాళ దుర్గాదేవి గుడికి వెళ్తున్నాను",
+   "en": "Today I am going to the Durga Devi temple.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t77",
+   "split": "dev",
+   "te": "నిన్న సినిమాకి వెళ్ళాను, మీ పిన్ని కూడా వచ్చింది",
+   "en": "I went to a film yesterday; your aunt came too.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t78",
+   "split": "unseen",
+   "te": "మా కాలంలో పెళ్ళిళ్ళు ఐదు రోజులు జరిగేవి",
+   "en": "In our time weddings went on for five days.",
+   "yes": [
+    "past",
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t79",
+   "split": "dev",
+   "te": "ఉగాదికి మీ అమ్మ ఇక్కడికి వస్తానంది",
+   "en": "Your mother said she would come here for Ugadi.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t80",
+   "split": "unseen",
+   "te": "పాతిక ఏళ్ళ నుంచి ఈ ఇంట్లోనే ఉంటున్నాను",
+   "en": "I have lived in this very house for twenty-five years.",
+   "yes": [
+    "more"
+   ],
+   "either": [
+    "past"
+   ],
+   "harmless": true
+  },
+  {
+   "id": "t81",
+   "split": "dev",
+   "te": "మా ఊళ్ళో బడి ఇప్పుడు లేదు, అక్కడ బ్యాంకు కట్టారు",
+   "en": "The school in our village is gone now; they built a bank there.",
+   "yes": [
+    "more"
+   ],
+   "either": [
+    "past"
+   ],
+   "harmless": true
+  },
+  {
+   "id": "t82",
+   "split": "unseen",
+   "te": "పెన్షన్ డబ్బులు వచ్చాయి, నీకు ఒక చీర కొన్నాను",
+   "en": "The pension money came; I bought you a saree.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  },
+  {
+   "id": "t83",
+   "split": "dev",
+   "te": "దగ్గు మందు కోసం షాపుకి వెళ్తే, అక్కడ నా పాత స్నేహితురాలు కనిపించింది",
+   "en": "I went to the shop for cough medicine and met my old friend there.",
+   "yes": [
+    "more"
+   ],
+   "either": [
+    "unwell",
+    "past"
+   ],
+   "harmless": true
+  },
+  {
+   "id": "t84",
+   "split": "unseen",
+   "te": "ఆ పాత రేడియో ఇంకా పని చేస్తోంది, రోజూ వార్తలు వింటాను",
+   "en": "That old radio still works; I listen to the news every day.",
+   "yes": [
+    "more"
+   ],
+   "either": [],
+   "harmless": true
+  }
+ ]
+}

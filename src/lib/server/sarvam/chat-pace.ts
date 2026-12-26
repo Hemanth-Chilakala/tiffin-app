@@ -11,7 +11,7 @@ export type Priority = "live" | "background";
 
 const priority = new AsyncLocalStorage<Priority>();
 
-/** Runs `fn` with every paid chat call inside it marked as work nobody is waiting on word by word. */
+/** Runs `fn` with every paced call inside it (chat and Prism) marked as work nobody is waiting on word by word. */
 export function asBackground<T>(fn: () => Promise<T>): Promise<T> {
   return priority.run("background", fn);
 }
@@ -92,6 +92,8 @@ export class Pacer {
   }
 
   private start(now: number): void {
+    // Forgets starts older than a minute, so live-only use does not keep every start.
+    this.recent(now);
     this.starts.push(now);
     this.lastStart = now;
   }

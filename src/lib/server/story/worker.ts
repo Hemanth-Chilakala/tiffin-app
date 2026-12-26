@@ -5,7 +5,8 @@ import { sleep } from "../lock";
 import {
   abandonBatch, AmbiguousCallError, asBackground, batchStatus, BusyError, createBatchJob, finishBatch, SarvamError, speak, startBatchJob, uploadBatchAudio,
 } from "../sarvam";
-import { checkSegments, translateSegments, writeQuestions } from "./language";
+import { checkSegments, isChecked, translateSegments, writeQuestions } from "./language";
+import type { Segment } from "../../contracts";
 import type { StoredQuestion, StoryRecord } from "./record";
 import { buildSegments } from "./segments";
 import { getStore, putDerivedFile, type StoryStore } from "./store";
@@ -14,12 +15,17 @@ export type RunResult = "done" | "pending" | "busy" | "gone";
 
 const LEASE_MS = 5 * 60 * 1000;
 const POLL_MS = 4000;
-/** Runs are 15 seconds apart, so a story waits out at least 15 minutes of a busy service before it is called failed. */
-const MAX_BUSY_RUNS = 60;
+/**
+ * Runs are 15 seconds apart, so a story waits out at least 15 minutes of a busy service. After that it is finished with
+ * what there is (see `makeDo`), or called failed if it has no transcript yet.
+ */
+export const MAX_BUSY_RUNS = 60;
 
 /**
  * Moves a story forward one saved step at a time until it is ready, failed, or out of time.
- * Every step stores its result before the next paid call, so running it again after a crash repeats no paid work.
+ * Every step stores its result before the next paid call, and each line's check is stored as it finishes, so running it
+ * again after a crash or a busy turn-away repeats no finished check. Questions are written in one go: a run turned away
+ * while writing them writes them again.
  */
 export async function runStory(id: string, budgetMs: number, s: StoryStore = getStore()): Promise<RunResult> {
   const holder = randomUUID();
@@ -38,7 +44,8 @@ export async function runStory(id: string, budgetMs: number, s: StoryStore = get
       if (r.status === "ready" || r.status === "failed") return "done";
       if (Date.now() > deadline) return "pending";
       // Someone may be on a call right now: story work gives way to them.
-      const outcome = await asBackground(() => step(r, s, deadline)).catch(async (err: unknown) => {
+      const makeDo = (r.busyRuns ?? 0) >= MAX_BUSY_RUNS;
+      const outcome = await asBackground(() => step(r, s, deadline, makeDo)).catch(async (err: unknown) => {
         if (!(err instanceof BusyError) || (r.busyRuns ?? 0) >= MAX_BUSY_RUNS) throw err;
         return (await s.update(id, (x) => ({ ...x, busyRuns: (x.busyRuns ?? 0) + 1 }))) ? ("pending" as const) : ("gone" as const);
       });
@@ -55,16 +62,17 @@ export async function runStory(id: string, budgetMs: number, s: StoryStore = get
 
 type StepOutcome = "next" | "pending" | "gone";
 
-async function step(r: StoryRecord, s: StoryStore, deadline: number): Promise<StepOutcome> {
+/** `makeDo`: Sarvam has turned this story away too often, so whatever it still turns away is done without. */
+async function step(r: StoryRecord, s: StoryStore, deadline: number, makeDo: boolean): Promise<StepOutcome> {
   switch (r.status) {
     case "queued":
       return advance(s, r.id, (x) => ({ ...x, status: "transcribing" }));
     case "transcribing":
       return transcribe(r, s, deadline);
     case "translating":
-      return translate(r, s);
+      return translate(r, s, makeDo);
     case "checking":
-      return check(r, s);
+      return check(r, s, makeDo);
     default:
       throw new Error(`a story cannot be processed in status ${r.status}`);
   }
@@ -134,8 +142,12 @@ async function transcribe(r: StoryRecord, s: StoryStore, deadline: number): Prom
   }));
 }
 
-async function translate(r: StoryRecord, s: StoryStore): Promise<StepOutcome> {
-  const { en, title } = await translateSegments(r.segments, r.elder);
+async function translate(r: StoryRecord, s: StoryStore, makeDo: boolean): Promise<StepOutcome> {
+  const { en, title } = await translateSegments(r.segments, r.elder).catch((err: unknown) => {
+    // Their voice and their words are kept; with no English, every line is marked as one to listen to.
+    if (makeDo && err instanceof BusyError) return { en: {} as Record<string, string>, title: "" };
+    throw err;
+  });
   return advance(s, r.id, (x) => ({
     ...x,
     status: "checking",
@@ -144,17 +156,26 @@ async function translate(r: StoryRecord, s: StoryStore): Promise<StepOutcome> {
   }));
 }
 
-async function check(r: StoryRecord, s: StoryStore): Promise<StepOutcome> {
+async function check(r: StoryRecord, s: StoryStore, makeDo: boolean): Promise<StepOutcome> {
   let current = r;
-  // Checks are saved before questions are written, so a crash while writing questions does not redo them.
-  if (!current.segments.every((g) => g.support.reasons.length > 0 || g.support.status === "ok")) {
-    const checked = await checkSegments(current.segments, current.elder);
-    const saved = await s.update(r.id, (x) => ({ ...x, segments: checked }));
+  // Each check is saved as it finishes, and checks are saved before questions are written, so neither is paid twice.
+  if (!current.segments.every(isChecked)) {
+    let gone = false;
+    const save = async (g: Segment) => {
+      const saved = await s.update(r.id, (x) => ({
+        ...x,
+        // Only onto the same line with the same English, and never over a check already saved.
+        segments: x.segments.map((y) => (y.id === g.id && y.te === g.te && y.en === g.en && !isChecked(y) ? { ...y, support: g.support } : y)),
+      }));
+      if (!saved) gone = true;
+    };
+    await checkSegments(current.segments, current.elder, { onChecked: save, makeDo });
+    const saved = gone ? null : await s.get(r.id);
     if (!saved) return "gone";
     current = saved;
   }
   if (!current.questionsWritten) {
-    const drafts = await writeQuestions(current.segments, current.elder);
+    const drafts = await writeQuestions(current.segments, current.elder, makeDo);
     const questions: StoredQuestion[] = drafts.map((q) => ({ ...q, answer: null, hasSlowAudio: false }));
     const saved = await s.update(r.id, (x) => ({ ...x, questionsWritten: true, questions }));
     if (!saved) return "gone";
@@ -165,6 +186,8 @@ async function check(r: StoryRecord, s: StoryStore): Promise<StepOutcome> {
     try {
       audio = await speak(q.te);
     } catch (err) {
+      // Busy: the story waits for its slow readings, unless it has waited too long already.
+      if (err instanceof BusyError && !makeDo) throw err;
       // The story is finished without it; the page then simply does not offer the slow reading.
       log("story_slow_voice_failed", { error: err instanceof Error ? err.name : "unknown" });
       continue;

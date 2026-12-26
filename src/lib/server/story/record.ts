@@ -37,6 +37,20 @@ export interface StoryRecord {
   familyTexts?: Partial<Record<ReadLanguage, FamilyText>>;
   /** Who is translating into a language right now, so two relatives opening it at once pay only once. */
   familyLeases?: Partial<Record<ReadLanguage, { holder: string; until: number }>>;
+  /** Paid work on a language that one request could not finish, so the next request carries on instead of paying again. */
+  familyWork?: Partial<Record<ReadLanguage, FamilyWork>>;
+}
+
+/** A family translation part done: each stage keeps what came back, keyed like the items. */
+export interface FamilyWork {
+  /** The English it was made from. If that changed, the work starts again. */
+  basis: string;
+  first: Record<string, string>;
+  checked: Record<string, { text: string; reasons: string[] }>;
+  second: Record<string, string>;
+  /** Characters already sent to the second translator, which is billed by the character. */
+  secondChars: number;
+  rechecked: Record<string, { text: string; reasons: string[] }>;
 }
 
 export type ReadLanguage = Exclude<FamilyLanguage, "en-IN">;

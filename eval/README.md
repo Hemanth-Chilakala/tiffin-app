@@ -48,6 +48,26 @@ and `sheet.md` for a fluent reader. Service failures are listed separately and n
   through `checkTelugu` and `checkAll`. An unavailable check earns no credit. The models are related and
   the controls have not been validated by native speakers. No score here establishes translation quality.
 
+## Caring lines
+
+```sh
+node scripts/run-ts.mjs eval/situation.ts
+node --env-file=.env scripts/run-ts.mjs eval/situation.ts --yes
+node scripts/run-ts.mjs eval/situation.ts --from eval/results/situation-<time>/raw.json
+```
+
+The first scores only the word patterns (no spending). The second asks Prism, at most 30 requests a minute.
+The third rescores a saved run offline. `--final` runs the unseen half instead.
+[data/situation.json](data/situation.json) holds 84 **hand-written** elder lines with labels:
+a death, the elder unwell, someone else unwell, short of money, "you never call", "don't ask", "eat properly", the old days,
+and whether something else was said that is worth asking about. 44 are ordinary lines whose trigger words are harmless,
+such as a grandfather who has only gone to the temple, a film death or a new hospital. Odd positions are dev, even are
+unseen. The split was fixed before any run. Thresholds were chosen on dev only. The report gives each situation's
+counts, which caring line a person would see, and every wrong line, for Prism and for the word patterns used when Prism fails.
+The [dev](results/situation-2026-12-26T03-55-51-183Z/report.md) and [unseen](results/situation-2026-12-26T03-57-53-059Z/report.md)
+runs of 26 December are there. After the unseen run one rule changed: a death now comes before a complaint, because of t04.
+The labels are one writer's. No fluent reviewer has checked them.
+
 ## Listening
 
 The root README's 25 December figures come from the [clean run and planted checks](results/2026-12-25T15-29-49-397Z/report.md),

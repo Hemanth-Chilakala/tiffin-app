@@ -3,6 +3,7 @@ import { CALL_OPENING } from "../../src/content/call";
 import type { CallLine } from "../../src/lib/contracts";
 import { checkTicket, flawed, next, say, strays, ticketed, tidy, voice } from "../../src/lib/server/call";
 import { aboutThem, isKind } from "../../src/lib/server/checks/question";
+import { situationFromWords } from "../../src/lib/server/checks/situation";
 import { respond, sameQuestion } from "../../src/lib/server/listen";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
@@ -106,7 +107,8 @@ describe("questions already asked", () => {
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       if (String(url).includes("systemone")) {
         const asked = Object.keys(JSON.parse(String(init.body)).questions as Record<string, unknown>);
-        return jsonResponse({ answers: Object.fromEntries(asked.map((k) => [k, { type: "noul", noul: 0 }])), usage: { input_tokens: 1 } });
+        // "past" is the situation check's: a childhood memory.
+        return jsonResponse({ answers: Object.fromEntries(asked.map((k) => [k, { type: "noul", noul: k === "past" ? 1 : 0 }])), usage: { input_tokens: 1 } });
       }
       const v = { english: "We stayed in the temple for three days.", ...Object.fromEntries([1, 2, 3].flatMap((i) => [[`q${i}_te`, q], [`q${i}_en`, "What was that temple like?"], [`q${i}_roman`, "Aa gudi ela undedi?"], [`q${i}_detail`, "గుడి"]])) };
       return jsonResponse({ choices: [{ message: { content: JSON.stringify(v) }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
@@ -123,7 +125,10 @@ describe("when someone has died", () => {
     expect(isKind("ఆయన ఎప్పుడు చనిపోయారు?", heard)).toBe(false);
     expect(isKind("ఆయన ఏ పాటలు పాడేవారు?", heard)).toBe(true);
     expect(isKind("ఎందుకు పుల్లగా వచ్చింది?", "పులిహోర పుల్లగా వచ్చింది.")).toBe(true);
-    expect(aboutThem(heard, elder)?.en).toContain("what was my grandfather like");
+    // "ఆయన లేరు" alone may mean he is out, so the words leave it to Prism, which here says he has died.
+    expect(aboutThem(heard, elder)).toBeNull();
+    const died = situationFromWords(heard);
+    expect(aboutThem(heard, elder, { ...died, is: { ...died.is, loss: true } })?.en).toContain("what was my grandfather like");
     expect(aboutThem("పులిహోర చేశాను.", elder)).toBeNull();
   });
 });

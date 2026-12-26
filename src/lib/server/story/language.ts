@@ -1,10 +1,11 @@
 import { z } from "zod";
-import type { Segment, Story } from "../../contracts";
+import type { Segment, Story, Support } from "../../contracts";
 import { checkMeaning } from "../checks/meaning";
 import { aboutThem, isKind, judgeCandidates, namesDetail, openQuestion, pickPlainer, questionRank, rejectionNotes, type Candidate, type CandidateVerdict } from "../checks/question";
+import { situationFromWords, situationOf } from "../checks/situation";
 import { sameQuestion } from "../listen";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "../roman";
-import { chatJson } from "../sarvam";
+import { BusyError, chatJson } from "../sarvam";
 import type { DraftSegment } from "./segments";
 
 type Elder = Story["elder"];
@@ -47,21 +48,61 @@ Reply in JSON with one key per line id, holding that line's English, and "title"
   return { en, title: (title ?? "").trim() };
 }
 
-/** Checks each segment on its own, a few at a time. */
-export async function checkSegments(segments: (DraftSegment & { en: string })[], elder: Elder): Promise<Segment[]> {
+/** A segment whose check has run: it passed, or it says why not. A new segment has neither. */
+export function isChecked(s: { support?: Support }): boolean {
+  return !!s.support && (s.support.status === "ok" || s.support.reasons.length > 0);
+}
+
+/** Said when Sarvam stayed busy for too long: the line was never checked, so it is shown as one to compare with their voice. */
+const NOT_CHECKED: Support = { status: "listen", reasons: ["changed"] };
+
+export interface CheckOptions {
+  /** Called as each segment's check finishes, so a later run does not pay for it again. */
+  onChecked?: (segment: Segment) => Promise<void>;
+  /** Sarvam has been busy for too long: lines it turns away are kept, marked as not checked, instead of waiting more. */
+  makeDo?: boolean;
+}
+
+/**
+ * Checks each segment on its own, a few at a time, skipping any already checked. After the first failure no new
+ * check starts; the ones already running finish (and are passed to `onChecked`) before the failure is thrown.
+ */
+export async function checkSegments(
+  segments: (DraftSegment & { en: string; support?: Support })[], elder: Elder, options: CheckOptions = {},
+): Promise<Segment[]> {
   const out: Segment[] = new Array(segments.length);
   let next = 0;
+  let failure: { err: unknown } | null = null;
   async function worker() {
-    while (next < segments.length) {
+    while (next < segments.length && !failure) {
       const i = next++;
       const s = segments[i]!;
-      const support = s.en.trim()
-        ? await checkMeaning(s.te, s.en, [elder.roman])
-        : { status: "listen" as const, reasons: ["missing" as const] };
-      out[i] = { id: s.id, startMs: s.startMs, endMs: s.endMs, te: s.te, en: s.en, support };
+      const base = { id: s.id, startMs: s.startMs, endMs: s.endMs, te: s.te, en: s.en };
+      if (s.support && isChecked(s)) {
+        out[i] = { ...base, support: s.support };
+        continue;
+      }
+      let support: Support;
+      try {
+        support = s.en.trim() ? await checkMeaning(s.te, s.en, [elder.roman]) : { status: "listen", reasons: ["missing"] };
+      } catch (err) {
+        if (!(options.makeDo && err instanceof BusyError)) {
+          failure ??= { err };
+          return;
+        }
+        support = NOT_CHECKED;
+      }
+      out[i] = { ...base, support };
+      try {
+        await options.onChecked?.(out[i]!);
+      } catch (err) {
+        failure ??= { err };
+        return;
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, segments.length) }, worker));
+  if (failure) throw (failure as { err: unknown }).err;
   return out;
 }
 
@@ -126,26 +167,32 @@ Rules: correct spoken grammar, with one question word and a plain verb ("ఎల�
  * Candidates go through the same guards and Prism checks as live questions. When too few pass, the model gets one
  * more try with the reasons; after that, a question written by hand fills the gap.
  */
-export async function writeQuestions(segments: Segment[], elder: Elder): Promise<StoryQuestionDraft[]> {
+export async function writeQuestions(segments: Segment[], elder: Elder, makeDo = false): Promise<StoryQuestionDraft[]> {
   const usable = segments.filter((s) => s.support.status === "ok");
   if (usable.length === 0) return [];
   const story = segments.map((s) => s.te).join(" ");
   const storyEn = segments.map((s) => s.en).join(" ");
+  // One check of what the story is about, beside the first questions. Never stored.
+  const known = makeDo ? Promise.resolve(situationFromWords(story)) : situationOf(story);
   const judged: { d: Draft; verdict: CandidateVerdict }[] = [];
   const passing = () => judged.filter((j) => j.verdict.failures.length === 0 && namesDetail(j.d)).sort((a, b) => questionRank(a.verdict) - questionRank(b.verdict)).map((j) => j.d);
 
-  for (let round = 0; round < 2 && passing().length < 2; round++) {
+  // `makeDo`: Sarvam has been busy for too long, so only questions written by hand are used.
+  for (let round = 0; round < 2 && !makeDo && passing().length < 2; round++) {
     let drafts: Draft[];
     try {
       drafts = await proposeQuestions(segments, usable, elder, [
         ...rejectionNotes(judged.map((j) => j.verdict)),
         ...judged.filter((j) => j.verdict.failures.length === 0 && !namesDetail(j.d)).map((j) => `${j.d.te}: it does not name the thing it asks about`),
       ]);
-    } catch {
+    } catch (err) {
+      // Busy: the story waits and tries again, so it does not end up with only the questions written by hand.
+      if (err instanceof BusyError) throw err;
       // Their words and the meaning are already here. A failed question step must not take the story away.
       break;
     }
-    const fresh = drafts.filter((d) => isKind(d.te, story) && !judged.some((j) => sameQuestion(j.d.te, d.te)));
+    const situation = await known;
+    const fresh = drafts.filter((d) => isKind(d.te, story, situation) && !judged.some((j) => sameQuestion(j.d.te, d.te)));
     // The words it follows up on must be in its own line; whether it is already answered depends on the whole story.
     judged.push(
       ...(await Promise.all(
@@ -165,7 +212,7 @@ export async function writeQuestions(segments: Segment[], elder: Elder): Promise
     .filter((j) => pickPlainer([j.verdict]) !== null && namesDetail(j.d))
     .sort((a, b) => (a.verdict.scores.generic ?? 1) - (b.verdict.scores.generic ?? 1))
     .map((j) => j.d);
-  const byHand: Draft[] = [aboutThem(story, elder), openQuestion(elder, 1)]
+  const byHand: Draft[] = [aboutThem(story, elder, await known), openQuestion(elder, 1)]
     .filter((q) => q !== null)
     .map((q) => ({ ...q, segmentId: last.id, detail: "", why: "It gives them room to tell you more." }));
   const chosen: Draft[] = [];

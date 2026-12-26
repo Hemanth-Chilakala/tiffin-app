@@ -3,6 +3,7 @@ import { englishNumbers, missingNumbers } from "../text/numbers";
 import { spokenNumbers } from "./meaning";
 import { wordAgrees } from "../roman";
 import { letters, roughRoman, skeleton, words } from "../text/telugu";
+import { kinOf, longAgoInWords, lossInWords, situationFromWords, type Situation } from "./situation";
 
 export interface Elder {
   te: string;
@@ -42,7 +43,7 @@ export type GuardFailure =
   | "mirrored" | "broken" | "tense" | "gloss" | "disrespectful" | "who_told" | "which_known";
 
 /** Checks that need no paid call. Returns every rule the candidate breaks. */
-export function guardQuestion(candidate: Candidate, heardTe: string, family: Elder): GuardFailure[] {
+export function guardQuestion(candidate: Candidate, heardTe: string, family: Elder, situation?: Situation): GuardFailure[] {
   // A name of two words ("గంగ అమ్మ") is handled as one, so its parts are not taken for other relatives.
   const oneWord = family.te.replace(/\s+/g, "");
   const elder = { ...family, te: oneWord };
@@ -64,12 +65,15 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   // Plural too: her "మేమంతా ... ఉన్నాం" copied as "ఏం చేశాం?" ("what did we do?").
   if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || /(ాను|ాం|ాళ్ళం|ాళ్లం|ేదాన్ని|ేవాడిని|గ్గురం|లుగురం|ద్దరం)$/u.test(t))) failures.push("first_person");
   if (mirrorsPossessive(tokens, words(heardTe))) failures.push("mirrored");
-  if (tokens.some((t) => /ే(ది|వి|దా|వారు)$/u.test(t)) && isAboutNow(heardTe)) failures.push("tense");
+  const now = isAboutNow(heardTe, situation);
+  // లేదా is "or not", not a past habit.
+  if (tokens.some((t) => /ే(ది|వి|దా|వారు)$/u.test(t) && t !== "లేదా") && now) failures.push("tense");
   if (asksWhichIsKnown(tokens, words(heardTe))) failures.push("which_known");
   if (asksWhoWasTold(tokens, words(heardTe))) failures.push("who_told");
   if (!sameQuestionWord(tokens, c.en)) failures.push("gloss");
   // "ఎలా ఉంది?" is "what is it like?". Given as "what was it like?", one of the two has the wrong time.
-  if (tokens.some((t) => /^(ఉంది|ఉన్నాయి)$/u.test(t)) && /^\W*(\w+, )?(what|how|where) (was|were)\b/i.test(c.en)) failures.push("gloss");
+  // After something just finished ("I went to the film") "ఎలా ఉంది?" is exactly "how was it?".
+  if (now && !hasPastVerb(heardTe) && tokens.some((t) => /^(ఉంది|ఉన్నాయి)$/u.test(t)) && /^\W*(\w+, )?(what|how|where) (was|were)\b/i.test(c.en)) failures.push("gloss");
   // "ఆ పద్మ" ("that Padma") sounds dismissive about a person.
   if (pointsAtPerson(tokens, c.en, words(heardTe))) failures.push("disrespectful");
   if (!c.en.trim() || /[\u0C00-\u0C7F]/u.test(c.en)) failures.push("english");
@@ -110,7 +114,7 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   // "మీ నానమ్మ ఎప్పుడు చేసేవారు?" never says what she did.
   if (/^(చేసేవారు|చేశారు|చేసేది|చేసింది)$/u.test(last) && /^(ఎప్పుడు|ఎక్కడ)$/u.test(tokens.at(-2) ?? "") &&
     tokens.slice(0, -2).every((t) => t === "మీ" || t === "మీరు" || kinOf(t))) return true;
-  if (/(ారో|ిందో|ేదో|ాడో|ాయో)$/u.test(last)) return true; // "ఎక్కడ పనిచేశారో?" stops half way
+  if (/(ారో|ిందో|ేదో|ేవో|ాడో|ాయో)$/u.test(last)) return true; // "ఎక్కడ పనిచేశారో?" stops half way
   // "ఏమైనా గుర్తుంది?" needs గుర్తుందా.
   return tokens.some((t) => /ైనా$/u.test(t)) && !tokens.some((t) => ASKING.test(t)) && /(ంది|ారు|ాయి)$/u.test(last);
 }
@@ -158,16 +162,6 @@ function asksOpenWhy(c: Candidate, heardTe: string): boolean {
   return words(c.te).includes("ఎందుకు") && !words(heardTe).some((t) => REASON.test(t));
 }
 
-/** Relatives, longest first so అమ్మమ్మ is not read as అమ్మ. */
-const KIN = [
-  "పెదనాన్న", "నాన్నమ్మ", "నాయనమ్మ", "అమ్మమ్మ", "తాతయ్య", "నానమ్మ", "అత్తయ్య", "మామయ్య", "మావయ్య", "అన్నయ్య", "పెద్దమ్మ",
-  "తమ్ముడు", "బాబాయి", "చెల్లి", "పిన్ని", "నాన్న", "బామ్మ", "అమ్మ", "తాత", "అక్క",
-].sort((a, b) => b.length - a.length);
-
-function kinOf(token: string): string | null {
-  return KIN.find((k) => token.startsWith(k)) ?? null;
-}
-
 /**
  * The elder's "మీ తాతయ్య" means the grandchild's grandfather. Said back by the grandchild, "మీ తాతయ్య" means the
  * elder's own grandfather: a different person. Seen in testing as "మీ తాతయ్య ఎలా ఉండేవారు?".
@@ -181,29 +175,57 @@ function mirrorsPossessive(questionTokens: string[], heardTokens: string[]): boo
   return questionTokens.some((t, i) => questionTokens[i - 1] === "మీ" && theirs.has(kinOf(t) ?? ""));
 }
 
-/** "మీ మావయ్య ఎలా ఉండేవారు?" about the grandchild's own uncle only needs మీ taken out: "మావయ్య ఎలా ఉండేవారు?" ("my uncle"). */
+/** English words for a relative, by KIN_READING's English. */
+const KIN_EN: Record<string, string> = {
+  grandfather: "grandfather|grandpa|granddad|grandad", grandmother: "grandmother|grandma|granny", father: "father|dad", mother: "mother|mom|mum",
+  uncle: "uncle", aunt: "aunt|aunty|auntie", "elder brother": "(?:elder |older |big )?brother", "elder sister": "(?:elder |older |big )?sister",
+  "younger brother": "(?:younger |little )?brother", "younger sister": "(?:younger |little )?sister",
+};
+
+/**
+ * "మీ మావయ్య ఎలా ఉండేవారు?" about the grandchild's own uncle only needs మీ taken out: "మావయ్య ఎలా ఉండేవారు?" ("my uncle").
+ * The English changes only the "your" of that relative; if that cannot be told, the English is dropped and the question with it.
+ */
 export function ownRelative<T extends { te: string; roman: string; en: string }>(q: T, heardTe: string): T {
   const heard = words(heardTe);
   const te = q.te.trim().split(/\s+/);
   const roman = q.roman.trim().split(/\s+/);
-  const at = te.findIndex((t, i) => t === "మీ" && mirrorsPossessive([t, te[i + 1] ?? ""], heard));
-  if (at < 0) return q;
+  const at = te.flatMap((t, i) => (t === "మీ" && mirrorsPossessive([t, te[i + 1] ?? ""], heard) ? [i] : []));
+  // The grandchild's relatives as she named them ("మీ మావయ్య"); in the grandchild's English they are "my".
+  const theirs = new Set(heard.flatMap((t, i) => (/^(మీ|నీ)$/u.test(heard[i - 1] ?? "") && kinOf(t) ? [kinOf(t)!] : [])));
+  if (theirs.size === 0) return q;
   const capital = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
-  const without = (list: string[]) => list.filter((_, i) => i !== at).join(" ");
+  const without = (list: string[]) => list.filter((_, i) => !at.includes(i)).join(" ");
+  let en: string = q.en;
+  for (const kin of theirs) {
+    const [kinRoman, kinEn] = KIN_READING[kin] ?? [kin, ""];
+    const names = [kinEn && KIN_EN[kinEn], kinRoman].filter(Boolean).join("|");
+    const yours = new RegExp(`\\byour (?=(?:${names})\\b)`, "gi");
+    const found = en.match(yours)?.length ?? 0;
+    en = found > 1 ? "" : en.replace(yours, "my ");
+  }
+  if (at.length === 0) return en === q.en ? q : { ...q, en: en && capital(en) };
   return {
     ...q,
     te: without(te),
-    roman: roman.length === te.length && /^m(ee|ii?|e)$/i.test(roman[at]!) ? capital(without(roman)) : "",
-    en: capital(q.en.replace(/\byour (?=(grand\w+|father|dad|mother|mom|mum|uncle|aunt|aunty|auntie|(older |elder |younger |big |little )?(brother|sister))\b)/i, "my ")),
+    roman: roman.length === te.length && at.every((i) => /^m(ee|ii?|e)$/i.test(roman[i]!)) ? capital(without(roman)) : "",
+    en: en && capital(en),
   };
 }
 
-/** Said of the old days: habits (-ేవాళ్ళం, -ేది) or words that place it there. */
-const LONG_AGO = /(ేవా|ేది|ేదాన్ని|ేవి|చిన్నప్పుడు|చిన్నతనం|అప్పట్లో|రోజుల్లో|పూర్వం|మా కాలం|పాత)/u;
+/** Going on now or just ahead. */
 const RIGHT_NOW = /(తున్నా|తోంది|తుంది|ఇప్పుడు|ఈ మధ్య|ఈసారి|ఈ పూట|ఇవాళ|ఈరోజు|ఈ రోజు|నిన్న|మొన్న|రేపు|(సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది)వారం|(స్తా|ళ్తా)(ను|ం|రు|డు|నంది|మంది|నన్నా))/u;
 /** "What was that pond like?" about the pond she walks to every morning. */
-function isAboutNow(heardTe: string): boolean {
-  return RIGHT_NOW.test(heardTe) && !LONG_AGO.test(heardTe) && !mentionsLoss(heardTe);
+function isAboutNow(heardTe: string, situation?: Situation): boolean {
+  const past = situation ? situation.is.past : longAgoInWords(heardTe);
+  const loss = situation ? situation.lossInDoubt : lossInWords(heardTe).doubt;
+  // "What was that dog like?" is right once it has died.
+  return RIGHT_NOW.test(heardTe) && !past && !loss && !/(చనిపోయ|పోయింది)/u.test(heardTe);
+}
+
+/** A finished event: వెళ్ళాను, చూశారు, వచ్చింది. Not ఉన్నాను, వస్తారు or చేస్తున్నాను. */
+function hasPastVerb(heardTe: string): boolean {
+  return words(heardTe).some((t) => /(ాను|ాం|ాము|ారు|ాడు|ింది|ాయి)$/u.test(t) && !/(తున్న|తోం|స్తా|ంటా|తా(ను|రు|డు|ం)$|^ఉన్నా|^ఉన్నారు|^ఉన్నాయి|^లేరు)/u.test(t));
 }
 
 export function isInformal(token: string): boolean {
@@ -316,10 +338,10 @@ export interface CandidateVerdict {
 
 /** Runs the code guards, then asks Prism about every candidate that survived them, in one request. */
 export async function judgeCandidates(
-  candidates: Candidate[], heardTe: string, heardEn: string, elder: Elder,
+  candidates: Candidate[], heardTe: string, heardEn: string, elder: Elder, situation?: Situation,
 ): Promise<CandidateVerdict[]> {
   const verdicts: CandidateVerdict[] = candidates.map((candidate) => ({
-    candidate, failures: guardQuestion(candidate, heardTe, elder), scores: {},
+    candidate, failures: guardQuestion(candidate, heardTe, elder, situation), scores: {},
   }));
   const survivors = verdicts.map((v, i) => ({ v, n: i + 1 })).filter(({ v }) => v.failures.length === 0);
   if (survivors.length === 0) return verdicts;
@@ -369,78 +391,82 @@ export function pickPlainer(verdicts: CandidateVerdict[]): Candidate | null {
   return soft[0]?.candidate ?? null;
 }
 
-/** Someone is no longer alive, or may not be. "ఇప్పుడు లేదు" is left out: that is said of a school or a tree. */
-const LOSS = /(చనిపో|మరణి|కన్నుమూ|కాలం చేశ|దేవుడి దగ్గర|దేవుడి దగ్గిర|స్వర్గస్తు|స్వర్గంలో|ఇప్పుడు లేరు|ఇక లేరు|ఆయన లేరు|ఆవిడ లేరు|లేరు కదా)/u;
+type Line = { te: string; roman: string; en: string };
+/** `first`: shown instead of the model's question, because nothing else was said that is worth asking about. */
+export interface Care { question: Line; first: boolean }
 
-/** పోయి also means "having gone". Look for years elapsed since a person, not a destination. */
-function mentionsLoss(text: string): boolean {
-  if (LOSS.test(text)) return true;
-  const tokens = words(text);
-  return tokens.some((t, i) => {
-    if (t !== "పోయి") return false;
-    const who = tokens[i - 1] ?? "";
-    const kin = kinOf(who);
-    if (who && !/^(ఆయన|ఆవిడ|ఆమె|అతను|తను|వాళ్ళు|వాళ్లు)$/u.test(who) && who.replace(/గారు$/u, "") !== kin) return false;
-    return /^\S+(?:ే| ఏ)ళ్[ళల](?:ు? అ)?(?:య్)?యింది/u.test(tokens.slice(i + 1, i + 4).join(" "));
-  });
-}
-
-/** Someone is unwell now. An illness in an old story, or one that has passed, is not. */
-const UNWELL = /(జ్వరం|నొప్పి|నొప్పులు|నొప్పిగా|దగ్గు|నీరసం|ఒంట్లో బాగ|ఒంట్లో బాలే|కళ్ళు తిరుగు|కళ్లు తిరుగు|ఆసుపత్రి|హాస్పిటల్|ఆపరేషన్|జారి పడ్డా|కింద పడ్డా)/u;
-function isUnwell(heardTe: string): boolean {
-  return UNWELL.test(heardTe) && !LONG_AGO.test(heardTe) && !/(తగ్గింది|తగ్గిపోయింది|నయమ|ఏళ్ళ క్రితం|ఏళ్ల క్రితం)/u.test(heardTe);
-}
-const SHORT_OF_MONEY = /డబ్బు(లు)?\s+(లేవు|లేదు|చాల|సరిపో)|(అప్పు|అప్పులు)\s+(చేశా|చేయాల్సి|తీర్చ|ఎలా)/u;
-const YOU_NEVER_CALL = /(ఫోన్|ఫోనే|ఫోను|ఫోన్లు|కాల్)\s+(కూడా\s+)?(చేయవు|చెయ్యవు|చేయనే చేయవు)|(ఒక్కసారైనా|ఒకసారైనా|ఒక్కసారి)\s+(నాకు\s+)?(ఫోన్|ఫోను|కాల్)\s+(చేశావా|చేసావా)|(నన్ను|మమ్మల్ని)\s+(అసలు\s+)?మర్చిపోయా(వు|వా|వ్)/u;
-const DO_NOT_ASK = /(జరిగింద\S*|గొడవ\S*|గురించి|విషయం)\s+(నన్ను\s+)?(అడగకు|అడగొద్దు|అడగవద్దు|మాట్లాడకు)|(కలగ|కలుగ)\s?జేసుకోకు|(అప్పు|గొడవ|తగాదా|డబ్బు).*(చెప్పకు|చెప్పొద్దు|చెప్పవద్దు)/u;
+const RECENT = /(ఇవాళ|ఈరోజు|ఈ రోజు|నిన్న|మొన్న|పోయిన వారం|కిందటి వారం|పోయిన నెల|కిందటి నెల|ఈ మధ్య)/u;
 
 /**
  * Bad news calls for care, not curiosity. Seen in testing: "why did that fever come?", and "how did you feel then?" to
- * someone who cannot buy medicine. These are written by hand and need no model.
- * `only`: nothing else was said, so nothing better can be asked.
+ * someone who cannot buy medicine. These are written by hand.
  */
-export function kindly(heardTe: string, elder: Elder): { question: { te: string; roman: string; en: string }; only: boolean } | null {
-  const ask = (te: string, roman: string, en: string, only = true) => ({
-    question: { te: `${elder.te}, ${te}`, roman: `${elder.roman}, ${roman}`, en: `${elder.roman}, ${en}` }, only,
-  });
+export function kindly(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe)): Care | null {
+  const line = (te: string, roman: string, en: string): Line => ({ te: `${elder.te}, ${te}`, roman: `${elder.roman}, ${roman}`, en: `${elder.roman}, ${en}` });
+  const care = (question: Line): Care => ({ question, first: !s.is.more });
+  // A death comes before anything else in the line: "since he passed I live alone" is not a complaint about calls.
+  if (s.is.loss) return RECENT.test(heardTe) ? care(line("మీరు ఎలా ఉన్నారు?", "meeru elaa unnaaru?", "how are you?")) : null;
   // "You never call": asking "why don't you call?" back would blame her. Seen in testing.
-  if (YOU_NEVER_CALL.test(heardTe)) return ask("నేను మళ్ళీ ఎప్పుడు ఫోన్ చేయాలి?", "nenu mallee eppudu phone cheyaali?", "when should I call you next?");
+  if (s.is.noCall) return care(line("నేను మళ్ళీ ఎప్పుడు ఫోన్ చేయాలి?", "nenu mallee eppudu phone cheyaali?", "when should I call you next?"));
+  if (s.is.eat) {
+    return care({ te: `సరే ${elder.te}, తప్పకుండా తింటాను. మీరు తిన్నారా?`, roman: `Sare ${elder.roman}, tappakundaa tintaanu. meeru tinnaaraa?`, en: `Okay ${elder.roman}, I will eat for sure. Have you eaten?` });
+  }
   // "How many times must I tell you!" wants a yes, not "how many times did you?".
   if (/ఎన్ని\s*సార్లు చెప్పాలి/u.test(heardTe)) {
-    return { question: { te: `సరే ${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `Sare ${elder.roman}, inkaa enti viseshaalu?`, en: `Okay ${elder.roman}, what else is new?` }, only: true };
+    return care({ te: `సరే ${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `Sare ${elder.roman}, inkaa enti viseshaalu?`, en: `Okay ${elder.roman}, what else is new?` });
   }
-  if (DO_NOT_ASK.test(heardTe)) {
-    return { question: { te: `సరే ${elder.te}, మీరు ఎలా ఉన్నారు?`, roman: `Sare ${elder.roman}, meeru elaa unnaaru?`, en: `Okay ${elder.roman}, how are you?` }, only: true };
+  if (s.is.doNotAsk) {
+    return care({ te: `సరే ${elder.te}, మీరు ఎలా ఉన్నారు?`, roman: `Sare ${elder.roman}, meeru elaa unnaaru?`, en: `Okay ${elder.roman}, how are you?` });
   }
-  if (mentionsLoss(heardTe)) {
-    return /(ఇవాళ|ఈరోజు|ఈ రోజు|నిన్న|మొన్న|పోయిన వారం)/u.test(heardTe) ? ask("మీరు ఎలా ఉన్నారు?", "meeru elaa unnaaru?", "how are you?") : null;
+  if (s.is.money) return care(line("నేను ఏమైనా సాయం చేయనా?", "nenu emainaa saayam cheyanaa?", "can I help in some way?"));
+  if (s.is.unwell) {
+    return care(/(డాక్టర్|ఆసుపత్రి|హాస్పిటల్|ఆపరేషన్|మందు|మాత్ర)/u.test(heardTe)
+      ? line("ఇప్పుడు ఎలా ఉంది?", "ippudu elaa undi?", "how is it now?")
+      : line("డాక్టర్‌కి చూపించారా?", "doctor-ki choopinchaaraa?", "has a doctor seen it?"));
   }
-  if (LONG_AGO.test(heardTe)) return null;
-  if (SHORT_OF_MONEY.test(heardTe)) return ask("నేను ఏమైనా సాయం చేయనా?", "nenu emainaa saayam cheyanaa?", "can I help in some way?");
-  if (!isUnwell(heardTe)) return null;
-  // "Even with this knee pain I went to the temple": the temple is the better thing to ask about.
-  const only = words(heardTe).length <= 9 && !words(heardTe).some((t) => /^(ఉన్నా|అయినా|ఉన్నాసరే)$/u.test(t));
-  return /(డాక్టర్|ఆసుపత్రి|హాస్పిటల్|ఆపరేషన్|మందు|మాత్ర)/u.test(heardTe)
-    ? ask("ఇప్పుడు ఎలా ఉంది?", "ippudu elaa undi?", "how is it now?", only)
-    : ask("డాక్టర్‌కి చూపించారా?", "doctor-ki choopinchaaraa?", "has a doctor seen it?", only);
+  if (s.is.otherUnwell) return care(theirHealth(heardTe, elder, line));
+  return null;
 }
 
+/** "How is he now?", about the one who is ill: the relative taking కి ("తాతయ్యకి జ్వరం"), or the only one named. */
+function theirHealth(heardTe: string, elder: Elder, line: (te: string, roman: string, en: string) => Line): Line {
+  const heard = words(heardTe);
+  const named = heard
+    .map((t, i) => ({ t, kin: kinOf(t), whose: heard[i - 1] }))
+    .filter((k) => k.kin && KIN_READING[k.kin] && letters(k.kin) !== letters(elder.te));
+  const one = named.find((k) => /(కి|కు)$/u.test(k.t)) ?? (named.length === 1 ? named[0] : undefined);
+  if (one) {
+    const [roman, en] = KIN_READING[one.kin!]!;
+    const hers = one.whose === "మా";
+    return line(`${hers ? "మీ " : ""}${one.kin} ఇప్పుడు ఎలా ఉన్నారు?`, `${hers ? "mee " : ""}${roman} ippudu elaa unnaaru?`, `how is ${hers ? "your" : "my"} ${en} now?`);
+  }
+  if (heard.some((t) => /^ఆయన/u.test(t))) return line("ఆయన ఇప్పుడు ఎలా ఉన్నారు?", "aayana ippudu elaa unnaaru?", "how is he now?");
+  if (heard.some((t) => /^ఆవిడ/u.test(t))) return line("ఆవిడ ఇప్పుడు ఎలా ఉన్నారు?", "aavida ippudu elaa unnaaru?", "how is she now?");
+  return line("వాళ్ళు ఇప్పుడు ఎలా ఉన్నారు?", "vaallu ippudu elaa unnaaru?", "how are they now?");
+}
+
+const ABOUT_A_DEATH = /(ఎందుకు|ఎప్పుడు|వయసు|జబ్బు|ఆరోగ్యం|లేరు|పోయారు|పోయాడు|పోయింది|ఏమైంది|ఏమయ్యింది|(?:ఏం|ఏమి|ఎలా)\s*జరిగి)/u;
+
 /** After news of a loss, nothing about why, how or when. Seen in testing: "ఆయన ఇప్పుడు ఎందుకు లేరు?" ("why is he not here?"). */
-export function isKind(te: string, heardTe: string): boolean {
-  if (mentionsLoss(te) || /(చనిపో|మరణ)/u.test(te)) return false;
-  if (isUnwell(heardTe) && /(ఎందుకు|ఎలా వచ్చింది|ఎలా పడ్డారు)/u.test(te)) return false;
-  return !mentionsLoss(heardTe) || !/(ఎందుకు|ఎప్పుడు|వయసు|జబ్బు|ఆరోగ్యం|లేరు|పోయారు|పోయాడు|పోయింది|ఏమైంది|ఏమయ్యింది|(?:ఏం|ఏమి|ఎలా)\s*జరిగి)/u.test(te);
+export function isKind(te: string, heardTe: string, s: Situation = situationFromWords(heardTe)): boolean {
+  if (lossInWords(te).doubt || /(చనిపో|మరణ)/u.test(te)) return false;
+  if ((s.is.unwell || s.is.otherUnwell) && /(ఎందుకు|ఎలా వచ్చింది|ఎలా పడ్డారు)/u.test(te)) return false;
+  // "Why don't I call?" turned back on her.
+  if (s.is.noCall && /(ఫోన్|ఫోను|కాల్)/u.test(te) && /(ఎందుకు|ఏంటి)/u.test(te)) return false;
+  return !s.lossInDoubt || !ABOUT_A_DEATH.test(te);
 }
 
 const KIN_READING: Record<string, [roman: string, en: string]> = {
   తాతయ్య: ["taatayya", "grandfather"], తాత: ["taata", "grandfather"], నానమ్మ: ["naanamma", "grandmother"], అమ్మమ్మ: ["ammamma", "grandmother"],
+  నాన్నమ్మ: ["naannamma", "grandmother"], నాయనమ్మ: ["naayanamma", "grandmother"], బామ్మ: ["baamma", "grandmother"],
   నాన్న: ["naanna", "father"], అమ్మ: ["amma", "mother"], మామయ్య: ["maamayya", "uncle"], మావయ్య: ["maavayya", "uncle"], బాబాయి: ["baabaayi", "uncle"],
   పెదనాన్న: ["pedanaanna", "uncle"], అత్తయ్య: ["attayya", "aunt"], పిన్ని: ["pinni", "aunt"], పెద్దమ్మ: ["peddamma", "aunt"], అన్నయ్య: ["annayya", "elder brother"], అక్క: ["akka", "elder sister"],
+  తమ్ముడు: ["tammudu", "younger brother"], చెల్లి: ["chelli", "younger sister"],
 };
 
 /** For someone who has gone, "what were they like?" rather than "how did you feel then?". */
-export function aboutThem(heardTe: string, elder: Elder): { te: string; roman: string; en: string } | null {
-  if (!mentionsLoss(heardTe)) return null;
+export function aboutThem(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe)): Line | null {
+  if (!s.is.loss) return null;
   // One relative was named, so name them: hers ("మా నాన్న") is "మీ నాన్న" back, the grandchild's own ("మీ తాతయ్య") is just "తాతయ్య".
   const heard = words(heardTe);
   const named = heard.map((t, i) => ({ kin: kinOf(t), whose: heard[i - 1] })).filter((k) => k.kin && KIN_READING[k.kin]);
@@ -461,7 +487,7 @@ export function aboutThem(heardTe: string, elder: Elder): { te: string; roman: s
  * Written by hand for the turns where no suggestion is good enough: true after anything an elder remembers, and
  * better than asking what they just said. Three of them, so such turns in a row do not repeat.
  */
-export function openQuestion(elder: Elder, turn: number): { te: string; roman: string; en: string } {
+export function openQuestion(elder: Elder, turn: number): Line {
   return [
     { te: `${elder.te}, అప్పుడు మీకు ఎలా అనిపించింది?`, roman: `${elder.roman}, appudu meeku elaa anipinchindi?`, en: `${elder.roman}, how did you feel then?` },
     { te: `${elder.te}, మీకు ఇంకా ఏం గుర్తుంది?`, roman: `${elder.roman}, meeku inkaa em gurtundi?`, en: `${elder.roman}, what else do you remember?` },
@@ -470,12 +496,13 @@ export function openQuestion(elder: Elder, turn: number): { te: string; roman: s
 }
 
 /** The same for something going on now or still to come, where "how did you feel then?" makes no sense. */
-export function moreQuestion(heardTe: string, elder: Elder, turn: number): { te: string; roman: string; en: string } {
-  if (LONG_AGO.test(heardTe)) return openQuestion(elder, turn);
+export function moreQuestion(heardTe: string, elder: Elder, turn: number, s?: Situation): Line {
+  if (s ? s.is.past : longAgoInWords(heardTe)) return openQuestion(elder, turn);
   return [
     { te: `${elder.te}, దాని గురించి ఇంకా చెప్తారా?`, roman: `${elder.roman}, daani gurinchi inkaa cheptaaraa?`, en: `${elder.roman}, will you tell me more about that?` },
     { te: `${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `${elder.roman}, inkaa enti viseshaalu?`, en: `${elder.roman}, what else is new?` },
-  ][turn % 2]!;
+    { te: `${elder.te}, ఈ రోజు ఇంకా ఏం చేశారు?`, roman: `${elder.roman}, ee roju inkaa em chesaaru?`, en: `${elder.roman}, what else did you do today?` },
+  ][turn % 3]!;
 }
 
 const REASON_TEXT: Record<VerdictFailure, string> = {

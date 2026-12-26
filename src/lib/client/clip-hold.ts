@@ -38,6 +38,8 @@ export class ClipHold {
   private holding = false;
   /** The session that is waiting for the microphone, if any. */
   private opening: number | null = null;
+  /** Streams of clips that are still being finished. A new hold may start meanwhile, on its own stream. */
+  private ending = new Set<MediaStream>();
   private session = new Turns();
 
   constructor(
@@ -91,8 +93,10 @@ export class ClipHold {
     this.session.cancel();
     this.holding = false;
     this.opening = null;
-    const busy = this.recorder !== null || this.stream !== null;
+    const busy = this.recorder !== null || this.stream !== null || this.ending.size > 0;
     this.close();
+    for (const s of this.ending) stopStream(s);
+    this.ending.clear();
     if (busy) this.on.phase("idle");
   }
 
@@ -102,21 +106,30 @@ export class ClipHold {
   }
 
   get active(): boolean {
-    return this.recorder !== null || this.stream !== null || this.opening !== null;
+    return this.recorder !== null || this.stream !== null || this.opening !== null || this.ending.size > 0;
   }
 
+  /** Finishes this clip on its own stream, so a hold that starts meanwhile keeps its microphone and its phase. */
   private async stop(): Promise<void> {
     const rec = this.recorder;
     if (!rec) return;
+    const stream = this.stream;
     this.recorder = null;
+    this.stream = null;
+    if (stream) this.ending.add(stream);
     this.clearTimer();
     const mine = this.session.current;
-    const { blob, durationMs } = await rec.stop();
-    const peak = rec.peak();
-    rec.dispose();
+    let blob: Blob, durationMs: number, peak: number | null;
+    try {
+      ({ blob, durationMs } = await rec.stop());
+      peak = rec.peak();
+    } finally {
+      rec.dispose();
+      stopStream(stream);
+      if (stream) this.ending.delete(stream);
+    }
     if (!this.session.isCurrent(mine)) return;
-    this.close();
-    this.on.phase("idle");
+    if (!this.active) this.on.phase("idle");
     if (durationMs < 500 || (peak !== null && peak < SILENCE_PEAK)) this.on.problem("silent");
     else this.on.clip(blob);
   }

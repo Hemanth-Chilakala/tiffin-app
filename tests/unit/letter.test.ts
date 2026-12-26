@@ -172,9 +172,14 @@ interface Fake {
   tidy?: unknown;
   tidies?: unknown[];
   guesses?: { n: number; word: string; english: string }[];
-  /** Null leaves the answer out. */
-  prism?: (key: string) => number | null;
+  /** The guesses when the English is asked for a second time, for some lines only. */
+  guessesAgain?: { n: number; word: string; english: string }[];
+  /** Null leaves the answer out. `en` is the English of the line the key is about. */
+  prism?: (key: string, en: string) => number | null;
 }
+
+/** What each English request asked, in order. */
+const englishAsks: string[] = [];
 
 function fake(f: Fake = {}) {
   const calls: string[] = [];
@@ -210,13 +215,13 @@ function fake(f: Fake = {}) {
         ? (f.tidies?.[Math.min(tidied++, f.tidies.length - 1)] ?? f.tidy ?? { kind: "recipe", title_en: "Pesarattu", pairs: [{ pair: "{పెసలు | పిసలు}", first_means: "moong", second_means: "not a word", meant: "పెసలు" }], lines: ["పెసరట్టు", "ఒక గ్లాసు పెసలు రాత్రంతా నానబెట్టాలి.", "3 పచ్చిమిర్చి, ఉప్పు వేసి రుబ్బాలి."] })
         : name === "letter_proof"
           ? { wrong: [] }
-          : name === "letter_english"
+          : name === "letter_english" && englishAsks.push(user)
             ? {
                 lines: user.split("\n").filter((l) => /^\d+\. /.test(l)).map((l) => {
                   const n = Number(l.split(".")[0]);
                   return { n, en: ["Pesarattu", "Soak 1 glass of moong overnight.", "Add 3 green chillies and salt, and grind."][n - 1] ?? "" };
                 }),
-                guesses: f.guesses ?? [{ n: 2, word: "పెసలు", english: "moong" }],
+                guesses: (user.includes("Translate only lines") ? f.guessesAgain : undefined) ?? f.guesses ?? [{ n: 2, word: "పెసలు", english: "moong" }],
               }
             : {};
       if (typeof content === "string") return jsonResponse({ choices: [{ message: { content }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
@@ -225,8 +230,9 @@ function fake(f: Fake = {}) {
     if (url.pathname === "/v2/systemone") {
       const body = JSON.parse(String(init!.body));
       const score = f.prism ?? ((k: string) => (/gloss$/.test(k) ? 0.9 : 0.03));
+      const lineEn = (k: string) => new RegExp(`LINE ${/^l(\d+)_/.exec(k)?.[1]} ENGLISH: (.*)`).exec(String(body.state))?.[1] ?? "";
       const answers = Object.keys(body.questions).flatMap((k) => {
-        const p = score(k);
+        const p = score(k, lineEn(k));
         return p === null ? [] : [[k, { type: "noul", noul: p }]];
       });
       return jsonResponse({ answers: Object.fromEntries(answers), usage: { input_tokens: 400 } });
@@ -273,13 +279,30 @@ describe("reading a letter or recipe", () => {
     fake({ guesses: [] });
     expect((await readLetter(photo())).lines.map((l) => l.en)).toEqual(["Pesarattu", "", "Add 3 green chillies and salt, and grind."]);
     vi.unstubAllGlobals();
-    fake({ prism: (k) => (k === "l3_added" ? 0.8 : /gloss$/.test(k) ? 0.9 : 0.03) });
+    // Wrong both times it is asked: it stays without English, so the page says it is not sure of that line.
+    fake({ prism: (k, en) => (k.endsWith("_added") && en.startsWith("Add 3") ? 0.8 : /gloss$/.test(k) ? 0.9 : 0.03) });
     expect((await readLetter(photo())).lines[2]!.en).toBe("");
+  });
+
+  it("asks once more, for only the lines without English, and shows one that passes the second time", async () => {
+    englishAsks.length = 0;
+    let flagged = 0;
+    // Line 3 is flagged by its first check only; line 2's guess cannot be placed until it is asked again.
+    fake({
+      guesses: [],
+      guessesAgain: [{ n: 2, word: "పెసలు", english: "moong" }],
+      prism: (k, en) => (k.endsWith("_added") && en.startsWith("Add 3") && flagged++ === 0 ? 0.8 : 0.03),
+    });
+    const r = await readLetter(photo());
+    expect(r.lines.map((l) => l.en)).toEqual(["Pesarattu", "Soak 1 glass of moong (?) overnight.", "Add 3 green chillies and salt, and grind."]);
+    expect(englishAsks).toHaveLength(2);
+    expect(englishAsks[1]).toContain("Translate only lines 2, 3.");
+    expect(englishAsks[1]).toContain("Hard to read: line 2: పెసలు");
   });
 
   it("never asks about a meaning whose line lost its English", async () => {
     // Line 2 holds the doubtful word; its English fails the check, so the question must not name "moong".
-    fake({ prism: (k) => (k === "l2_changed" ? 0.9 : 0.03) });
+    fake({ prism: (k, en) => (k.endsWith("_changed") && en.includes("moong") ? 0.9 : 0.03) });
     const r = await readLetter(photo());
     expect(r.lines[1]!.en).toBe("");
     expect(r.question?.en).toBe("Ammamma, who taught you to make this dish?");
