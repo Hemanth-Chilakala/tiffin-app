@@ -65,6 +65,9 @@ const MEANING_QUESTIONS: Record<"added" | "changed" | "missing", PrismQuestion> 
 
 const FLAG_AT = 0.5;
 
+/** "సరే నాన్నా" to a grandchild is "okay, dear". Prism took it for a father left out of the English (26 Dec), so it reads కన్నా. */
+export const dearInstead = (te: string) => te.replace(/(^|\s)నాన్నా(?=[\s!,.?]|$)/gu, "$1కన్నా");
+
 /** The checks that need no paid call. */
 export function codeReasons(te: string, en: string, knownNames: string[] = []): Reason[] {
   const reasons: Reason[] = [];
@@ -86,7 +89,7 @@ export async function checkMeaning(te: string, en: string, knownNames: string[] 
   const context = before ? `CONTEXT (the line just before, only to tell what a word such as "it", "he" or "she" in the ENGLISH stands for; such a word is not added): ${before.te} / ${before.en}\n` : "";
   let answers;
   try {
-    answers = await decide(`${context}TELUGU (what the elder said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
+    answers = await decide(`${context}TELUGU (what the elder said): ${dearInstead(te)}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
   } catch (err) {
     // Only part of the check came back. The meaning is still worth showing, as one to compare with their voice.
     if (!(err instanceof IncompleteAnswers)) throw err;

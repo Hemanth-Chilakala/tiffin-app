@@ -77,6 +77,9 @@ const MEANING_PROMPT = `You translate one thing a Telugu elder just said on the 
  */
 const WORD_RULES: [RegExp, string][] = [
   [/(^|\s)లేరు/u, "- లేరు about a person can mean they have passed away."],
+  // "నాన్నతో కలిసి బజారుకి వెళ్ళి" came back as "with your father" (seen live, 26 Dec).
+  [/(?<!(^|\s)(మీ|నీ|మా|నా)\s+)(?<=^|\s)(నాన్న(?!మ్మ|ా(\s|[!,.?]|$))|అమ్మ(?!మ్మ|ా(\s|[!,.?]|$)))/u,
+    `- నాన్న or అమ్మ with no మీ or నీ before it, in something from the elder's own life, is "my father", "my mother". Only when asking how they are now is it "your".`],
   [/ఈ మధ్య/u, `- ఈ మధ్య means "lately".`],
 ];
 const meaningPrompt = (heardTe: string) => [MEANING_PROMPT, ...WORD_RULES.filter(([said]) => said.test(heardTe)).map(([, rule]) => rule)].join("\n");

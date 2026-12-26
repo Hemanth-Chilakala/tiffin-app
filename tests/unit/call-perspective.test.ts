@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AMMAMMA, flawed, persona } from "../../src/lib/server/call";
-import { codeReasons } from "../../src/lib/server/checks/meaning";
+import { codeReasons, dearInstead } from "../../src/lib/server/checks/meaning";
 import { guardQuestion, isKind, kindly, ownRelative, pickQuestion } from "../../src/lib/server/checks/question";
 import { ownership, speakerNamed } from "../../src/lib/server/checks/possessive";
 import { nameAsSaid } from "../../src/lib/server/listen";
@@ -90,6 +90,10 @@ describe("the elder is the one speaking", () => {
     const same = { te: "అమ్మమ్మ, ఆ ఆదివారం ఏం చేశారు?", en: "Ammamma, what did you do that Sunday?", roman: "x" };
     expect(q(same.te, same.en)).toEqual(same);
     expect(nameAsSaid({ te: "లక్ష్మమ్మ ఏమన్నారు?", en: "What did Lakshmamma say?", roman: "x" }, "లక్ష్మమ్మ వచ్చింది.").te).toBe("లక్ష్మమ్మ ఏమన్నారు?");
+  });
+  it("naannaa said to the grandchild is only dear, and a father stays a father", () => {
+    expect(dearInstead("సరే నాన్నా, జాగ్రత్త.")).toBe("సరే కన్నా, జాగ్రత్త.");
+    expect(dearInstead("మీ నాన్నారు వచ్చారు. నాన్న వెళ్ళారు.")).toBe("మీ నాన్నారు వచ్చారు. నాన్న వెళ్ళారు.");
   });
   it("an uncle is an uncle", () => {
     expect(speakerNamed("మీ మావయ్య తినేశాడు.", "Your uncle-in-law ate them.", ammamma).english).toBe("Your uncle ate them.");
