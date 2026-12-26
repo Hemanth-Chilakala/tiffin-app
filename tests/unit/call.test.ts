@@ -154,7 +154,7 @@ describe("when Sarvam refuses one of the two language calls", () => {
     busyFor("listen_reply");
     const r = await respond("పొద్దున్నే పులిహోర చేశాను కన్నా", elder, []);
     expect(r).toMatchObject({ heardEn: "I made pulihora this morning, dear.", support: { status: "ok" } });
-    expect(r.question?.en).toContain("tell me more");
+    expect(r.question?.en).toMatch(/tell me more|what else/);
   });
 });
 

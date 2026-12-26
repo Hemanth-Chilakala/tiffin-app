@@ -5,6 +5,7 @@ import { codeReasons } from "./checks/meaning";
 import type { Elder } from "./checks/question";
 import { AppError } from "./errors";
 import type { ImageInfo } from "./image-info";
+import { kinOf } from "./checks/situation";
 import { letterReading } from "./roman";
 import { chatJson, decide, probability, readPage, SarvamError, type PageBlock, type PrismQuestion } from "./sarvam";
 import { ChatFormatError } from "./sarvam/chat";
@@ -891,7 +892,21 @@ async function checkTitle(title: string | null, lines: AssembledLine[]): Promise
   const answers = await decide(`PAGE (Telugu): ${page}\nTITLE (English): ${title}`, {
     added: { type: "noul", instructions: "Does TITLE name a dish, ingredient, person, place or event that PAGE does not mention?" },
   });
-  return probability(answers, "added") < FLAG_AT ? title : null;
+  return probability(answers, "added") < FLAG_AT ? familyWords(title, lines) : null;
+}
+
+/** "Grandma's Coconut Laddu" for a page headed అమ్మమ్మ: the title keeps the family's own word. */
+export function familyWords(title: string, lines: { te: string }[]): string {
+  const kin = lines.flatMap((l) => words(l.te)).map(kinOf);
+  const say = (among: string[]) => {
+    const found = kin.find((k) => k !== null && among.includes(k));
+    return found ? roughRoman(found).replace(/^./, (c) => c.toUpperCase()) : null;
+  };
+  const her = say(["అమ్మమ్మ", "నానమ్మ", "నాన్నమ్మ", "నాయనమ్మ", "బామ్మ"]);
+  const him = say(["తాతయ్య", "తాత"]);
+  return title
+    .replace(/\b(grandma|grandmother|granny)\b/gi, (w) => her ?? w)
+    .replace(/\b(grandpa|grandfather|granddad)\b/gi, (w) => him ?? w);
 }
 
 // ---------------------------------------------------------------- the question

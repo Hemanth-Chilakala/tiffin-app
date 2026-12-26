@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LetterResponse } from "../../src/lib/contracts";
 import { checkTicket } from "../../src/lib/server/call";
 import { inspectImage } from "../../src/lib/server/image-info";
-import { echoesTelugu, oneScript, align, assemble, lineReading, looksLikeIdentity, mergedReading, askWriter, readLetter, reflow, soundKey, strayEnglish } from "../../src/lib/server/letter";
+import { familyWords, echoesTelugu, oneScript, align, assemble, lineReading, looksLikeIdentity, mergedReading, askWriter, readLetter, reflow, soundKey, strayEnglish } from "../../src/lib/server/letter";
 import { chatPace } from "../../src/lib/server/sarvam/chat-pace";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { readPage } from "../../src/lib/server/sarvam/document";
@@ -461,5 +461,13 @@ describe("what the page is written in", () => {
     expect(echoesTelugu("నీ ఉత్తరం నిన్ననే అందింది", "Your letter arrived only yesterday")).toBe(false);
     expect(echoesTelugu("రెండు గ్లాసుల పాలు", "Two glasses of milk")).toBe(false);
     expect(echoesTelugu("పులిహోర", "Pulihora")).toBe(false);
+  });
+});
+
+describe("familyWords", () => {
+  it("keeps the family's own word in the title", () => {
+    expect(familyWords("Grandma's Coconut Laddu", [{ te: "అమ్మమ్మ కొబ్బరి లడ్డు" }])).toBe("Ammamma's Coconut Laddu");
+    expect(familyWords("Grandma's Coconut Laddu", [{ te: "కొబ్బరి లడ్డు" }])).toBe("Grandma's Coconut Laddu");
+    expect(familyWords("A letter to Grandfather", [{ te: "ప్రియమైన తాతయ్యకి" }])).toBe("A letter to Taatayya");
   });
 });

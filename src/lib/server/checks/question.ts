@@ -55,6 +55,9 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   if (tokens.some(isInformal)) failures.push("informal");
   if (isBrokenTelugu(c.te, elder)) failures.push("broken");
   if (!addressIsRight(c.te, words(heardTe), elder)) failures.push("address");
+  // "Does Ammamma know?", said to Ammamma.
+  const own = letters(oneWord).replace(/ా$/u, "");
+  if (tokens.some((t) => letters(t).startsWith(own) && /(కి|కు|తో|ని|కే)$/u.test(t))) failures.push("address");
   if (PRAISE_TE.some((p) => c.te.includes(p)) || PRAISE_EN.test(c.en)) failures.push("praise");
   const qNumbers = spokenNumbers(c.te);
   if (missingNumbers(qNumbers, spokenNumbers(heardTe), heardTe).length > 0) failures.push("number");
@@ -110,6 +113,9 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   // "ఆ గంజి ఎలా రుచి ఉండేది?": the thing comes before ఎలా ("రుచి ఎలా ఉండేది?").
   if (tokens.some((t, i) => t === "ఎలా" && /^(రుచి|రంగు|వాసన|శబ్దం)$/u.test(tokens[i + 1] ?? ""))) return true;
   if (UNFINISHED_VERB.test(last)) return true;
+  if (tokens.some((t) => /^నాన్?నయ్య/u.test(t))) return true; // no such relative
+  // "What were those ten rupees like?" asks nothing. What the money bought would be a question.
+  if (tokens.includes("ఎలా") && /^(ఉండే|ఉంది|ఉన్నాయి)/u.test(last) && tokens.some((t) => /^(రూపాయ|డబ్బు|జీతం)/u.test(t))) return true;
   // "ఆ సైకిల్ ఏ ఊరు తెచ్చారు?": brought from a town is ఏ ఊరి నుంచి.
   if (tokens.some((t, i) => t === "ఊరు" && tokens[i - 1] === "ఏ" && /^(తెచ్|కొన్)/u.test(tokens[i + 1] ?? ""))) return true;
   // "పెళ్ళప్పుడు ఎక్కడ జరిగింది?": "at the time of the wedding" cannot be what took place.
@@ -151,8 +157,13 @@ function sameQuestionWord(tokens: string[], en: string): boolean {
   return QUESTION_WORDS.every(([te, english]) => !tokens.some((t) => te.test(t)) || english.test(en));
 }
 
+/** Capitalised in English but not people: "ఆ గోదావరి" and "ఆ సంక్రాంతి" are fine. */
+const PLACE_OR_FESTIVAL =
+  /\b(Godavari|Ganga river|Krishna river|Penna|Tungabhadra|Sankranti|Sankranthi|Ugadi|Dasara|Dussehra|Deepavali|Diwali|Vinayaka Chavithi|Holi|Bathukamma|Tirupati|Tirumala|Hyderabad|Vijayawada|Vizag|Visakhapatnam|Guntur|Rajahmundry|Kakinada|Nellore|Warangal|Kurnool|Madras|Chennai|Bombay|Mumbai|Delhi|Bangalore|Kashi|America|Telugu|English|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/g;
+
 /** "ఆ పద్మ" ("that Padma") is dismissive, and "మీ రమణమ్మ" makes a neighbour family unless the elder said "మా". */
-function pointsAtPerson(tokens: string[], en: string, heard: string[]): boolean {
+function pointsAtPerson(tokens: string[], given: string, heard: string[]): boolean {
+  const en = given.replace(PLACE_OR_FESTIVAL, "place");
   if (/\bthat (?!Ammamma)[A-Z][a-z]+/.test(en) && tokens.includes("ఆ")) return true;
   // A capital inside the sentence marks a name; the Telugu word after ఆ is that name when the two sound alike.
   const names = en.split(/\s+/).slice(1).map((w) => w.replace(/[^A-Za-z]/g, "")).filter((w) => /^[A-Z][a-z]{2,}/.test(w));
@@ -225,7 +236,8 @@ function isAboutNow(heardTe: string, situation?: Situation): boolean {
   const past = situation ? situation.is.past : longAgoInWords(heardTe);
   const loss = situation ? situation.lossInDoubt : lossInWords(heardTe).doubt;
   // "What was that dog like?" is right once it has died.
-  return RIGHT_NOW.test(heardTe) && !past && !loss && !/(చనిపోయ|పోయింది)/u.test(heardTe);
+  // When Prism says it is not about the old days, it is not, whatever words were used.
+  return (situation?.from === "prism" || RIGHT_NOW.test(heardTe)) && !past && !loss && !/(చనిపోయ|పోయింది)/u.test(heardTe);
 }
 
 /** A finished event: వెళ్ళాను, చూశారు, వచ్చింది. Not ఉన్నాను, వస్తారు or చేస్తున్నాను. */
@@ -413,6 +425,10 @@ export function kindly(heardTe: string, elder: Elder, s: Situation = situationFr
   if (s.is.loss) return RECENT.test(heardTe) ? care(line("మీరు ఎలా ఉన్నారు?", "meeru elaa unnaaru?", "how are you?")) : null;
   // "You never call": asking "why don't you call?" back would blame her. Seen in testing.
   if (s.is.noCall) return care(line("నేను మళ్ళీ ఎప్పుడు ఫోన్ చేయాలి?", "nenu mallee eppudu phone cheyaali?", "when should I call you next?"));
+  // "Tinnava?" is where every call starts, and the natural answer asks it back.
+  if (/(తిన్నావా|తిన్నారా|భోజనం (చేశావా|చేసావా|అయిందా|అయ్యిందా))/u.test(heardTe)) {
+    return care({ te: `తిన్నాను ${elder.te}. మీరు తిన్నారా?`, roman: `Tinnaanu ${elder.roman}. Meeru tinnaaraa?`, en: `I have eaten, ${elder.roman}. Have you?` });
+  }
   if (s.is.eat) {
     return care({ te: `సరే ${elder.te}, తప్పకుండా తింటాను. మీరు తిన్నారా?`, roman: `Sare ${elder.roman}, tappakundaa tintaanu. meeru tinnaaraa?`, en: `Okay ${elder.roman}, I will eat for sure. Have you eaten?` });
   }
@@ -503,11 +519,14 @@ export function openQuestion(elder: Elder, turn: number): Line {
 /** The same for something going on now or still to come, where "how did you feel then?" makes no sense. */
 export function moreQuestion(heardTe: string, elder: Elder, turn: number, s?: Situation): Line {
   if (s ? s.is.past : longAgoInWords(heardTe)) return openQuestion(elder, turn);
-  return [
+  const lines = [
     { te: `${elder.te}, దాని గురించి ఇంకా చెప్తారా?`, roman: `${elder.roman}, daani gurinchi inkaa cheptaaraa?`, en: `${elder.roman}, will you tell me more about that?` },
     { te: `${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `${elder.roman}, inkaa enti viseshaalu?`, en: `${elder.roman}, what else is new?` },
     { te: `${elder.te}, ఈ రోజు ఇంకా ఏం చేశారు?`, roman: `${elder.roman}, ee roju inkaa em chesaaru?`, en: `${elder.roman}, what else did you do today?` },
-  ][turn % 3]!;
+  ];
+  // "I am so happy you called": there is no "that" to tell more about.
+  const fit = s && !s.is.more ? lines.slice(1) : lines;
+  return fit[turn % fit.length]!;
 }
 
 const REASON_TEXT: Record<VerdictFailure, string> = {
@@ -518,7 +537,7 @@ const REASON_TEXT: Record<VerdictFailure, string> = {
   informal: "it is informal; use మీరు and respectful verb forms",
   broken: "its Telugu is broken; use one question word with a plain verb, as in ఎలా ఉండేది or ఏం చేశారు",
   unchecked: "it could not be checked",
-  tense: "it says ఉండేది, as if this were long ago; it is so now, so use ఉంది or ఉంటుంది",
+  tense: "it uses an old-days form (ఉండేది, చేసేవారు), but this is now or still to come; use ఉంది or చేస్తారు",
   address: "it calls the elder by another word",
   praise: "it praises instead of asking",
   praise_model: "it praises instead of asking",

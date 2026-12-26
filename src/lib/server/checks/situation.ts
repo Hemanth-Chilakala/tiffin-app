@@ -43,7 +43,7 @@ const ASK: Record<SituationKey, { ask: string; yesAt: number }> = {
   money: { yesAt: 0.5, ask: "Does the elder say that they are short of money now, or cannot pay for something or repay a debt? Answer no if money came in, was spent on something that went well, or a debt was already repaid." },
   noCall: { yesAt: 0.6, ask: "Is the elder complaining that the grandchild does not call, phone or visit them enough?" },
   doNotAsk: { yesAt: 0.6, ask: "Does the elder ask the grandchild not to ask about, talk about, or get involved in something painful, such as a quarrel or a worry?" },
-  eat: { yesAt: 0.5, ask: "Is the elder telling the grandchild off for not eating properly, or urging them to eat or to eat on time?" },
+  eat: { yesAt: 0.5, ask: "Is the elder telling the grandchild off for not eating properly, or insisting that they eat or eat on time? Answer no if the elder only asks whether or what they have eaten, or tells what was cooked." },
   past: { yesAt: 0.3, ask: "Does the elder speak, even in part, of how things were long ago, years back: the old days, their childhood, or how things used to be?" },
   more: { yesAt: 0.5, ask: "Apart from any illness, death, money worry, complaint or telling off, does the elder also tell of something else that a grandchild could happily ask about, such as something they did, made, saw, or plan to do?" },
 };

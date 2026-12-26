@@ -66,6 +66,8 @@ unseen. The split was fixed before any run. Thresholds were chosen on dev only. 
 counts, which caring line a person would see, and every wrong line, for Prism and for the word patterns used when Prism fails.
 The [dev](results/situation-2026-12-26T03-55-51-183Z/report.md) and [unseen](results/situation-2026-12-26T03-57-53-059Z/report.md)
 runs of 26 December are there. After the unseen run one rule changed: a death now comes before a complaint, because of t04.
+Later that day the question about eating was reworded, because "Did you eat?" was taken for telling off. The dev lines
+were then [run again](results/situation-2026-12-26T04-31-20-726Z/report.md); the unseen lines were not.
 The labels are one writer's. No fluent reviewer has checked them.
 
 ## Listening

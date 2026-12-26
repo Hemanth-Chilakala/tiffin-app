@@ -109,6 +109,19 @@ describe("with Prism's reading", () => {
     const yoga = { te: "యోగా మీకు నచ్చిందా లేదా?", en: "Do you like yoga or not?", detail: "యోగా" };
     expect(guardQuestion(yoga, "ఈ మధ్య రోజూ యోగా చేస్తున్నాను", elder)).not.toContain("tense");
   });
+  it("answers Tinnava? instead of promising to eat", () => {
+    const asked = "తిన్నావా నాన్నా? ఏం తిన్నావు ఇవాళ?";
+    const s = situationFromWords(asked);
+    expect(kindly(asked, elder, { ...s, is: { ...s.is, eat: true } })?.question.roman).toBe("Tinnaanu Ammamma. Meeru tinnaaraa?");
+    expect(kindly("వేళకి తిను, ఎన్ని సార్లు చెప్పాలి!", elder)?.question.roman).toContain("tappakundaa tintaanu");
+  });
+
+  it("lets a question point at a river or a festival, but not at a person", () => {
+    const q = (te: string, en: string, detail: string, heard: string) => guardQuestion({ te, en, detail }, heard, elder);
+    expect(q("ఆ గోదావరి ఎలా దాటేవారు?", "How did you cross that Godavari?", "గోదావరి", "చిన్నప్పుడు గోదావరి దాటేదాన్ని.")).toEqual([]);
+    expect(q("ఆ పద్మ ఎలా ఉండేది?", "What was that Padma like?", "పద్మ", "చిన్నప్పుడు పద్మ నాతో ఆడుకునేది.")).toContain("disrespectful");
+  });
+
   it("takes 'ఎలా ఉంది?' after an outing as 'how was it?'", () => {
     const film = { te: "ఆ సినిమా ఎలా ఉంది?", en: "How was the film?", detail: "సినిమా" };
     expect(guardQuestion(film, "నిన్న సినిమాకి వెళ్ళాను", elder)).not.toContain("gloss");
