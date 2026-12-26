@@ -1,0 +1,21 @@
+.phone {
+  max-width: 26rem;
+}
+
+/* The line they are about to say, still readable while the phone rings. */
+.line {
+  display: grid;
+  gap: 6px;
+  max-width: 44rem;
+  margin: 22px 0 6px;
+  padding-left: 18px;
+  border-left: 8px solid var(--mari);
+  font-size: 1.1875rem;
+  line-height: 1.4;
+}
+
+.line b {
+  font-weight: 800;
+  font-size: clamp(1.5rem, min(2.8vw, 5vh), 2.5rem);
+  line-height: 1.2;
+}

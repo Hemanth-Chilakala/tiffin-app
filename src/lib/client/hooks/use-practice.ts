@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Phrase } from "../../contracts";
 import { describeFailure, practice } from "../api";
-import { ClipRecorder, MicError, openMic, SILENCE_PEAK, stopStream } from "../capture";
+import { MicError, openMic, SILENCE_PEAK, startClip, stopStream, type ClipRecorder } from "../capture";
 import { PRACTICE_LIMIT_MS, practiceReducer } from "../practice-machine";
+import { silenceAll, Turns } from "../turns";
 
 export type PracticeTarget = { demoQuestionId: string } | { target: Phrase };
 
@@ -13,6 +14,7 @@ export type PracticeTarget = { demoQuestionId: string } | { target: Phrase };
  * Hold to speak, let go to check; it stops itself at 15 s. Silent clips are not sent.
  * Letting go before the microphone is ready records nothing.
  * `onMatch` runs 1.4 s after a match, so the verdict can be read first.
+ * Starting to record silences every player on the page. A hidden page or leaving drops a recording in progress.
  */
 export function usePractice(target: PracticeTarget, onMatch?: () => void) {
   const [state, dispatch] = useReducer(practiceReducer, { phase: "idle" });
@@ -25,6 +27,8 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
   const aliveRef = useRef(true);
   const targetRef = useRef(target);
   targetRef.current = target;
+  /** Grows when a recording is dropped, so its permission or clip, arriving late, goes nowhere. */
+  const session = useRef(new Turns());
 
   const cleanup = useCallback(() => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
@@ -36,9 +40,21 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
   }, []);
   useEffect(() => {
     aliveRef.current = true;
+    const all = session.current;
+    const onHide = () => {
+      if (document.visibilityState !== "hidden" || (!recRef.current && !busyRef.current)) return;
+      all.cancel();
+      holdingRef.current = false;
+      busyRef.current = false;
+      cleanup();
+      dispatch({ type: "cancel" });
+    };
+    document.addEventListener("visibilitychange", onHide);
     return () => {
+      document.removeEventListener("visibilitychange", onHide);
       aliveRef.current = false;
       holdingRef.current = false;
+      all.cancel();
       cleanup();
     };
   }, [cleanup]);
@@ -53,11 +69,12 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     const rec = recRef.current;
     if (!rec) return;
     recRef.current = null;
+    const mine = session.current.current;
     dispatch({ type: "stop" });
     const { blob, durationMs } = await rec.stop();
     const peak = rec.peak();
     rec.dispose();
-    if (!aliveRef.current) return;
+    if (!aliveRef.current || !session.current.isCurrent(mine)) return;
     cleanup();
     if (durationMs < 500 || (peak !== null && peak < SILENCE_PEAK)) {
       dispatch({ type: "checked", response: { heardTe: "", verdict: "not_heard" } });
@@ -76,10 +93,11 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
     holdingRef.current = true;
     if (busyRef.current || recRef.current) return;
     busyRef.current = true;
+    const mine = session.current.current;
     dispatch({ type: "start" });
     try {
       const stream = await openMic("default");
-      if (!aliveRef.current) return stopStream(stream);
+      if (!aliveRef.current || !session.current.isCurrent(mine)) return stopStream(stream);
       streamRef.current = stream;
       if (!holdingRef.current) {
         // Let go while the browser was asking for the microphone.
@@ -87,17 +105,17 @@ export function usePractice(target: PracticeTarget, onMatch?: () => void) {
         dispatch({ type: "cancel" });
         return;
       }
-      const rec = new ClipRecorder(stream);
-      recRef.current = rec;
-      rec.start();
+      silenceAll();
+      recRef.current = startClip(stream);
       dispatch({ type: "mic_ready" });
       timerRef.current = window.setTimeout(() => void stop(), PRACTICE_LIMIT_MS);
     } catch (error) {
+      if (!session.current.isCurrent(mine)) return;
       const denied = error instanceof MicError && error.kind === "denied";
       dispatch({ type: "mic_problem", problem: denied ? "denied" : "no_mic", message: error instanceof Error ? error.message : "" });
       cleanup();
     } finally {
-      busyRef.current = false;
+      if (session.current.isCurrent(mine)) busyRef.current = false;
     }
   }, [cleanup, stop]);
 

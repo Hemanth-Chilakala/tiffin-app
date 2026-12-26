@@ -117,7 +117,7 @@
       {
         "id": "s6",
         "te": "అమ్మ ఏమీ అనలేదు. వేడి వేడి పాలు ఇచ్చింది.",
-        "roman": "Amma eemee analedu. Vedi vedi paalu ichchindi.",
+        "roman": "Amma emee analedu. Vedi vedi paalu ichchindi.",
         "startMs": 28850,
         "endMs": 32760,
         "en": "My mother did not say a word. She gave me hot milk.",
@@ -155,7 +155,7 @@
             {
               "id": "a2",
               "te": "ఆమె కాలేజీ కోసం పట్నం వెళ్ళిపోయింది.",
-              "roman": "Aame kaaleejee kosam patnam vellipoyindi.",
+              "roman": "Aame kaalejee kosam patnam vellipoyindi.",
               "startMs": 3370,
               "endMs": 6570,
               "en": "She had gone to the city for college.",

@@ -63,18 +63,15 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
                 Every call home starts with “Tinnava?” <span className={styles.turn}>Too many end there.</span>
               </h1>
               <p className="mid">That is “Have you eaten?” in Telugu. Tiffin helps you ask the next thing, in your own voice.</p>
-              <button type="button" className="tier go" style={{ ["--c" as string]: "var(--pink)" }} onClick={d.open}>
-                <svg viewBox="0 0 26 30" aria-hidden="true">
-                  <path d="M3 2 25 15 3 28z" fill="#fff4d9" />
-                </svg>
-                <b>Hear {name}</b>
-              </button>
+              <Link className="tier go" style={{ ["--c" as string]: "var(--pink)" }} href="/call">
+                <b>Call {name} live</b>
+              </Link>
               <div className={styles.links}>
-                <Link className="txt" href="/call">
-                  Or call her live
-                </Link>
+                <button type="button" className="txt" onClick={d.open}>
+                  Hear her first
+                </button>
                 <Link className="txt" href="/ways">
-                  See all five ways
+                  All five ways
                 </Link>
               </div>
             </>
@@ -142,7 +139,7 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
       </main>
       <Her ref={herRef} className={styles.her} label={demo.story.elder.te} motif={art.motif} />
       <div className="grain" aria-hidden="true" />
-      <VoiceBar voice={demo.voice} practiceLive={practiceLive} />
+      <VoiceBar voice={demo.voice} practiceLive={practiceLive} before={scene === "open"} />
     </div>
   );
 }

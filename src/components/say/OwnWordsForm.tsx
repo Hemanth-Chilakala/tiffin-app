@@ -46,7 +46,7 @@ export function OwnWordsForm({ own, ideas = true }: { own: ReturnType<typeof use
         <b>{own.working ? "Finding the Telugu" : "Put it in Telugu"}</b>
       </button>
       <p className={`sm ${styles.note}`} role="status">
-        {own.problem}
+        {own.problem ?? "What you type or say goes to Sarvam, a speech company, which may keep it for some time."}
       </p>
     </form>
   );

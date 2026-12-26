@@ -1,5 +1,5 @@
 import type { Phrase, PracticeResponse } from "../contracts";
-import { decide, probability, transcribeClip } from "./sarvam";
+import { decide, IncompleteAnswers, probability, transcribeClip } from "./sarvam";
 import { teluguNumbers } from "./text/numbers";
 import { hasTelugu, letters, similar, words } from "./text/telugu";
 
@@ -54,7 +54,11 @@ export async function comparePractice(heardTe: string, target: Phrase): Promise<
         },
       },
     },
-  );
+  ).catch((err: unknown) => {
+    if (err instanceof IncompleteAnswers) return null;
+    throw err;
+  });
+  if (!answers) return "try_again";
   if (probability(answers, "same", "same") >= 0.6) return "match";
   if (probability(answers, "same", "not_speech") >= 0.6) return "not_heard";
   return "try_again";

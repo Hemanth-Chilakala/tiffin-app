@@ -6,7 +6,8 @@
   margin-top: 14px;
   font-weight: 800;
   font-size: 1.125rem;
-  color: var(--mari);
+  padding-left: 12px;
+  border-left: 5px solid var(--mari);
 }
 
 .progress {
@@ -38,10 +39,6 @@
 
 .questions :global(.tier) {
   align-items: start;
-}
-
-.phone {
-  max-width: 26rem;
 }
 
 .callRow {

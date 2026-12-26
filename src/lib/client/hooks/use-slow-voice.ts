@@ -10,51 +10,61 @@ export function voiceUrl(v: CallVoiceResponse): string {
   return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
 }
 
-/** A slow reading of one line at a time, to copy. Each line is fetched once. */
+/**
+ * A slow reading of one line at a time, to copy. Each line is fetched once, and its URL is made only when it plays.
+ * A reading that arrives after `stop()`, another line, a recording starting anywhere on the page or leaving the page stays silent.
+ */
 export function useSlowVoice() {
   const audio = useAudio();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const known = useRef(new Map<string, string>());
-  const turn = useRef(0);
+  /** Fetched readings by line, and the URL of each once it has been played. */
+  const known = useRef(new Map<string, { voice: CallVoiceResponse; url: string | null }>());
   useEffect(() => {
-    const urls = known.current;
+    const all = known.current;
     return () => {
-      turn.current++;
-      urls.forEach((u) => URL.revokeObjectURL(u));
+      all.forEach((k) => k.url && URL.revokeObjectURL(k.url));
+      all.clear();
     };
   }, []);
 
   const play = useCallback(
     async (line: Ticketed) => {
-      const mine = ++turn.current;
+      const turn = audio.claim();
       setProblem(null);
-      const url = known.current.get(line.te);
-      if (url) return void audio.play(url);
-      setBusy(true);
-      try {
-        const fresh = voiceUrl(await callVoice({ te: line.te, ticket: line.ticket }, "slow"));
-        known.current.set(line.te, fresh);
-        if (turn.current === mine) void audio.play(fresh);
-      } catch (error) {
-        if (turn.current === mine) setProblem(describeFailure(error).message);
-      } finally {
-        setBusy(false);
+      let entry = known.current.get(line.te);
+      if (!entry) {
+        setBusy(true);
+        try {
+          entry = { voice: await callVoice({ te: line.te, ticket: line.ticket }, "slow"), url: null };
+          known.current.set(line.te, entry);
+        } catch (error) {
+          if (audio.isCurrent(turn)) setProblem(describeFailure(error).message);
+          return;
+        } finally {
+          setBusy(false);
+        }
       }
+      if (!audio.isCurrent(turn)) return;
+      entry.url ??= voiceUrl(entry.voice);
+      void audio.play(entry.url, { turn });
     },
     [audio],
   );
 
+  const stop = useCallback(() => {
+    audio.stop();
+    setProblem(null);
+  }, [audio]);
+
   return {
     play: (line: Ticketed) => void play(line),
     busy,
+    /** Plain words when the reading could not be fetched. Cleared by `stop()` and by the next tap. */
     problem,
     /** The browser wants one more tap before it plays. */
     blocked: audio.status === "blocked",
     /** For the moment someone starts speaking: the reading must not be recorded. */
-    stop: () => {
-      turn.current++;
-      audio.stop();
-    },
+    stop,
   };
 }

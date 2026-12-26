@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { CALL_OPENING } from "../../../content/call";
-import type { CallLine, Ticketed } from "../../contracts";
+import type { CallLine, CallVoiceResponse, Ticketed } from "../../contracts";
 import { callNext, callSay, callVoice, describeFailure, getStatus } from "../api";
 import { callReducer, initialCall, MAX_TURNS, SAY_LIMIT_MS, type Suggestion } from "../call-machine";
-import { ClipRecorder, MicError, openMic, SILENCE_PEAK, stopStream } from "../capture";
+import { MicError, openMic, SILENCE_PEAK, startClip, stopStream, type ClipRecorder } from "../capture";
 import { envelopeAt, loadEnvelope, type Envelope } from "../envelope";
 import { useFrame } from "../frame-loop";
+import { silenceAll } from "../turns";
 import { useAudio } from "../use-audio";
 import { voiceUrl } from "./use-slow-voice";
 
@@ -34,11 +35,12 @@ export function useCall() {
   const holding = useRef(false);
   const opening = useRef(false);
   const urls = useRef<string[]>([]);
-  const slow = useRef<{ te: string; url: string } | null>(null);
+  /** The slow reading of the current suggestion. Its URL is made only when it is first played. */
+  const slow = useRef<{ te: string; voice: CallVoiceResponse; url: string | null } | null>(null);
   /** Grows with every call and hang-up, so an answer to an earlier call is dropped. */
   const session = useRef(0);
-  /** Grows whenever something else takes the speaker or the turn, so a slow reading that arrives late stays silent. */
-  const slowTurn = useRef(0);
+  /** The request on its way to her; hanging up or leaving aborts it. */
+  const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
     getStatus().then((s) => setLive(s.live), () => setLive(false));
@@ -55,8 +57,8 @@ export function useCall() {
   useEffect(
     () => () => {
       session.current++;
-      slowTurn.current++;
       holding.current = false;
+      pending.current?.abort();
       closeMic();
       urls.current.forEach((u) => URL.revokeObjectURL(u));
     },
@@ -90,7 +92,6 @@ export function useCall() {
 
   const start = useCallback(() => {
     session.current++;
-    slowTurn.current++;
     const { her, suggestion } = CALL_OPENING;
     history.current = [{ who: "her", te: her.te }];
     recent.current = [her.en];
@@ -105,12 +106,14 @@ export function useCall() {
   const turn = useCallback(
     async (input: { audio: Blob } | { say: Ticketed }) => {
       const mine = session.current;
-      slowTurn.current++;
       const last = state.turns + 1 >= MAX_TURNS;
       audio.stop();
       dispatch({ type: "send" });
+      pending.current?.abort();
+      const abort = new AbortController();
+      pending.current = abort;
       try {
-        const r = await callSay({ ...input, history: history.current.slice(-16), suggested: state.suggestion?.te ?? null, last });
+        const r = await callSay({ ...input, history: history.current.slice(-16), suggested: state.suggestion?.te ?? null, last, signal: abort.signal });
         if (session.current !== mine) return;
         if (!r.reply) return dispatch({ type: "nothing_heard" });
         const reply = r.reply;
@@ -166,7 +169,6 @@ export function useCall() {
     if (opening.current || recorder.current) return;
     opening.current = true;
     const mine = session.current;
-    slowTurn.current++;
     audio.stop();
     try {
       const s = await openMic("default");
@@ -177,9 +179,8 @@ export function useCall() {
         closeMic();
         return dispatch({ type: "mic_allowed" });
       }
-      const rec = new ClipRecorder(s);
-      recorder.current = rec;
-      rec.start();
+      silenceAll();
+      recorder.current = startClip(s);
       dispatch({ type: "record" });
       timer.current = window.setTimeout(() => void stopRef.current(), SAY_LIMIT_MS);
     } catch (error) {
@@ -198,25 +199,49 @@ export function useCall() {
     if (recorder.current) void stopRef.current();
   }, []);
 
+  const playSlow = useCallback(
+    (turn: number) => {
+      const known = slow.current;
+      if (!known || !audio.isCurrent(turn)) return;
+      if (!known.url) {
+        known.url = voiceUrl(known.voice);
+        urls.current.push(known.url);
+      }
+      void audio.play(known.url, { turn });
+    },
+    [audio],
+  );
+
   const hearSlowly = useCallback(async () => {
     const s = state.suggestion;
     if (!s || slowBusy) return;
-    if (slow.current?.te === s.te) return void audio.play(slow.current.url);
+    // Anything that takes the speaker or the turn after this (her voice, a recording, hanging up) keeps it silent.
+    const turn = audio.claim();
+    if (slow.current?.te === s.te) return playSlow(turn);
     setSlowBusy(true);
-    const mine = ++slowTurn.current;
     try {
-      const v = await callVoice({ te: s.te, ticket: s.ticket }, "slow");
-      const url = voiceUrl(v);
-      urls.current.push(url);
-      slow.current = { te: s.te, url };
-      // They are already speaking, or she is: playing now would cut her off.
-      if (slowTurn.current === mine) void audio.play(url);
+      const voice = await callVoice({ te: s.te, ticket: s.ticket }, "slow");
+      slow.current = { te: s.te, voice, url: null };
+      playSlow(turn);
     } catch {
       // The words are on screen; hearing them is a help, not a step.
     } finally {
       setSlowBusy(false);
     }
-  }, [audio, slowBusy, state.suggestion]);
+  }, [audio, playSlow, slowBusy, state.suggestion]);
+
+  // Leaving the page mid-recording throws the clip away: nothing is recorded in the background.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState !== "hidden" || (!recorder.current && !opening.current)) return;
+      session.current++;
+      holding.current = false;
+      closeMic();
+      dispatch({ type: "failed", message: "The recording stopped when the page was hidden. Hold the lid and say it again." });
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [closeMic]);
 
   return {
     state,
@@ -236,14 +261,14 @@ export function useCall() {
     hearSlowly: () => void hearSlowly(),
     /** Their own words, already in Telugu, take the place of the suggestion. */
     sayOwn: (phrase: Suggestion) => dispatch({ type: "own", suggestion: phrase }),
-    quiet: () => {
-      slowTurn.current++;
-      audio.stop();
-    },
+    quiet: audio.stop,
+    /** The same as `quiet`: stops every sound from this call and keeps any still on its way silent. */
+    stop: audio.stop,
     hangUp: () => {
       session.current++;
-      slowTurn.current++;
       holding.current = false;
+      pending.current?.abort();
+      pending.current = null;
       audio.stop();
       closeMic();
       dispatch({ type: "hang_up" });

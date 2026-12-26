@@ -17,37 +17,39 @@ import styles from "./ElderRecorder.module.css";
  * Sending asks one more thing, who may hear it, again with one tier for each answer.
  */
 const T = {
-  ask: "మీకు గుర్తున్న ఒక కథ చెప్పండి. మూడు నిమిషాల వరకు చెప్పవచ్చు.",
+  ask: "మీకు గుర్తున్న ఓ కథ చెప్పండి. మూడు నిమిషాల దాకా చెప్పొచ్చు.",
   notice: [
-    "ఇది ఈ లింక్ పంపిన వాళ్ళకే వెళ్తుంది, అదీ మీరు “పంపండి” నొక్కాకే. కుటుంబంలో మిగతా వాళ్ళు వినవచ్చో లేదో మీరే చెప్పండి. వాళ్ళు దీన్ని ఈ యాప్ నుంచి ఎప్పుడైనా తీసేయవచ్చు.",
-    "రాసి, ఇంగ్లీష్‌లోకి మార్చడానికి ఇది సర్వం (Sarvam) అనే కంపెనీకి వెళ్తుంది. వాళ్ళు కొంత కాలం దాన్ని ఉంచుకోవచ్చు. మీ గొంతును మేము కాపీ చేయము.",
-    "ఇష్టం లేకపోతే, ఈ పేజీ మూసేయండి. ఫర్వాలేదు.",
+    "“పంపండి” నొక్కి, ఎవరు వినొచ్చో మీరు ఎంచుకున్నాకే మీ కథ వెళ్తుంది. మీ కోసం ఈ లింక్ తీసుకున్నవాళ్లు మీ కథ వినొచ్చు. వాళ్లే దీన్ని టిఫిన్ నుంచి ఎప్పుడైనా తీసేయొచ్చు.",
+    "మీ మాటలు రాసి, ఇంగ్లీషులోకి మార్చడానికి రికార్డింగ్‌ని సర్వం (Sarvam) అనే కంపెనీకి పంపుతాం. వాళ్లు దాన్ని కొంతకాలం ఉంచుకోవచ్చు. మీ గొంతును అనుకరించి మేము కొత్త మాటలు తయారు చేయం.",
+    "మీకు ఇష్టం లేకపోతే ఈ పేజీ మూసేయండి. ఏం పర్లేదు.",
   ],
   start: "రికార్డింగ్ మొదలుపెట్టండి",
   starting: "ఒక్క క్షణం",
   stop: "ఆపండి",
-  recording: "రికార్డ్ అవుతోంది. మాట్లాడండి.",
-  left: (s: number) => `ఇంకా ${s} సెకన్లు మాత్రమే`,
-  capped: "మూడు నిమిషాలు అయిపోయాయి. రికార్డింగ్ ఆగింది.",
+  recording: "రికార్డింగ్ మొదలైంది. ఇప్పుడు చెప్పండి.",
+  left: (s: number) => `ఇంకా ${s} సెకన్లే ఉన్నాయి`,
+  capped: "మూడు నిమిషాలయ్యాయి. రికార్డింగ్ ఆగింది.",
   review: "ఒకసారి వినండి",
   listen: "వినండి",
   pause: "ఆపండి",
   send: "పంపండి",
-  again: "మళ్ళీ రికార్డ్ చేయండి",
+  again: "మళ్లీ రికార్డ్ చేయండి",
   back: "వెనక్కి",
-  who: "కుటుంబంలో మిగతా వాళ్ళు కూడా వినవచ్చా?",
-  whoMore: "మీరు సరే అంటే, వాళ్ళు కూడా మీ గొంతు విని, మీ కథను తమ భాషలో చదవవచ్చు.",
-  whoYes: "అవును, వినవచ్చు",
-  whoNo: "వద్దు, తనకి మాత్రమే",
+  who: "మీ కుటుంబంలో మిగతావాళ్లు కూడా మీ కథ వినొచ్చా?",
+  whoMore: "మీరు సరేనంటే కుటుంబానికి వేరే లింక్ ఇవ్వొచ్చు. ఆ లింక్ ఉన్న ఎవరైనా మీ కథ విని, తమ భాషలో చదవొచ్చు. కింద ఏది నొక్కినా మీ కథ వెళ్తుంది.",
+  whoYes: "అవును, వినొచ్చు",
+  whoNo: "వద్దు, పంచకండి",
   sending: "పంపుతున్నాం",
-  sent: "మీ కథ పంపాం. చాలా ధన్యవాదాలు!",
-  sentMore: "ఇప్పుడు ఈ పేజీ మూసేయవచ్చు.",
-  denied: "మైక్రోఫోన్ వాడటానికి అనుమతి లేదు. పైన ఉన్న తాళం గుర్తు నొక్కి, అనుమతి ఇవ్వండి. తర్వాత మళ్ళీ నొక్కండి.",
-  noMic: "మైక్రోఫోన్ పని చేయలేదు. వేరే ఫోన్‌లో ప్రయత్నించండి.",
-  tooShort: "చాలా కొద్దిసేపే రికార్డ్ అయింది. మళ్ళీ ప్రయత్నించండి.",
-  sendFailed: "పంపడం కుదరలేదు. ఇంటర్నెట్ ఉందో చూసి, మళ్ళీ “పంపండి” నొక్కండి.",
-  linkUsed: "ఈ లింక్ ఇప్పటికే వాడేశారు. పంపిన వాళ్ళని కొత్త లింక్ అడగండి.",
-  badLink: "ఈ లింక్ పూర్తిగా లేదు. పంపిన వాళ్ళని మళ్ళీ పంపమని అడగండి.",
+  sent: "మీ కథ పంపాం. ధన్యవాదాలు!",
+  sentMore: "ఇప్పుడు ఈ పేజీ మూసేయొచ్చు.",
+  denied: "ఈ పేజీకి మైక్ వాడే అనుమతి లేదు. బ్రౌజర్ సెట్టింగ్స్‌లో అనుమతి ఇచ్చి మళ్లీ ప్రయత్నించండి.",
+  noMic: "మైక్ పని చేయడం లేదు. మరోసారి ప్రయత్నించండి.",
+  tooShort: "మూడు సెకన్ల కంటే తక్కువే రికార్డ్ అయింది. ఇంకాస్త సేపు మాట్లాడండి.",
+  sendFailed: "పంపడం కుదరలేదు. ఇంటర్నెట్ ఉందో చూసి, కింద మీకు కావాల్సిన బటన్ మళ్లీ నొక్కండి.",
+  approveFailed: "మీ రికార్డింగ్ చేరింది కానీ, పంపడం పూర్తి కాలేదు. కింద మళ్లీ నొక్కండి.",
+  sendAgain: "మళ్లీ పంపండి",
+  linkUsed: "ఈ లింక్ ఇప్పుడు పని చేయడం లేదు. మీకు పంపినవాళ్లని కొత్త లింక్ అడగండి.",
+  badLink: "లింక్ మొత్తం రాలేదు. పంపినవాళ్లని మళ్లీ పంపమని అడగండి.",
 };
 
 const clock = (ms: number) => {
@@ -73,6 +75,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
     : problem === "no_mic" ? T.noMic
     : problem === "too_short" ? T.tooShort
     : problem === "send_failed" ? T.sendFailed
+    : problem === "approve_failed" ? T.approveFailed
     : problem === "link_used" ? T.linkUsed
     : null;
   const alert = problemText ? (
@@ -82,6 +85,8 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
   ) : null;
   const painted = [{ key: "a", colour: "pea" }, { key: "b", colour: "aub" }] as const;
   const recording = phase === "recording";
+  /** It reached Tiffin, her choice is kept, and only the last step has to be tried again. */
+  const unsent = problem === "approve_failed";
   const intro = !!r.token && (phase === "intro" || phase === "asking");
 
   return (
@@ -131,9 +136,9 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
         ) : r.clipUrl ? (
           <>
             <div>
-              <h1 className={styles.say}>{asking ? T.who : T.review}</h1>
-              {asking ? <p className={styles.text}>{T.whoMore}</p> : null}
-              <button
+              <h1 className={styles.say}>{unsent ? T.sendAgain : asking ? T.who : T.review}</h1>
+              {asking && !unsent ? <p className={styles.text}>{T.whoMore}</p> : null}
+              {unsent ? null : <button
                 type="button"
                 className={`txt ${styles.again}`}
                 onClick={() => {
@@ -143,7 +148,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
                 disabled={phase === "sending"}
               >
                 {asking ? T.back : T.again}
-              </button>
+              </button>}
               {capped && !asking ? <p className={styles.problem}>{T.capped}</p> : null}
               {alert}
             </div>
@@ -153,6 +158,8 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
               tiers={
                 phase === "sending"
                   ? [painted[0], { key: "send", colour: "pink", te: T.sending }]
+                  : unsent
+                    ? [painted[0], { key: "send", colour: "pink", te: T.sendAgain, onClick: () => void r.retrySend() }]
                   : asking
                     ? [
                         { key: "yes", colour: "pea", te: T.whoYes, onClick: () => void r.send(true) },
@@ -176,7 +183,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
           <details lang="en">
             <summary>In English, for whoever is helping</summary>
             <p>
-              The notice says the story goes only to whoever sent her this link, and only after she presses send; she then decides whether the rest of the family may hear it and read it in their own languages; it is sent to Sarvam, a speech company, to be processed and may be kept there for some time; her voice is never copied; it can be deleted from Tiffin; and she can say no by closing the page.
+              Your story is sent after you tap Send and choose who can hear it. The person who created this link for you can listen and delete it from Tiffin. If you allow sharing, anyone with the family link can listen and read a translation. Sarvam receives the recording to write down and translate your words and may keep it for a while. Tiffin won&apos;t imitate your voice. You can decline by closing this page before sending.
             </p>
           </details>
         </section>

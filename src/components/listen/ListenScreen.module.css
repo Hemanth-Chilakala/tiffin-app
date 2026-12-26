@@ -16,13 +16,19 @@
   }
 }
 
-/* Short phones: the question matters more than the bottom tier. */
-@media (max-width: 760px) and (max-height: 700px) {
+/* On a phone the question and its links matter more than the bottom tier. */
+@media (max-width: 760px) and (max-height: 860px) {
   .working {
-    --carrier: min(72vw, 40vh);
+    --carrier: min(74vw, 40vh);
   }
   .working > :last-child {
     display: none;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 700px) {
+  .working {
+    --carrier: min(72vw, 40vh);
   }
   .result :global(.big) {
     font-size: 1.75rem;
@@ -116,4 +122,10 @@
   height: 22px;
   flex: none;
   accent-color: var(--pink);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
 }

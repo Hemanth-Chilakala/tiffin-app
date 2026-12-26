@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Question, Story } from "../../contracts";
 import { approve, closeFamily, deleteStory, describeFailure, getAudioBlob, getStatus, getStory, openFamily, putAudio, questionAudioPath } from "../api";
 import { activeSegmentIndex, seekTimeFor, type Timed } from "../captions";
+import { familyAfter, familyFailed, type FamilyAction, type FamilyControl } from "../family-control";
 import { useFrame } from "../frame-loop";
 import { familyLink, forgetStory, ownerTokenFor, saveStory, telHref, tokenFromHash, whatsappNumber } from "../links";
 import { useAudio } from "../use-audio";
@@ -25,6 +26,10 @@ export function useStory(storyId: string) {
   const [deleted, setDeleted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [familyUrl, setFamilyUrl] = useState<string | null>(null);
+  const [family, setFamily] = useState<FamilyControl>({ state: "idle" });
+  /** Grows with each family change the server confirmed, so a look that started before it cannot undo it on screen. */
+  const familyEdits = useRef(0);
+  const familyBusy = useRef(false);
 
   useEffect(() => {
     setToken(tokenFromHash(window.location.hash) ?? ownerTokenFor(storyId));
@@ -32,9 +37,10 @@ export function useStory(storyId: string) {
 
   const reload = useCallback(async () => {
     if (!token) return;
+    const seen = familyEdits.current;
     try {
       const s = await getStory(storyId, token);
-      setStory(s);
+      setStory((old) => (familyEdits.current !== seen && old ? { ...s, family: old.family } : s));
       setError(null);
       saveStory({ id: storyId, ownerToken: token, elder: s.elder, savedAt: s.createdAt });
     } catch (err) {
@@ -59,6 +65,29 @@ export function useStory(storyId: string) {
     };
   }, [status, deleted, reload]);
 
+  const changeFamily = async (action: FamilyAction): Promise<boolean> => {
+    // A ref, not state: a second tap before the next render must not send a second request.
+    if (!token || familyBusy.current) return false;
+    familyBusy.current = true;
+    setFamily({ state: "pending", action });
+    try {
+      if (action === "open") setFamilyUrl(familyLink(window.location.origin, storyId, await openFamily(storyId, token)));
+      else {
+        await closeFamily(storyId, token);
+        setFamilyUrl(null);
+      }
+      familyEdits.current++;
+      setStory((old) => (old ? familyAfter(old, action) : old));
+      setFamily({ state: "done", action });
+      return true;
+    } catch (err) {
+      setFamily(familyFailed(action, err));
+      return false;
+    } finally {
+      familyBusy.current = false;
+    }
+  };
+
   const run = async (work: () => Promise<void>): Promise<boolean> => {
     setBusy(true);
     setError(null);
@@ -73,12 +102,21 @@ export function useStory(storyId: string) {
     }
   };
 
+  const waiting = story?.status === "awaiting_approval";
   return {
     token,
     story,
+    /**
+     * The server lets only whoever added the recording send it (contracts: `Story.uploadedBy`). The owner can send their
+     * own upload, or one from before uploads were marked; never the elder's.
+     */
+    ownerCanSend: waiting && story?.uploadedBy !== "elder",
+    /** Only the owner's own marked upload may be opened to the family by the owner's checkbox. */
+    ownerCanAllowFamily: waiting && story?.uploadedBy === "owner",
     /** Plain words for the last failure, or null. */
     error,
     deleted,
+    /** Upload, send or delete running. The family link has its own `family.state`. */
     busy,
     reload,
     /** Adds a voice note the family already has. Processing starts only after `sendForProcessing`. */
@@ -92,15 +130,24 @@ export function useStory(storyId: string) {
     }),
     /** A fresh link for relatives. It is shown once: Tiffin keeps only enough to recognise it. */
     familyUrl,
-    shareWithFamily: () => token && run(async () => {
-      setFamilyUrl(familyLink(window.location.origin, storyId, await openFamily(storyId, token)));
-      await reload();
-    }),
-    stopSharing: () => token && run(async () => {
-      await closeFamily(storyId, token);
-      setFamilyUrl(null);
-      await reload();
-    }),
+    /**
+     * The family link control on its own: pending, done or failed (with words to show beside it). `story.family` is
+     * updated from the server's answer at once. When `uncertain`, offer `checkFamily`.
+     */
+    family,
+    shareWithFamily: () => changeFamily("open"),
+    stopSharing: () => changeFamily("close"),
+    /** Looks at the story again after an uncertain family change, then clears the message if the look worked. */
+    checkFamily: async () => {
+      if (!token) return;
+      try {
+        const s = await getStory(storyId, token);
+        setStory(s);
+        setFamily({ state: "idle" });
+      } catch (err) {
+        setFamily((f) => (f.state === "failed" ? { ...f, message: describeFailure(err).message } : f));
+      }
+    },
     /** Removes the story from Tiffin and forgets it in this browser. Resolves true when done. */
     remove: async () => {
       if (!token) return false;
@@ -119,27 +166,50 @@ type Playable = { id: string; segments: Timed[]; durationMs: number | null; audi
 /**
  * Playing a ready story: her original audio (fetched with the token, played from a local URL),
  * captions in step, tap a line to hear it, and the slow reading of a question.
+ * A slow reading that arrives late never plays over a recording, another question or another page; `stop()` silences
+ * everything, for the moment a recording starts. Every URL made here is released when the page closes.
  */
 export function useStoryPlayback(story: Playable, token: string) {
   const audio = useAudio();
   const [storyUrl, setStoryUrl] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  /** loading | ready | failed, for her recording only. When failed, offer `retryAudio`. */
+  const [audioState, setAudioState] = useState<"loading" | "ready" | "failed">("loading");
+  const [audioProblem, setAudioProblem] = useState<string | null>(null);
+  const [slowProblem, setSlowProblem] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [live, setLive] = useState(false);
-  const urls = useRef<string[]>([]);
-  const slow = useRef(new Map<string, Promise<string>>());
+  /** Slow readings by question: fetched once, turned into a URL only when first played. */
+  const slow = useRef(new Map<string, Promise<Blob>>());
+  const slowUrls = useRef(new Map<string, string>());
   const [slowId, setSlowId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let url: string | null = null;
+    setAudioState("loading");
+    setAudioProblem(null);
     getAudioBlob(story.audioPath, token).then(
       (blob) => {
         if (cancelled) return;
-        const url = URL.createObjectURL(blob);
-        urls.current.push(url);
+        url = URL.createObjectURL(blob);
         setStoryUrl(url);
+        setAudioState("ready");
       },
-      (err) => !cancelled && setProblem(describeFailure(err).message),
+      (err) => {
+        if (cancelled) return;
+        setAudioProblem(describeFailure(err).message);
+        setAudioState("failed");
+      },
     );
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+      setStoryUrl(null);
+    };
+  }, [story.audioPath, token, attempt]);
+
+  useEffect(() => {
+    let cancelled = false;
     getStatus().then(
       (s) => !cancelled && setLive(s.live),
       () => !cancelled && setLive(false),
@@ -147,20 +217,22 @@ export function useStoryPlayback(story: Playable, token: string) {
     return () => {
       cancelled = true;
     };
-  }, [story.audioPath, token]);
+  }, []);
 
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  useEffect(() => {
+    const urls = slowUrls.current;
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    };
+  }, []);
 
   /** Fetched once per question, ahead of the tap: some phones only play sound that starts in the tap itself. */
   const loadSlow = useCallback(
-    (q: Question): Promise<string> => {
+    (q: Question): Promise<Blob> => {
       const known = slow.current.get(q.id);
       if (known) return known;
-      const loading = getAudioBlob(questionAudioPath(story.id, q.id), token).then((blob) => {
-        const url = URL.createObjectURL(blob);
-        urls.current.push(url);
-        return url;
-      });
+      const loading = getAudioBlob(questionAudioPath(story.id, q.id), token);
       slow.current.set(q.id, loading);
       loading.catch(() => slow.current.delete(q.id));
       return loading;
@@ -184,11 +256,18 @@ export function useStoryPlayback(story: Playable, token: string) {
 
   return {
     ready: storyUrl !== null,
+    audioState,
+    /** Plain words when her recording did not load. */
+    audioProblem,
+    retryAudio: () => audioState === "failed" && setAttempt((n) => n + 1),
     playing,
     /** The line she is saying now, or -1. Changes only when the line does. */
     line: isStory ? line : -1,
     progressRef,
-    problem,
+    /** Either problem, for screens that show one message. Prefer `audioProblem` and `slowProblem`. */
+    problem: audioProblem ?? slowProblem,
+    /** Plain words when a slow reading did not load; cleared by the next tap and by `stop()`. */
+    slowProblem,
     live,
     toggle: () => {
       if (!storyUrl) return;
@@ -196,17 +275,32 @@ export function useStoryPlayback(story: Playable, token: string) {
       else if (isStory && audio.status === "paused") void audio.resume();
       else void audio.play(storyUrl);
     },
+    /** Does nothing until her recording has loaded. */
     seek: (s: Timed) => storyUrl && void audio.play(storyUrl, { fromMs: seekTimeFor(s) }),
     prepareSlow: (q: Question) => void (q.slowAudioUrl && loadSlow(q).catch(() => {})),
     /** The browser wants one more tap before it plays this question. */
     slowBlocked: slowId !== null && !isStory && audio.status === "blocked",
     playSlow: async (q: Question) => {
+      const turn = audio.claim();
       setSlowId(q.id);
+      setSlowProblem(null);
       try {
-        void audio.play(await loadSlow(q));
+        const blob = await loadSlow(q);
+        if (!audio.isCurrent(turn)) return;
+        let url = slowUrls.current.get(q.id);
+        if (!url) {
+          url = URL.createObjectURL(blob);
+          slowUrls.current.set(q.id, url);
+        }
+        void audio.play(url, { turn });
       } catch (err) {
-        setProblem(describeFailure(err).message);
+        if (audio.isCurrent(turn)) setSlowProblem(describeFailure(err).message);
       }
+    },
+    /** Silences her story and any reading, including one still on its way. Call it when a recording starts or the question changes. */
+    stop: () => {
+      audio.stop();
+      setSlowProblem(null);
     },
   };
 }

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LetterResponse } from "../../src/lib/contracts";
 import { checkTicket } from "../../src/lib/server/call";
 import { inspectImage } from "../../src/lib/server/image-info";
-import { align, assemble, lineReading, looksLikeIdentity, mergedReading, askWriter, readLetter, reflow, soundKey, strayEnglish } from "../../src/lib/server/letter";
+import { echoesTelugu, oneScript, align, assemble, lineReading, looksLikeIdentity, mergedReading, askWriter, readLetter, reflow, soundKey, strayEnglish } from "../../src/lib/server/letter";
+import { chatPace } from "../../src/lib/server/sarvam/chat-pace";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { readPage } from "../../src/lib/server/sarvam/document";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
@@ -71,6 +72,11 @@ describe("photo checks", () => {
     expect(refused(png(800, 1000, { end: false }))).toMatch(/damaged/);
     expect(refused(jpeg(800, 1000, { scan: false }))).toMatch(/damaged/);
     expect(refused(png(13_000, 9000))).toMatch(/too large/);
+    // Cut off on the way up: the image data runs past the end, or the scan never ends.
+    const whole = png(800, 1000);
+    expect(refused(whole.subarray(0, whole.length - 20))).toMatch(/damaged/);
+    const photo = jpeg(800, 1000);
+    expect(refused(photo.subarray(0, photo.length - 2))).toMatch(/damaged/);
     expect(refused(new Uint8Array(6 * 1024 * 1024 + 1))).toMatch(/6 MB/);
   });
 });
@@ -136,6 +142,17 @@ describe("which words are unsure", () => {
   it("knows an identity card", () => {
     expect(looksLikeIdentity("ఆధార్ 1234 5678 9012")).toBe(true);
     expect(looksLikeIdentity("ఒక గ్లాసు పెసలు")).toBe(false);
+    for (const label of ["Date of Birth", "PAN Card", "INCOME TAX DEPARTMENT", "D.O.B. 01/01/1950", "పుట్టిన తేదీ", "పేరు: రాము\nపుట్టిన తేదీ: 01-01-1950", "జనన తేది 1950"]) {
+      expect(looksLikeIdentity(label), label).toBe(true);
+    }
+    // A letter may speak of a birthday.
+    for (const line of ["నీ పుట్టిన రోజుకి వస్తాను.", "నీ పుట్టిన తేదీ నాడు గుడికి వెళ్ళాను."]) expect(looksLikeIdentity(line), line).toBe(false);
+  });
+
+  it("never keeps a line that dropped a word both readings saw at its start, or one nobody read", () => {
+    const read = ["2 చెంచాల ఉప్పు"];
+    expect(assemble(["చెంచాల ఉప్పు"], [read, read]).map((l) => l.te)).toEqual(["2 చెంచాల ఉప్పు"]);
+    expect(assemble(["2 చెంచాల ఉప్పు", "రాము"], [read, read]).map((l) => l.te)).toEqual(["2 చెంచాల ఉప్పు"]);
   });
 });
 
@@ -151,14 +168,18 @@ interface Fake {
   /** Status answers per content type; the last repeats. */
   states?: Partial<Record<"handwritten" | "printed", string[]>>;
   submitStatus?: Partial<Record<"handwritten" | "printed", number>>;
+  /** The tidying's reply, or one per call. */
   tidy?: unknown;
+  tidies?: unknown[];
   guesses?: { n: number; word: string; english: string }[];
-  prism?: (key: string) => number;
+  /** Null leaves the answer out. */
+  prism?: (key: string) => number | null;
 }
 
 function fake(f: Fake = {}) {
   const calls: string[] = [];
   const polls: Record<string, number> = {};
+  let tidied = 0;
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     calls.push(`${init?.method ?? "GET"} ${url.pathname}`);
@@ -186,7 +207,7 @@ function fake(f: Fake = {}) {
       const name = body.response_format.json_schema.name as string;
       const user = body.messages.at(-1).content as string;
       const content = name === "letter_tidy"
-        ? (f.tidy ?? { kind: "recipe", title_en: "Pesarattu", pairs: [{ pair: "{పెసలు | పిసలు}", first_means: "moong", second_means: "not a word", meant: "పెసలు" }], lines: ["పెసరట్టు", "ఒక గ్లాసు పెసలు రాత్రంతా నానబెట్టాలి.", "3 పచ్చిమిర్చి, ఉప్పు వేసి రుబ్బాలి."] })
+        ? (f.tidies?.[Math.min(tidied++, f.tidies.length - 1)] ?? f.tidy ?? { kind: "recipe", title_en: "Pesarattu", pairs: [{ pair: "{పెసలు | పిసలు}", first_means: "moong", second_means: "not a word", meant: "పెసలు" }], lines: ["పెసరట్టు", "ఒక గ్లాసు పెసలు రాత్రంతా నానబెట్టాలి.", "3 పచ్చిమిర్చి, ఉప్పు వేసి రుబ్బాలి."] })
         : name === "letter_proof"
           ? { wrong: [] }
           : name === "letter_english"
@@ -204,7 +225,11 @@ function fake(f: Fake = {}) {
     if (url.pathname === "/v2/systemone") {
       const body = JSON.parse(String(init!.body));
       const score = f.prism ?? ((k: string) => (/gloss$/.test(k) ? 0.9 : 0.03));
-      return jsonResponse({ answers: Object.fromEntries(Object.keys(body.questions).map((k) => [k, { type: "noul", noul: score(k) }])), usage: { input_tokens: 400 } });
+      const answers = Object.keys(body.questions).flatMap((k) => {
+        const p = score(k);
+        return p === null ? [] : [[k, { type: "noul", noul: p }]];
+      });
+      return jsonResponse({ answers: Object.fromEntries(answers), usage: { input_tokens: 400 } });
     }
     if (url.pathname === "/transliterate") return jsonResponse({ transliterated_text: "Ammamma, ee pesarattulo pesalu veyaalaa?" });
     return jsonResponse({ error: { code: "not_found" } }, 404);
@@ -235,8 +260,8 @@ describe("reading a letter or recipe", () => {
     expect(r.lines[1]!.roman).toContain("pesalu");
     expect(r.lines[2]).toMatchObject({ roman: "3 pachchimirchi, uppu vesi rubbaali.", unsure: [] });
     expect(r.question).toMatchObject({
-      te: "అమ్మమ్మ, మీరు వంట కాగితంలో పెసలు అని రాశారా?",
-      roman: "Ammamma, meeru vanta kaagitamlo pesalu ani raashaaraa?",
+      te: "అమ్మమ్మ, ఈ రెసిపీలో మీరు పెసలు అని రాశారా?",
+      roman: "Ammamma, ee resipeelo meeru pesalu ani raashaaraa?",
       en: "Ammamma, did you write “moong” in the recipe?",
     });
     expect(checkTicket(r.question!)).toBe(r.question!.te);
@@ -250,6 +275,34 @@ describe("reading a letter or recipe", () => {
     vi.unstubAllGlobals();
     fake({ prism: (k) => (k === "l3_added" ? 0.8 : /gloss$/.test(k) ? 0.9 : 0.03) });
     expect((await readLetter(photo())).lines[2]!.en).toBe("");
+  });
+
+  it("never asks about a meaning whose line lost its English", async () => {
+    // Line 2 holds the doubtful word; its English fails the check, so the question must not name "moong".
+    fake({ prism: (k) => (k === "l2_changed" ? 0.9 : 0.03) });
+    const r = await readLetter(photo());
+    expect(r.lines[1]!.en).toBe("");
+    expect(r.question?.en).toBe("Ammamma, who taught you to make this dish?");
+  });
+
+  it("never shows English Prism did not fully answer for", async () => {
+    // An answer missing from Prism is "not sure", never "nothing wrong": the lines it was asked about get no English.
+    fake({ prism: (k) => (k === "l3_missing" ? null : 0.03) });
+    expect((await readLetter(photo())).lines.map((l) => l.en)).toEqual(["", "", ""]);
+  });
+
+  it("says Tiffin is busy when Sarvam stays busy after the readings, rather than give a page with no English", async () => {
+    chatPace.reset({ gapMs: 0, carefulMs: 0 });
+    try {
+      const calls = fake();
+      const real = globalThis.fetch;
+      vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+        new URL(input).pathname === "/v2/chat/completions" ? new Response("{}", { status: 429, headers: { "retry-after": "0" } }) : real(input, init));
+      await expect(readLetter(photo())).rejects.toMatchObject({ code: "rate_limited", status: 429 });
+      expect(calls.filter((c) => c.includes("parse"))).toHaveLength(2);
+    } finally {
+      chatPace.reset();
+    }
   });
 
   it("asks something that always fits when every word was clear", () => {
@@ -280,17 +333,23 @@ describe("reading a letter or recipe", () => {
     }
   });
 
-  it("shows the page as read, still marked, when the tidying gives nothing usable", async () => {
+  it("never shows the page unread when the tidying, which tells a recipe from an official paper, gives nothing usable", async () => {
     fake({ tidy: "not json at all" });
-    const r = await readLetter(photo());
-    expect(r.kind).toBe("other");
-    expect(r.lines[1]).toMatchObject({ te: "ఒక గ్లాసు పెసలు రాత్రంతా నానబెట్టాలి.", unsure: ["pesalu"] });
+    await expect(readLetter(photo())).rejects.toMatchObject({ code: "upstream" });
+  });
+
+  it("asks the tidying once more when its reply did not fit", async () => {
+    const lines = ["పెసరట్టు", "ఒక గ్లాసు పెసలు రాత్రంతా నానబెట్టాలి.", "3 పచ్చిమిర్చి, ఉప్పు వేసి రుబ్బాలి."];
+    fake({ tidies: ["not json at all", { kind: "recipe", title_en: "Pesarattu", pairs: [], lines }] });
+    expect((await readLetter(photo())).lines.map((l) => l.te)).toEqual(lines);
   });
 
   it("goes on with one reading when the other is refused, and refuses the photo when both fail", async () => {
     fake({ submitStatus: { printed: 500 } });
     const r = await readLetter(photo());
     expect(r.lines[1]!.unsure).toEqual([]);
+    // With one reading nothing could be compared, so the page must say any word may be misread.
+    expect(r.readOnce).toBe(true);
     vi.unstubAllGlobals();
     fake({ states: { handwritten: ["failed"], printed: ["failed"] } });
     await expect(readLetter(photo())).rejects.toMatchObject({ code: "bad_request" });
@@ -306,6 +365,22 @@ describe("reading a letter or recipe", () => {
 });
 
 describe("POST /api/letter", () => {
+  it("stops reading a body that says nothing of its length once it is too big", async () => {
+    const { POST } = await import("../../src/app/api/letter/route");
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        sent += 1024 * 1024;
+        if (sent > 20 * 1024 * 1024) return c.close();
+        c.enqueue(new Uint8Array(1024 * 1024));
+      },
+    });
+    const req = new Request("http://local/api/letter", { method: "POST", body, headers: { "content-type": "multipart/form-data; boundary=x" }, duplex: "half" } as RequestInit);
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+    expect(sent).toBeLessThan(10 * 1024 * 1024);
+  });
+
   beforeEach(() => {
     const dir = useTempData();
     setLedger(new LocalLedger(`${dir}/ledger.json`));
@@ -340,6 +415,7 @@ describe("POST /api/letter", () => {
     expect((await post(formWith(null))).status).toBe(400);
     expect((await post(formWith(jpeg(1200, 1600), null))).status).toBe(400);
     expect(await post(formWith(jpeg(1200, 1600)), { "content-length": String(7 * 1024 * 1024) })).toMatchObject({ status: 413, body: { error: { code: "too_large" } } });
+    expect((await post(formWith(jpeg(1200, 1600), { te: "అ".repeat(41), roman: "A" }))).status).toBe(400);
     expect(calls).toEqual([]);
   });
 
@@ -349,5 +425,18 @@ describe("POST /api/letter", () => {
     vi.unstubAllGlobals();
     fake({ submitStatus: { handwritten: 402, printed: 402 } });
     expect(await post(formWith(jpeg(1200, 1600)))).toMatchObject({ status: 503, body: { error: { code: "budget" } } });
+  });
+});
+
+describe("what the page is written in", () => {
+  it("turns a stray Kannada letter inside a Telugu word into its Telugu twin, and leaves Kannada words alone", () => {
+    expect(oneScript("బెల్లಂ ఒక కప్పు")).toBe("బెల్లం ఒక కప్పు");
+    expect(oneScript("ಬೆಲ್ಲ")).toBe("ಬೆಲ್ಲ");
+  });
+  it("knows Telugu spelt in English letters from English", () => {
+    expect(echoesTelugu("నీ ఉత్తరం నిన్ననే అందింది", "Nee uttaram ninnane andindi")).toBe(true);
+    expect(echoesTelugu("నీ ఉత్తరం నిన్ననే అందింది", "Your letter arrived only yesterday")).toBe(false);
+    expect(echoesTelugu("రెండు గ్లాసుల పాలు", "Two glasses of milk")).toBe(false);
+    expect(echoesTelugu("పులిహోర", "Pulihora")).toBe(false);
   });
 });

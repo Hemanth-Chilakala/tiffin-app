@@ -7,7 +7,11 @@ import type { Blob, StoryStore } from "./store";
 
 const FILE_NAME = /^[a-z0-9_-]{1,40}$/;
 
-/** One folder per story under .data/stories/, so deleting a story is deleting its folder. */
+/**
+ * One folder per story under .data/stories/, so deleting a story is deleting its folder. Every change to a story,
+ * its deletion included, holds that story's lock, which lives outside the folder so deleting cannot take it away.
+ * Writers look for the record under the lock and never write into a story that is gone.
+ */
 export class LocalStoryStore implements StoryStore {
   private dir(id: string): string {
     if (!isStoryId(id)) throw new Error("bad story id");
@@ -16,6 +20,11 @@ export class LocalStoryStore implements StoryStore {
 
   private recordPath(id: string): string {
     return path.join(this.dir(id), "record.json");
+  }
+
+  private locked<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    if (!isStoryId(id)) throw new Error("bad story id");
+    return withFileLock(path.join(config().dataDir, "story-locks", id), fn);
   }
 
   async create(record: StoryRecord): Promise<void> {
@@ -32,33 +41,29 @@ export class LocalStoryStore implements StoryStore {
   }
 
   async update(id: string, fn: (record: StoryRecord) => StoryRecord): Promise<StoryRecord | null> {
-    const file = this.recordPath(id);
-    try {
-      await fs.access(path.dirname(file));
-    } catch {
-      return null;
-    }
-    const result = await withFileLock(file, async () => {
+    if (!(await this.get(id))) return null;
+    return this.locked(id, async () => {
       const current = await this.get(id);
       if (!current) return null;
       const next = { ...fn(current), updatedAt: new Date().toISOString() };
-      await writeFileAtomic(file, JSON.stringify(next));
+      await writeFileAtomic(this.recordPath(id), JSON.stringify(next));
       return next;
     });
-    // Deleted while we waited for the lock: do not leave the empty folder behind.
-    if (!result) await fs.rm(this.dir(id), { recursive: true, force: true });
-    return result;
   }
 
   async remove(id: string): Promise<void> {
-    await fs.rm(this.dir(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await this.locked(id, () => fs.rm(this.dir(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   }
 
+  /** A file for a story that is gone is not written, so its folder never comes back. */
   async putFile(id: string, name: string, file: Blob): Promise<void> {
     if (!FILE_NAME.test(name)) throw new Error("bad file name");
     const target = path.join(this.dir(id), `${name}.bin`);
-    await writeFileAtomic(target, file.bytes);
-    await writeFileAtomic(`${target}.type`, file.mime);
+    await this.locked(id, async () => {
+      if (!(await this.get(id))) return;
+      await writeFileAtomic(target, file.bytes);
+      await writeFileAtomic(`${target}.type`, file.mime);
+    });
   }
 
   async removeFile(id: string, name: string): Promise<void> {

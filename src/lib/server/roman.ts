@@ -47,7 +47,10 @@ export function isSaneRoman(roman: string, te: string, elder?: Elder): boolean {
     const next = new Set<number>();
     for (const j of reachable) {
       for (let n = 1; n <= 3 && j + n <= romanWords.length; n++) {
-        if (agrees(romanWords.slice(j, j + n).join(""), teWord)) next.add(j + n);
+        const parts = romanWords.slice(j, j + n);
+        // "kaala va" for కాలవ leaves a scrap that is not a word.
+        if (n > 1 && parts.some((p) => p.length < 3)) continue;
+        if (agrees(parts.join(""), teWord)) next.add(j + n);
       }
     }
     if (next.size === 0) return false;
@@ -287,7 +290,7 @@ export async function transliterateOrNull(te: string, timeoutMs: number): Promis
 }
 
 const EN_ADDRESS =
-  /^(grandma|granny|grandmother|grandmom|nana|amma|ammamma|ammammaa|nanamma|nannamma|nayanamma|bamma|avva|mom|mother|ma|grandpa|grandfather|granddad|grandad|tatayya|thatha|tata|tatha|tathayya|thathayya)$/i;
+  /^(grandma|granny|grandmother|grandmom|nana|amma|ammamma|ammammaa|nanamma|nannamma|nayanamma|bamma|avva|mom|mother|ma|dad|daddy|father|na{1,2}nna(?:a|ga{1,2}ru{1,2})?|grandpa|grandfather|granddad|grandad|tatayya|thatha|tata|tatha|tathayya|thathayya)$/i;
 
 /**
  * The English gloss uses the family's own word for the elder too, never "Grandma" or "Amma" in its place. Only an

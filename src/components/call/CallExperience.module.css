@@ -45,3 +45,27 @@
     font-size: 0.9375rem;
   }
 }
+
+.help {
+  margin-top: 26px;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.help a {
+  text-decoration: underline;
+  text-decoration-color: var(--mari);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+/* After the call the page carries on below: the scene takes its place in it instead of covering the window. */
+div.over {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+}
+
+div.over > p[role="note"] {
+  position: absolute;
+}

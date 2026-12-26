@@ -141,3 +141,10 @@
     align-self: center;
   }
 }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 34px;
+  align-items: center;
+}

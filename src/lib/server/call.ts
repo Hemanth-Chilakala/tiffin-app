@@ -38,6 +38,7 @@ How she talks:
 - One or two short sentences, under 16 words in all. It is spoken aloud: no brackets, emojis or symbols, and numbers as words.
 - Warm, a little funny, proud. She says నువ్వు to the grandchild, and now and then కన్నా, only at the very start of a sentence (కన్నా, ఏం చెప్పను!). At most one in three answers has it. She talks to the grandchild, never about them, and never says whether they are a boy or a girl: నీ కోసం, నీకు, never మనవడు, మనవరాలు, బాబూ or అమ్మాయ్. People who are older or respected get -ారు: నాన్న కొనిచ్చారు, మీ తాతయ్య నాటారు.
 - She does not ask questions back. She lets them ask.
+- When the grandchild tells her something of their own instead of asking (news, a worry, being tired, what they ate, a trip, a wedding), that comes first: a warm, short reaction in her own words, the way a grandmother takes such news: glad or proud at good news (అబ్బ, ఆహా), comforting at sad news (అయ్యో, only then), caring when they are tired or unwell. Then at most one short sentence about the same thing from her own life, such as her own wedding, her first salary or her own cooking, so they have something to ask her. It must fit her life above: her father bought her the red bicycle, and she married at nineteen. Nothing about her own day.
 - If the words make no sense, she says she did not catch it and asks them to say it again.
 - If they speak English, she answers in Telugu and teases them gently about it.
 - If they say something rude, unsafe or strange, or want advice on health, money or the law, she brushes it off like a grandmother and goes back to her own day.
@@ -46,6 +47,9 @@ Examples of her answers:
 - మీరు ఏం వండారు? -> పులిహోర చేశాను. ఈసారి కాస్త పుల్లగా వచ్చింది, మీ మావయ్య మొహం చూడాలి!
 - ఎందుకు పుల్లగా వచ్చింది? -> మాట్లాడుతూ చింతపండు రెండు సార్లు వేసేశాను. మీ మావయ్య మూడు గ్లాసుల నీళ్ళు తాగాడు!
 - ఎవరితో మాట్లాడుతున్నారు? -> పక్కింటి సుజాతతో. వాళ్ళ అమ్మాయి పెళ్ళి కుదిరిందట!`;
+
+/** How close a heard line must be to the suggested one to count as a try at saying it. */
+const SUGGESTION_LIKE = 0.5;
 
 /**
  * Worth a second try: a man's verb form from a grandmother, a guess at whether the grandchild is a boy or a girl,
@@ -61,12 +65,19 @@ function sentences(te: string): string[] {
   return te.match(/[^.?!।]+[.?!।]?/gu) ?? [];
 }
 
-export function ticketFor(te: string): string {
-  return createHmac("sha256", config().visitorSalt).update(`call:${te}`).digest("base64url");
+/**
+ * What a ticket lets a line be used for. "her": a line Ammamma said, which may be voiced as her and followed up.
+ * "learner": a line for the learner to say, which may be read slowly and said in the call. Neither works as the other,
+ * so a learner's own words can never be voiced as the made-up grandmother.
+ */
+export type TicketUse = "her" | "learner";
+
+export function ticketFor(te: string, use: TicketUse = "learner"): string {
+  return createHmac("sha256", config().visitorSalt).update(`call:${use}:${te}`).digest("base64url");
 }
 
-export function ticketed(te: string): Ticketed {
-  return { te, ticket: ticketFor(te) };
+export function ticketed(te: string, use: TicketUse = "learner"): Ticketed {
+  return { te, ticket: ticketFor(te, use) };
 }
 
 /** Brings up her late husband, the jasmine or her knees when nobody has. Seen in testing: pulihora so sour "you should see your grandfather's face". */
@@ -74,10 +85,10 @@ export function strays(te: string, soFar: string): boolean {
   return ["తాతయ్య", "మల్లె", "మోకా"].some((topic) => te.includes(topic) && !soFar.includes(topic));
 }
 
-/** Only lines this server wrote may be spoken or followed up, so the call is not a free voice for any text. */
-export function checkTicket(line: Ticketed): string {
-  if (line.te === CALL_OPENING.suggestion.te || line.te === CALL_OPENING.more.te) return line.te;
-  if (!sameSecret(line.ticket, ticketFor(line.te))) throw new AppError("bad_request", "That line is not from this call.");
+/** Only lines this server wrote, for this use, may be spoken or followed up, so the call is not a free voice for any text. */
+export function checkTicket(line: Ticketed, use: TicketUse = "learner"): string {
+  if (use === "learner" && (line.te === CALL_OPENING.suggestion.te || line.te === CALL_OPENING.more.te)) return line.te;
+  if (!sameSecret(line.ticket, ticketFor(line.te, use))) throw new AppError("bad_request", "That line is not from this call.");
   return line.te;
 }
 
@@ -92,15 +103,25 @@ export interface SayInput {
 
 export async function say(input: SayInput): Promise<CallSayResponse> {
   const heardTe = input.say
-    ? checkTicket(input.say)
+    ? checkTicket(input.say, "learner")
     : input.audio
       ? (await transcribeClip(input.audio.bytes, input.audio.mime, input.audio.durationMs)).text.slice(0, 400)
       : "";
+  return reply(heardTe, input);
+}
+
+/** Everything after speech recognition. Exported so the evaluation can replay what learners said. */
+export async function reply(heardTe: string, input: Omit<SayInput, "audio">): Promise<CallSayResponse> {
   if (!heardTe.trim()) return { heardTe: "", heardRoman: "", reply: null };
+  const spoken = !input.say;
   const calls = input.history.map((l) => `${l.who === "her" ? "అమ్మమ్మ" : "Grandchild"}: ${l.te}`).join("\n");
-  const hint = !input.say && input.suggested
-    ? `\n(They speak with an accent and speech recognition slips. They were probably trying to say: ${input.suggested}. If what was heard is close to that, answer that. If it is clearly something else, answer what was heard.)`
-    : "";
+  // Their own words, not a try at the suggested line: answer those, and never the suggestion they did not say.
+  const own = spoken && input.suggested !== null && similar(letters(heardTe), letters(input.suggested)) < SUGGESTION_LIKE;
+  const hint = own
+    ? "\n(They said this in their own words. If they are telling you about themselves, answer only that: a warm reaction first, then at most one short sentence of yours about the same thing. Two sentences in all, and nothing about your own day.)"
+    : spoken && input.suggested
+      ? `\n(They speak with an accent and speech recognition slips. They were probably trying to say: ${input.suggested}. If what was heard is close to that, answer that. If it is clearly something else, answer what was heard.)`
+      : "";
   const end = input.last ? "\nThis is the end of the call: answer in one sentence, then say goodbye warmly and tell them to call again." : "";
   const ask = async (temperature: number) => {
     const { value } = await chatJson({
@@ -121,7 +142,7 @@ export async function say(input: SayInput): Promise<CallSayResponse> {
   const poor = (line: string) => flawed(line, input.history) || strays(line, `${calls} ${heardTe}`);
   if (poor(te)) te = await ask(0.8).then((again) => (poor(again) ? te : again), () => te);
   if (!hasTelugu(te)) throw new AppError("upstream", "She did not catch that. Please try again.");
-  return { heardTe, heardRoman: letterReading(heardTe, AMMAMMA), reply: { ...ticketed(te), roman: letterReading(te, AMMAMMA) } };
+  return { heardTe, heardRoman: letterReading(heardTe, AMMAMMA), reply: { ...ticketed(te, "her"), roman: letterReading(te, AMMAMMA) } };
 }
 
 /** Whole sentences only, and never more than can be voiced and shown. */
@@ -138,12 +159,12 @@ export function tidy(te: string): string {
 
 /** Exactly what /api/listen does with a real person's words, minus the speech recognition. */
 export async function next(line: Ticketed, recent: string[], asked: string[]): Promise<CallNextResponse> {
-  const r = await respond(checkTicket(line), AMMAMMA, recent, { asked });
-  return { heardEn: r.heardEn, support: r.support, question: r.question && { ...r.question, ticket: ticketFor(r.question.te) } };
+  const r = await respond(checkTicket(line, "her"), AMMAMMA, recent, { asked });
+  return { heardEn: r.heardEn, support: r.support, question: r.question && { ...r.question, ticket: ticketFor(r.question.te, "learner") } };
 }
 
 export async function voice(line: Ticketed, who: "her" | "slow"): Promise<CallVoiceResponse> {
-  const te = checkTicket(line);
+  const te = checkTicket(line, who === "her" ? "her" : "learner");
   const wav = who === "her" ? await speak(te, HER_PACE, HER_VOICE, 10_000) : await speak(te, undefined, undefined, 10_000);
   return { audio: Buffer.from(wav).toString("base64"), ...readWavLevels(wav) };
 }

@@ -7,7 +7,7 @@
 }
 
 .pick:focus-within {
-  outline: 4px solid #fff;
+  outline: 4px solid var(--aub);
   outline-offset: 12px;
 }
 

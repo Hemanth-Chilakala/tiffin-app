@@ -30,6 +30,8 @@ const STEAM_BASE = 704;
 export const LidButton = forwardRef<LidHandle, Props>(function LidButton(props, ref) {
   const lid = useRef<HTMLSpanElement | null>(null);
   const steam = useRef<SVGGElement | null>(null);
+  /** When a finger, mouse or key last touched the lid. A click with none of them comes from a screen reader or a switch. */
+  const touched = useRef(-Infinity);
 
   useImperativeHandle(ref, () => ({
     level: (value: number) => {
@@ -60,10 +62,12 @@ export const LidButton = forwardRef<LidHandle, Props>(function LidButton(props, 
           onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
             if (e.pointerType === "mouse" && e.button !== 0) return;
             e.preventDefault();
+            touched.current = performance.now();
             e.currentTarget.setPointerCapture(e.pointerId);
             props.onPress();
           },
           onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
+            touched.current = performance.now();
             if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
             props.onRelease();
           },
@@ -80,7 +84,12 @@ export const LidButton = forwardRef<LidHandle, Props>(function LidButton(props, 
           },
           onBlur: () => props.active && props.onRelease(),
           onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
-          onClick: (e: { preventDefault: () => void }) => e.preventDefault(),
+          onClick: (e: { preventDefault: () => void }) => {
+            e.preventDefault();
+            if (performance.now() - touched.current < 700) return;
+            if (props.active) props.onRelease();
+            else props.onPress();
+          },
         }
       : { onClick: props.onTap };
 

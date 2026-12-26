@@ -3,7 +3,7 @@ import { AppError } from "../errors";
 import { log } from "../log";
 import { sleep } from "../lock";
 import {
-  abandonBatch, AmbiguousCallError, batchStatus, createBatchJob, finishBatch, SarvamError, speak, startBatchJob, uploadBatchAudio,
+  abandonBatch, AmbiguousCallError, asBackground, batchStatus, BusyError, createBatchJob, finishBatch, SarvamError, speak, startBatchJob, uploadBatchAudio,
 } from "../sarvam";
 import { checkSegments, translateSegments, writeQuestions } from "./language";
 import type { StoredQuestion, StoryRecord } from "./record";
@@ -14,6 +14,8 @@ export type RunResult = "done" | "pending" | "busy" | "gone";
 
 const LEASE_MS = 5 * 60 * 1000;
 const POLL_MS = 4000;
+/** Runs are 15 seconds apart, so a story waits out at least 15 minutes of a busy service before it is called failed. */
+const MAX_BUSY_RUNS = 60;
 
 /**
  * Moves a story forward one saved step at a time until it is ready, failed, or out of time.
@@ -35,7 +37,11 @@ export async function runStory(id: string, budgetMs: number, s: StoryStore = get
       if (!r) return "gone";
       if (r.status === "ready" || r.status === "failed") return "done";
       if (Date.now() > deadline) return "pending";
-      const outcome = await step(r, s, deadline);
+      // Someone may be on a call right now: story work gives way to them.
+      const outcome = await asBackground(() => step(r, s, deadline)).catch(async (err: unknown) => {
+        if (!(err instanceof BusyError) || (r.busyRuns ?? 0) >= MAX_BUSY_RUNS) throw err;
+        return (await s.update(id, (x) => ({ ...x, busyRuns: (x.busyRuns ?? 0) + 1 }))) ? ("pending" as const) : ("gone" as const);
+      });
       if (outcome === "gone") return "gone";
       if (outcome === "pending") return "pending";
     }
@@ -77,7 +83,11 @@ async function transcribe(r: StoryRecord, s: StoryStore, deadline: number): Prom
       throw new StoryFailure("The transcription did not finish. Please delete this story and record it again.");
     }
     if (!(await s.update(r.id, (x) => ({ ...x, batchRequested: true })))) return "gone";
-    const job = await createBatchJob(r.audio.durationMs);
+    const job = await createBatchJob(r.audio.durationMs).catch(async (err: unknown) => {
+      // Refused while busy, so no job exists and the next run may ask again.
+      if (err instanceof BusyError) await s.update(r.id, (x) => ({ ...x, batchRequested: false }));
+      throw err;
+    });
     batch = { jobId: job.jobId, reservationId: job.reservationId, uploaded: false, startRequested: false, started: false };
     const saved = batch;
     if (!(await s.update(r.id, (x) => ({ ...x, batch: saved })))) return "gone";

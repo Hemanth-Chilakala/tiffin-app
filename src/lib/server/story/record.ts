@@ -1,5 +1,6 @@
 import type { FamilyLanguage, Question, Segment, Story } from "../../contracts";
 import { letterReading } from "../roman";
+import type { Role } from "./tokens";
 
 /** What the server keeps about a story. Only `toPublic` decides what leaves the server. */
 export interface StoryRecord {
@@ -13,11 +14,16 @@ export interface StoryRecord {
   /** SHA-256 of each token. The tokens themselves are never stored. */
   ownerHash: string;
   recordHash: string;
-  /** `file` is new for every upload, so a late upload can never replace a recording that was approved. */
-  audio: { mime: string; bytes: number; durationMs: number; file?: string } | null;
+  /**
+   * `file` is new for every upload, so a late upload can never replace a recording that was approved; approval names
+   * the one it saw. `by` is whose link uploaded it, missing on older stories. `sample` marks the made-up demo recording.
+   */
+  audio: { mime: string; bytes: number; durationMs: number; file?: string; by?: Role; sample?: true } | null;
   batch: BatchProgress | null;
   /** Set just before the batch job is requested, so a crash mid-request is never mistaken for "not tried yet". */
   batchRequested: boolean;
+  /** Runs that Sarvam turned away because it was busy. The story waits its turn, but not for ever. */
+  busyRuns?: number;
   segments: Segment[];
   /** Set once questions are written, even when none passed, so they are never written twice. */
   questionsWritten: boolean;
@@ -76,5 +82,7 @@ export function toPublic(r: StoryRecord): Story {
     })),
     createdAt: r.createdAt,
     family: r.family ?? "not_allowed",
+    uploadedBy: r.audio?.by === "record" ? "elder" : r.audio?.by === "owner" ? "owner" : null,
+    ...(r.audio?.sample ? { sample: true } : {}),
   };
 }

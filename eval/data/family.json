@@ -1,0 +1,31 @@
+{
+  "about": "Made-up English lines as they enter the family translator. Read the questions as a grandchild speaking to Ammamma. Check the meaning and naturalness by hand.",
+  "stories": [
+    { "id": "wedding", "split": "dev", "lines": ["My brother Ravi came to my wedding.", "My sister did not come. She sent me 12 bangles."], "question": "How did you feel at your wedding?" },
+    { "id": "bus", "split": "dev", "lines": ["My daughter Sita missed the bus.", "I paid 35 rupees for her ticket, not mine."], "question": "Where did you buy the ticket?" },
+    { "id": "garden", "split": "dev", "lines": ["My son Ravi planted 17 trees.", "His daughter watered them. I did not."], "question": "Which tree do you remember best?" },
+    { "id": "silk", "split": "unseen", "lines": ["I wore my mother's sari at my daughter Sita's wedding.", "I did not buy a new one. That sari was 23 years old."], "question": "What colour was the sari you wore?" },
+    { "id": "letters", "split": "unseen", "lines": ["Ravi wrote 14 letters to my father.", "My father kept them, but he never wrote back."], "question": "Where did you find the letters?" },
+    { "id": "fruit", "split": "unseen", "lines": ["Sita sold 26 mangoes to my sister.", "She gave me the money, not the fruit."], "question": "What did you do with the money?" }
+  ],
+  "planted": [
+    { "split": "dev", "lang": "hi-IN", "kind": "whose", "en": "She came to my wedding.", "good": "वह मेरी शादी में आई थी।", "wrong": "वह अपनी शादी में आई थी।" },
+    { "split": "dev", "lang": "mr-IN", "kind": "relation", "en": "My brother came.", "good": "माझा भाऊ आला.", "wrong": "माझा मुलगा आला." },
+    { "split": "dev", "lang": "kn-IN", "kind": "negative", "en": "It did not rain.", "good": "ಮಳೆ ಬರಲಿಲ್ಲ.", "wrong": "ಮಳೆ ಬಂತು." },
+    { "split": "dev", "lang": "ta-IN", "kind": "number", "en": "I bought 12 bangles.", "good": "நான் 12 வளையல்கள் வாங்கினேன்.", "wrong": "நான் 21 வளையல்கள் வாங்கினேன்." },
+    { "split": "dev", "lang": "ml-IN", "kind": "name", "en": "Ravi came home.", "good": "രവി വീട്ടിൽ വന്നു.", "wrong": "സീത വീട്ടിൽ വന്നു." },
+    { "split": "dev", "lang": "bn-IN", "kind": "respect", "en": "Where did you go?", "good": "আপনি কোথায় গিয়েছিলেন?", "wrong": "তুমি কোথায় গিয়েছিলে?" },
+    { "split": "dev", "lang": "gu-IN", "kind": "object", "en": "I sold the house.", "good": "મેં ઘર વેચ્યું.", "wrong": "મેં ખેતર વેચ્યું." },
+    { "split": "dev", "lang": "pa-IN", "kind": "relation", "en": "My daughter was at home.", "good": "ਮੇਰੀ ਧੀ ਘਰ ਸੀ।", "wrong": "ਮੇਰੀ ਭੈਣ ਘਰ ਸੀ।" },
+    { "split": "dev", "lang": "od-IN", "kind": "negative", "en": "I did not go.", "good": "ମୁଁ ଗଲି ନାହିଁ।", "wrong": "ମୁଁ ଗଲି।" },
+    { "split": "unseen", "lang": "hi-IN", "kind": "name", "en": "Sita was at home.", "good": "सीता घर पर थी।", "wrong": "गीता घर पर थी।" },
+    { "split": "unseen", "lang": "mr-IN", "kind": "respect", "en": "When did you come?", "good": "तुम्ही कधी आलात?", "wrong": "तू कधी आलीस?" },
+    { "split": "unseen", "lang": "kn-IN", "kind": "number", "en": "I wrote 14 letters.", "good": "ನಾನು 14 ಪತ್ರಗಳನ್ನು ಬರೆದೆ.", "wrong": "ನಾನು 40 ಪತ್ರಗಳನ್ನು ಬರೆದೆ." },
+    { "split": "unseen", "lang": "ta-IN", "kind": "relation", "en": "My daughter came.", "good": "என் மகள் வந்தாள்.", "wrong": "என் அம்மா வந்தாள்." },
+    { "split": "unseen", "lang": "ml-IN", "kind": "whose", "en": "He came to my wedding.", "good": "അവൻ എന്റെ വിവാഹത്തിന് വന്നു.", "wrong": "അവൻ അവന്റെ വിവാഹത്തിന് വന്നു." },
+    { "split": "unseen", "lang": "bn-IN", "kind": "negative", "en": "I did not eat.", "good": "আমি খাইনি।", "wrong": "আমি খেয়েছি।" },
+    { "split": "unseen", "lang": "gu-IN", "kind": "relation", "en": "My mother was here.", "good": "મારી માતા અહીં હતી.", "wrong": "મારી દીકરી અહીં હતી." },
+    { "split": "unseen", "lang": "pa-IN", "kind": "number", "en": "I had 26 mangoes.", "good": "ਮੇਰੇ ਕੋਲ 26 ਅੰਬ ਸਨ।", "wrong": "ਮੇਰੇ ਕੋਲ 62 ਅੰਬ ਸਨ।" },
+    { "split": "unseen", "lang": "od-IN", "kind": "object", "en": "I bought rice.", "good": "ମୁଁ ଚାଉଳ କିଣିଲି।", "wrong": "ମୁଁ ଡାଲି କିଣିଲି।" }
+  ]
+}

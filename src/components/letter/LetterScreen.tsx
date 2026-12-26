@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import type { LetterLine, LetterResponse } from "@/lib/contracts";
-import { describeFailure, getStatus, readLetter } from "@/lib/client/api";
+import { useEffect, useState } from "react";
+import type { LetterLine } from "@/lib/contracts";
+import { getStatus } from "@/lib/client/api";
+import { useLetter } from "@/lib/client/hooks/use-letter";
 import { useSlowVoice } from "@/lib/client/hooks/use-slow-voice";
-import { markUnsure, preparePhoto } from "@/lib/client/photo";
+import type { LetterStage } from "@/lib/client/letter-reader";
+import { markUnsure } from "@/lib/client/photo";
 import { savedElder, saveElder, type Elder } from "@/lib/client/saved-elder";
 import { captionSize } from "@/lib/client/text-fit";
 import { Carrier } from "../art/Carrier";
 import { Band } from "../Band";
 import band from "../Band.module.css";
+import { CallNow } from "../CallNow";
+import { useStepFocus } from "../use-step-focus";
 import { ElderPick, OwnName, useElderPick } from "../ElderPick";
 import { SayBand } from "../SayBand";
 import { Scene } from "../Scene";
@@ -19,18 +23,13 @@ import styles from "./LetterScreen.module.css";
 const NOTICE = "The photo is sent to Sarvam, a speech and language company, to be read. Sarvam may keep it for some time. Tiffin keeps no copy.";
 const SAMPLE = { url: "/demo/recipe.jpg", elder: { te: "అమ్మమ్మ", roman: "Ammamma" } };
 
-type Stage =
-  | { at: "choose"; problem: string | null }
-  | { at: "reading"; photo: string }
-  | { at: "read"; photo: string; page: LetterResponse; sample: boolean };
+type ReadStage = Extract<LetterStage, { at: "read" }>;
 
 /** A photo of a handwritten page in, the words in English letters out, and a reason to ring whoever wrote it. */
 export function LetterScreen() {
   const [elder, setElder] = useState<Elder | null | undefined>(undefined);
-  const [stage, setStage] = useState<Stage>({ at: "choose", problem: null });
+  const { stage, busy, readPhoto, readSample, again } = useLetter();
   const [live, setLive] = useState(true);
-  const turn = useRef(0);
-  const urls = useRef<string[]>([]);
   const pick = useElderPick((e) => {
     saveElder(e);
     setElder(e);
@@ -39,56 +38,24 @@ export function LetterScreen() {
   useEffect(() => {
     setElder(savedElder());
     getStatus().then((s) => setLive(s.live), () => setLive(false));
-    return () => {
-      turn.current++;
-      urls.current.forEach((u) => URL.revokeObjectURL(u));
-    };
   }, []);
+  useEffect(() => {
+    if (stage.at === "read") window.scrollTo({ top: 0 });
+  }, [stage.at]);
 
-  const read = async (file: Blob, who: Elder, sample: boolean) => {
-    const mine = ++turn.current;
-    let photo: Blob;
-    try {
-      photo = await preparePhoto(file);
-    } catch {
-      return setStage({ at: "choose", problem: "That picture could not be opened. Try a photo in JPEG or PNG." });
-    }
-    if (turn.current !== mine) return;
-    const url = URL.createObjectURL(photo);
-    urls.current.push(url);
-    setStage({ at: "reading", photo: url });
-    try {
-      const page = await readLetter(photo, who);
-      if (turn.current !== mine) return;
-      if (page.kind === "none" || page.lines.length === 0) {
-        return setStage({ at: "choose", problem: "No Telugu handwriting came through. Try again in good light, with the page filling the picture." });
-      }
-      setStage({ at: "read", photo: url, page, sample });
-      window.scrollTo({ top: 0 });
-    } catch (error) {
-      if (turn.current === mine) setStage({ at: "choose", problem: describeFailure(error).message });
-    }
-  };
+  const sample = () => readSample(SAMPLE.url, SAMPLE.elder);
 
-  const sample = async () => {
-    try {
-      const res = await fetch(SAMPLE.url);
-      if (!res.ok) throw new Error("sample missing");
-      await read(await res.blob(), SAMPLE.elder, true);
-    } catch {
-      setStage({ at: "choose", problem: "The sample did not load. Try your own page." });
-    }
-  };
+  useStepFocus(elder === undefined ? null : stage.at === "choose" ? (elder?.te ?? "who") : stage.at === "getting" ? "reading" : stage.at);
 
   if (elder === undefined) return <Scene theme="mari">{null}</Scene>;
 
-  if (stage.at === "read") return <Read stage={stage} elder={stage.sample ? SAMPLE.elder : (elder ?? SAMPLE.elder)} live={live} onAnother={() => setStage({ at: "choose", problem: null })} />;
+  if (stage.at === "read") return <Read stage={stage} live={live} onAnother={again} />;
 
-  if (stage.at === "reading")
+  if (stage.at !== "choose")
     return (
-      <Scene theme="aub" bar={NOTICE} figure={<Photo src={stage.photo} reading />}>
+      <Scene theme="aub" bar={NOTICE} figure={stage.at === "reading" ? <Photo src={stage.photo} reading /> : undefined}>
         <h1 className="big" role="status">
-          Reading the handwriting.
+          {stage.at === "getting" ? "Opening the page." : "Reading the handwriting."}
         </h1>
         <p className="mid">This takes about ten seconds.</p>
       </Scene>
@@ -102,11 +69,11 @@ export function LetterScreen() {
         ) : (
           <>
             <h1 className="big">Whose handwriting is it?</h1>
-            <p className="mid">A recipe in the kitchen drawer, or an old letter. Take a photo, and read it at last.</p>
+            <p className="mid">A Telugu recipe in the kitchen drawer, or an old letter. Take a photo, and read it at last.</p>
             <button type="button" className="txt" onClick={pick.openOwn}>
               Someone else
             </button>
-            <button type="button" className="txt" onClick={() => void sample()} disabled={!live}>
+            <button type="button" className="txt" onClick={sample} disabled={!live || busy}>
               Try a sample recipe
             </button>
             {stage.problem ? (
@@ -134,7 +101,7 @@ export function LetterScreen() {
       }
     >
       <h1 className="big">Read what {elder.roman} wrote.</h1>
-      <p className="mid">Take a photo of one page, a recipe or a letter. Please leave out bank papers and ID cards.</p>
+      <p className="mid">Take a photo of one handwritten Telugu page, a recipe or a letter. Please leave out bank papers and ID cards.</p>
       {live ? (
         <>
           <label className={`tier go ${styles.pick}`}>
@@ -146,11 +113,11 @@ export function LetterScreen() {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) void read(file, elder, false);
+                if (file) readPhoto(file, elder);
               }}
             />
           </label>
-          <button type="button" className="txt" onClick={() => void sample()}>
+          <button type="button" className="txt" onClick={sample}>
             Try a sample recipe
           </button>
         </>
@@ -175,31 +142,44 @@ function Photo({ src, reading = false }: { src: string; reading?: boolean }) {
   );
 }
 
-function Read({ stage, elder, live, onAnother }: { stage: Extract<Stage, { at: "read" }>; elder: Elder; live: boolean; onAnother: () => void }) {
-  const { page, photo } = stage;
+function Read({ stage, live, onAnother }: { stage: ReadStage; live: boolean; onAnother: () => void }) {
+  const { page, photo, elder } = stage;
+  const isSample = stage.source === "sample";
   const slow = useSlowVoice();
   const unsure = page.lines.reduce((n, l) => n + l.unsure.length, 0);
-  const title = page.titleEn ?? (page.kind === "recipe" ? `${elder.roman}'s recipe` : `${elder.roman}'s letter`);
+  const title = page.titleEn ?? `${elder.roman}'s ${isSample || page.kind === "recipe" ? "recipe" : page.kind === "letter" ? "letter" : "page"}`;
   const question = page.question;
   return (
     <>
-      <Scene theme="pea" bar={stage.sample ? "This sample recipe is made up. The reading is live" : NOTICE} figure={<Photo src={photo} />}>
+      <Scene theme="pea" bar={isSample ? "This sample recipe is made up. The reading is live" : NOTICE} figure={<Photo src={photo} />}>
         <h1 className="big" data-size={captionSize(title)}>
           {title}
         </h1>
         <p className="mid">
-          {unsure === 0
-            ? "Every word came through. Check it against the page all the same."
+          {page.readOnce
+            ? "The page was hard to read, so any word may be wrong. Check it against the page."
+            : unsure === 0
+            ? "No word was marked as hard to read. Check it against the page all the same."
             : unsure === 1
               ? "One word was hard to read. It is marked below."
               : `${unsure} words were hard to read. They are marked below.`}
         </p>
-        <button type="button" className="txt" onClick={onAnother}>
-          Read another page
-        </button>
+        <a className="tier go" href="#page-title">
+          <b>Read it line by line</b>
+        </a>
+        <div className={styles.links}>
+          {question ? (
+            <a className="txt" href="#say-title">
+              Something to ask {elder.roman}
+            </a>
+          ) : null}
+          <button type="button" className="txt" onClick={onAnother}>
+            Read another page
+          </button>
+        </div>
       </Scene>
-      <Band theme="milk" id="page-title" title={page.kind === "recipe" ? "The recipe, line by line" : "The page, line by line"} split>
-        <p className={band.lead}>The English comes from the words as they were read. A marked word may be wrong, so ask before you cook with it or act on it.</p>
+      <Band theme="milk" id="page-title" title={isSample || page.kind === "recipe" ? "The recipe, line by line" : "The page, line by line"} split>
+        <p className={band.lead}>The English comes from the words as they were read. Tiffin can miss or misread a word, marked or not, so ask before you cook with it or act on it.</p>
         <ol className={band.lines}>
           {page.lines.map((l, i) => (
             <Line key={i} line={l} />
@@ -210,20 +190,20 @@ function Read({ stage, elder, live, onAnother }: { stage: Extract<Stage, { at: "
         <SayBand
           phrase={question}
           live={live}
-          slow={{ play: () => slow.play(question), blocked: slow.blocked, busy: slow.busy }}
+          slow={{ play: () => slow.play(question), blocked: slow.blocked, busy: slow.busy, problem: slow.problem, stop: slow.stop }}
           intro={unsure > 0 ? `Only ${elder.roman} knows for sure. Ask on your next call.` : `Ask ${elder.roman} about it on your next call.`}
         />
       ) : null}
-      <Band theme="pea" id="more-title" title="Keep the call going.">
+      <CallNow title={isSample ? "Got a page of your own? Call whoever wrote it." : `Now call ${elder.roman}.`} remember={isSample ? "mine" : elder.te} line={isSample ? null : question}>
         <div className={styles.links}>
-          <Link className="txt" href="/say" onClick={() => saveElder(elder)}>
+          <Link className="txt" href="/say">
             Say something of your own
           </Link>
-          <Link className="txt" href="/listen" onClick={() => saveElder(elder)}>
-            Use Tiffin on the call
+          <Link className="txt" href="/listen">
+            Get help during the call
           </Link>
         </div>
-      </Band>
+      </CallNow>
     </>
   );
 }
@@ -231,8 +211,8 @@ function Read({ stage, elder, live, onAnother }: { stage: Extract<Stage, { at: "
 function Line({ line }: { line: LetterLine }) {
   return (
     <li className={styles.line}>
-      <span className={band.en}>{line.roman ? markUnsure(line.roman, line.unsure).map((p, i) => (p.unsure ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>)) : line.te}</span>
-      <span className={band.teLine}>{line.en}</span>
+      <span className={band.en}>{line.roman ? markUnsure(line.roman, line.unsure).map((p, i) => (p.unsure ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>)) : <span lang="te">{line.te}</span>}</span>
+      <span className={band.teLine}>{line.en || "Tiffin is not sure enough of this line to give its meaning."}</span>
     </li>
   );
 }

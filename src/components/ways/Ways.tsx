@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SAMPLE_ID } from "@/content/family";
 import { Carrier, type CarrierTier } from "../art/Carrier";
 import { Scene } from "../Scene";
 import styles from "./Ways.module.css";
 
 const WAYS: { href: string; colour: CarrierTier["colour"]; title: string; more: string }[] = [
-  { href: "/call", colour: "pink", title: "Practise a call", more: "Ammamma is made up. She hears you and answers." },
+  { href: "/call", colour: "pink", title: "Practise a call", more: "She is made up, and she answers." },
   { href: "/listen", colour: "pea", title: "Get help on a real call", more: "What they said, and one thing to ask back." },
-  { href: "/say", colour: "brick", title: "Say your own news", more: "Type it in English, say it in Telugu." },
-  { href: "/start", colour: "aub", title: "Ask for a story", more: "A voice note you can understand, and share with the family." },
-  { href: "/letter", colour: "pink", title: "Read their handwriting", more: "Old recipes and letters, in English letters." },
+  { href: "/say", colour: "brick", title: "Say your own news", more: "Type or speak in English. Say it in Telugu." },
+  { href: "/start", colour: "aub", title: "Ask for a story", more: "A voice note you can follow and share." },
+  { href: "/letter", colour: "pink", title: "Read their handwriting", more: "A Telugu recipe or letter, in English letters." },
 ];
 
 /** Everything Tiffin does, one tier for each. */
@@ -38,6 +40,9 @@ export function Ways() {
     >
       <h1 className="big">What is in the tiffin?</h1>
       <p className="mid">Five ways to get past “Tinnava?” Pick one and open it.</p>
+      <Link className="txt" href={`/family/${SAMPLE_ID}`}>
+        See a story shared in ten languages
+      </Link>
     </Scene>
   );
 }

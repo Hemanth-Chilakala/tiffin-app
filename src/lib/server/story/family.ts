@@ -6,8 +6,10 @@ import { AppError } from "../errors";
 import { log } from "../log";
 import { sleep } from "../lock";
 import { withLiveSlot } from "../rate-limit";
-import { chatJson, decide, probability, SarvamError, translate, type PrismAnswers, type PrismQuestion } from "../sarvam";
+import { chatJson, decide, probability, translate, type PrismAnswers, type PrismQuestion } from "../sarvam";
 import { ChatFormatError } from "../sarvam/chat";
+import { asBackground } from "../sarvam/chat-pace";
+import { BusyError } from "../sarvam/client";
 import { englishNumbers } from "../text/numbers";
 import { asTeluguLetters, canSayInScript, roughReading, shareInScript, sound, writeTelugu } from "../text/scripts";
 import { roughRoman } from "../text/telugu";
@@ -78,6 +80,10 @@ export async function readFamilyStory(
 const LEASE_MS = 60_000;
 const WAIT_MS = 20_000;
 const POLL_MS = 400;
+/** One request's whole time for one language: no paid stage starts after it, and no call runs past it. */
+const REQUEST_MS = 60_000;
+
+const notReady = () => new AppError("upstream", "The story is not ready in this language yet. Please try again in a moment.");
 
 /** Like the story worker: whoever takes the lease translates; anyone else waits for the stored result. */
 async function textFor(
@@ -88,6 +94,7 @@ async function textFor(
   if (stored) return { record: start, text: stored };
 
   const holder = randomUUID();
+  const ours = (r: StoryRecord | null): r is StoryRecord => shared(r, hash) && r.familyLeases?.[lang]?.holder === holder;
   const leased = await s.update(start.id, (r) => {
     const lease = r.familyLeases?.[lang];
     if (!shared(r, hash) || r.familyTexts?.[lang] || (lease && lease.until > Date.now())) return r;
@@ -96,21 +103,43 @@ async function textFor(
   if (!shared(leased, hash)) throw denied();
   const ready = leased.familyTexts?.[lang];
   if (ready) return { record: leased, text: ready };
-  if (leased.familyLeases?.[lang]?.holder !== holder) return waitFor(start.id, lang, hash);
+  if (!ours(leased)) return waitFor(start.id, lang, hash);
 
+  const deadline = Date.now() + REQUEST_MS;
+  const run: Run = {
+    left: () => deadline - Date.now(),
+    // Before every paid stage: the link still works, the lease is still ours (and lasts a while longer), time is left.
+    check: async () => {
+      if (Date.now() >= deadline) throw notReady();
+      const r = await s.update(start.id, (x) =>
+        ours(x) ? { ...x, familyLeases: { ...x.familyLeases, [lang]: { holder, until: Date.now() + LEASE_MS } } } : x);
+      if (!shared(r, hash)) throw denied();
+      if (!ours(r)) throw notReady();
+    },
+  };
   try {
     const text = await withLiveSlot(async () => {
       await beforeSpending();
-      return translateStory(leased, lang).catch((err: unknown) => {
+      // A relative waits on this, but less closely than someone in the middle of a call: live turns go first.
+      return asBackground(() => translateStory(leased, lang, undefined, run)).catch((err: unknown) => {
         // The account's per-minute limit, shared with the live site: nothing failed, it is only too soon.
-        if (err instanceof SarvamError && err.status === 429) throw new AppError("rate_limited", "Many families are reading right now. Please try again in a minute.");
+        if (err instanceof BusyError) throw new AppError("rate_limited", "Many families are reading right now. Please try again in a minute.");
         throw err;
       });
     });
-    const saved = await s.update(start.id, (r) =>
-      shared(r, hash) ? { ...r, familyTexts: { ...r.familyTexts, [lang]: text } } : r);
+    let wrote = false;
+    const saved = await s.update(start.id, (r) => {
+      wrote = ours(r);
+      return wrote ? { ...r, familyTexts: { ...r.familyTexts, [lang]: text } } : r;
+    });
     // Turned off, replaced or deleted while it ran: nothing is shown, and nothing was stored.
     if (!shared(saved, hash)) throw denied();
+    // The lease ran out and someone else took it: theirs is the one kept.
+    if (!wrote) {
+      const theirs = saved.familyTexts?.[lang];
+      if (theirs) return { record: saved, text: theirs };
+      throw notReady();
+    }
     return { record: saved, text };
   } finally {
     await s.update(start.id, (r) => {
@@ -133,7 +162,7 @@ async function waitFor(id: string, lang: ReadLanguage, hash: string): Promise<{ 
     // The one translating gave up; a later request may try again.
     if (!r.familyLeases?.[lang]) break;
   }
-  throw new AppError("upstream", "The story is not ready in this language yet. Please try again in a moment.");
+  throw notReady();
 }
 
 function familyStory(r: StoryRecord, lang: FamilyLanguage, text: FamilyText | null): FamilyStory {
@@ -154,6 +183,7 @@ function familyStory(r: StoryRecord, lang: FamilyLanguage, text: FamilyText | nu
       say: lang !== "en-IN" && canSayInScript(lang) ? writeTelugu(q.te, lang) : q.roman,
       text: text?.questions[q.id] ?? q.en,
     })),
+    ...(r.audio?.sample ? { sample: true } : {}),
   };
 }
 
@@ -192,7 +222,7 @@ const RESPECTFUL_YOU: Record<ReadLanguage, string> = {
 const INFORMAL_YOU: Record<ReadLanguage, RegExp> = {
   "hi-IN": /^(तुम|तुम्हारा|तुम्हारी|तुम्हारे|तुम्हें|तुमको|तुमने|तुमसे|तू|तेरा|तेरी|तेरे|तुझे|तुझको)$/u,
   "mr-IN": /^(तू|तुझा|तुझी|तुझे|तुला|तुझ्या|तुझ्याकडे|तुझ्याकडून|तुझं)$/u,
-  "kn-IN": /^(ನೀನು|ನೀ|ನಿನಗೆ|ನಿನ್ನ(?!ೆ))/u,
+  "kn-IN": /^(ನೀನು|ನೀ$|ನಿನಗೆ|ನಿನ್ನ(?!ೆ))/u,
   "ta-IN": /^(நீ|உனக்கு|உன்|உன்னை|உன்னுடைய|உன்னோட|உன்கிட்ட)$/u,
   "ml-IN": /^(നീ|നിന്റെ|നിനക്ക്|നിന്നെ|നിന്നോട്)$/u,
   "bn-IN": /^(তুমি|তোমার|তোমাকে|তোমায়|তুই|তোর|তোকে)$/u,
@@ -226,19 +256,34 @@ export function elderGender(elder: Elder): "woman" | "man" | null {
 /** For the evaluation scripts: each attempt and why it failed. Never stored, sent or logged. */
 export type FamilyTrace = { key: string; en: string; first: Attempt; second?: Attempt }[];
 
+/** What one request may still do: `check` runs before every paid stage and throws when the work must stop. */
+export interface Run {
+  check: () => Promise<void>;
+  /** Milliseconds left, so no call is given longer than the request has. */
+  left: () => number;
+}
+
+const UNBOUNDED: Run = { check: async () => {}, left: () => Infinity };
+
+/** A check that could not be asked twice: the item cannot be shown as fine, and another translation would not help. */
+const UNCHECKED = "unchecked";
+
 /** Every line, the title and the questions, from the English that already passed the story's checks, never the Telugu. */
-export async function translateStory(r: StoryRecord, lang: ReadLanguage, trace?: FamilyTrace): Promise<FamilyText> {
+export async function translateStory(r: StoryRecord, lang: ReadLanguage, trace?: FamilyTrace, run: Run = UNBOUNDED): Promise<FamilyText> {
   const started = performance.now();
   const items: Item[] = [
     ...r.segments.filter((s) => s.en.trim()).map((s) => ({ key: `line:${s.id}`, kind: "line" as const, en: s.en.trim(), doubtful: s.support.status !== "ok" })),
     ...(r.titleEn?.trim() ? [{ key: "title", kind: "title" as const, en: r.titleEn.trim(), doubtful: false }] : []),
     ...r.questions.map((q) => ({ key: `question:${q.id}`, kind: "question" as const, en: q.en.trim(), doubtful: false })),
   ];
-  const first = await writeAll(items, lang, r.elder);
-  const checked = await checkAll(items, first, lang, r.elder);
-  const failed = items.filter((item) => !item.doubtful && checked.get(item.key)!.reasons.length > 0);
-  const second = failed.length ? await translateAll(failed, lang, SECOND, r.elder) : new Map<string, string>();
-  const rechecked = await checkAll(failed, second, lang, r.elder);
+  await run.check();
+  const first = await writeAll(items, lang, r.elder, WRITER_MODEL, run);
+  const checked = await checkAll(items, first, lang, r.elder, run);
+  const failed = items.filter((item) => !item.doubtful && checked.get(item.key)!.reasons.some((x) => x !== UNCHECKED));
+  if (failed.length) await run.check();
+  const second = failed.length ? await translateAll(failed, lang, SECOND, r.elder, run) : new Map<string, string>();
+  // Only what the second translator wrote is checked again; anything past its budget keeps the first attempt.
+  const rechecked = await checkAll(failed.filter((item) => second.has(item.key)), second, lang, r.elder, run);
 
   const best = new Map<string, Attempt & { ok: boolean }>();
   for (const item of items) {
@@ -294,8 +339,17 @@ Write each numbered item you are asked for in ${L}:
 Reply in JSON with one key per item you are asked for: t followed by its number.`;
 }
 
+/** The writer likes to begin a question with "Ammamma," where the English does not. One extra word failed 4 good questions in 27. */
+export function withoutExtraName(item: Pick<Item, "kind" | "en">, text: string, lang: ReadLanguage, elder: Elder): string {
+  const name = familyWord(elder, lang);
+  if (item.kind !== "question" || item.en.includes(elder.roman) || !text.startsWith(name)) return text;
+  return /^\s*,/.test(text.slice(name.length)) ? text.slice(name.length).replace(/^\s*,\s*/, "") : text;
+}
+
 /** The story in the reader's language from the language model, with the whole story as context for every call. */
-export async function writeAll(items: Item[], lang: ReadLanguage, elder: Elder, model: ChatModel = WRITER_MODEL): Promise<Map<string, string>> {
+export async function writeAll(
+  items: Item[], lang: ReadLanguage, elder: Elder, model: ChatModel = WRITER_MODEL, run: Run = UNBOUNDED,
+): Promise<Map<string, string>> {
   const numbered = items.map((item, i) => {
     const label = item.kind === "title" ? " (title)" : item.kind === "question" ? ` (question to ${elder.roman})` : "";
     return `${i + 1}.${label} ${item.en}`;
@@ -304,7 +358,7 @@ export async function writeAll(items: Item[], lang: ReadLanguage, elder: Elder, 
   const groups: number[][] = [];
   for (let i = 0; i < indexes.length; i += LINES_PER_WRITE) groups.push(indexes.slice(i, i + LINES_PER_WRITE));
   const out = new Map<string, string>();
-  await Promise.all(groups.map(async (group) => {
+  await settled(groups.map(async (group) => {
     const keys = group.map((i) => `t${i + 1}`);
     const ask = `${numbered}\n\nWrite items ${group[0]! + 1} to ${group.at(-1)! + 1} in ${LANGUAGE_WORD[lang]}.`;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -317,9 +371,9 @@ export async function writeAll(items: Item[], lang: ReadLanguage, elder: Elder, 
           schema: z.record(z.string(), z.string()).refine((r) => keys.every((k) => typeof r[k] === "string")),
           maxTokens: 200 + 220 * group.length,
           temperature: 0.2,
-          timeoutMs: 30_000,
+          timeoutMs: callTimeout(run),
         });
-        group.forEach((i) => out.set(items[i]!.key, withFamilyWord(value[`t${i + 1}`]!.trim(), lang, elder)));
+        group.forEach((i) => out.set(items[i]!.key, withoutExtraName(items[i]!, finish(value[`t${i + 1}`]!, lang, elder), lang, elder)));
         return;
       } catch (err) {
         // An unreadable reply leaves these items empty: they fail their checks and go to the second translator.
@@ -330,11 +384,27 @@ export async function writeAll(items: Item[], lang: ReadLanguage, elder: Elder, 
   return out;
 }
 
-/** Numbered lines in as few requests as the length allows. A reply that does not come back line for line is asked again one line at a time. */
-async function translateAll(items: Item[], lang: ReadLanguage, model: Model, elder: Elder): Promise<Map<string, string>> {
+/**
+ * Mayura is billed by the character, far above what the chat model costs for the same story, so the second try sends at
+ * most this many per request and language. A 650-character story whose numbered reply did not split once took 11 calls.
+ */
+const SECOND_CHARS = 1000;
+
+/**
+ * Numbered lines in as few requests as the length allows. A reply that does not come back line for line is asked again
+ * one line at a time, while the budget lasts; lines past it keep their first attempt.
+ */
+async function translateAll(items: Item[], lang: ReadLanguage, model: Model, elder: Elder, run: Run = UNBOUNDED): Promise<Map<string, string>> {
   const gender = elderGender(elder);
   const speakerGender = gender === "woman" ? "Female" : gender === "man" ? "Male" : undefined;
-  const one = (text: string) => translate({ text, from: "en-IN", to: lang, model, ...(speakerGender ? { speakerGender } : {}) });
+  let budget = SECOND_CHARS;
+  const affordable = (text: string) => {
+    if ([...text].length > budget) return false;
+    budget -= [...text].length;
+    return true;
+  };
+  const one = (text: string) =>
+    translate({ text, from: "en-IN", to: lang, model, timeoutMs: callTimeout(run, 10_000), ...(speakerGender ? { speakerGender } : {}) });
   const chunks: Item[][] = [];
   for (const item of items) {
     const last = chunks.at(-1);
@@ -343,15 +413,47 @@ async function translateAll(items: Item[], lang: ReadLanguage, model: Model, eld
     else last.push(item);
   }
   const out = new Map<string, string>();
-  await Promise.all(chunks.map(async (chunk) => {
+  await settled(chunks.map(async (chunk) => {
     // Mayura joins the lines but keeps their numbers.
-    const parts = chunk.length === 1
-      ? [await one(chunk[0]!.en)]
-      : splitNumbered(await one(chunk.map((l, i) => `${i + 1}. ${l.en}`).join("\n")), chunk.length);
-    const texts = parts ?? (await Promise.all(chunk.map((i) => one(i.en))));
-    chunk.forEach((item, n) => out.set(item.key, withFamilyWord(texts[n]!.trim(), lang, elder)));
+    const joined = chunk.length === 1 ? chunk[0]!.en : chunk.map((l, i) => `${i + 1}. ${l.en}`).join("\n");
+    if (!affordable(joined)) return;
+    const reply = await one(joined);
+    const parts = chunk.length === 1 ? [reply] : splitNumbered(reply, chunk.length);
+    if (parts) {
+      chunk.forEach((item, n) => out.set(item.key, finish(parts[n]!, lang, elder)));
+      return;
+    }
+    await settled(chunk.filter((item) => affordable(item.en)).map(async (item) => out.set(item.key, finish(await one(item.en), lang, elder))));
   }));
   return out;
+}
+
+/** Waits for every one, then throws the first failure, so nothing is still running when the lease is given back. */
+async function settled<T extends readonly unknown[]>(work: readonly [...{ [K in keyof T]: Promise<T[K]> }]): Promise<T> {
+  const results = await Promise.allSettled(work);
+  const failure = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failure) throw failure.reason;
+  return results.map((r) => (r as PromiseFulfilledResult<unknown>).value) as unknown as T;
+}
+
+function callTimeout(run: Run, longest = 30_000): number {
+  return Math.max(1000, Math.min(longest, run.left()));
+}
+
+/**
+ * A check asked once more when it fails, for any reason but one that a second ask cannot change (busy, budget, paused).
+ * Null after two failures: the check did not run.
+ */
+async function twice<T>(ask: () => Promise<T | null>): Promise<T | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const answer = await ask();
+      if (answer !== null) return answer;
+    } catch (err) {
+      if (err instanceof AppError && ["rate_limited", "budget", "paused"].includes(err.code)) throw err;
+    }
+  }
+  return null;
 }
 
 /** "1. ... 2. ... 3. ..." back into its lines, or null if any number is missing or out of order. */
@@ -376,10 +478,19 @@ export function familyWord(elder: Elder, lang: ReadLanguage): string {
   return writeTelugu(elder.te, lang);
 }
 
+function finish(text: string, lang: ReadLanguage, elder: Elder): string {
+  return withFamilyWord(singleStops(text.trim()), lang, elder);
+}
+
 /** The models now and then leave the family's word in English letters; it is written in the reader's script instead. */
 function withFamilyWord(text: string, lang: ReadLanguage, elder: Elder): string {
   const latin = new RegExp(`\\b${elder.roman.replace(/[^A-Za-z]/g, "")}a?\\b`, "gi");
   return elder.roman.trim() ? text.replace(latin, familyWord(elder, lang)) : text;
+}
+
+/** "।।" or "।." where one full stop belongs (seen in Punjabi and Odia). An ellipsis "..." is left as written. */
+export function singleStops(text: string): string {
+  return text.replace(/\u0964(?:\s*[\u0964.])+/gu, "\u0964").replace(/(?<!\.)\.\s*\u0964/gu, "\u0964").replace(/(?<!\.)\.\.(?!\.)/g, ".");
 }
 
 /**
@@ -484,9 +595,9 @@ export async function pairAnswers(pairs: Pair[], lang: ReadLanguage): Promise<Pr
 /**
  * A language model that reads both sides judges each pair. Prism caught every blunt error planted (a number, a
  * relation, a "not") but almost none of the quiet ones the translators really made ("the chain broke" for "slipped
- * off", "which" for "whose"); this caught most of those. Null when its reply could not be read, twice.
+ * off", "which" for "whose"); this caught most of those. Null when it could not be asked, twice.
  */
-async function judgePairs(pairs: Pair[], lang: ReadLanguage, elder: Elder): Promise<boolean[] | null> {
+async function judgePairs(pairs: Pair[], lang: ReadLanguage, elder: Elder, run: Run = UNBOUNDED): Promise<boolean[] | null> {
   const L = LANGUAGE_WORD[lang];
   const name = elder.roman;
   const gender = elderGender(elder);
@@ -495,8 +606,7 @@ async function judgePairs(pairs: Pair[], lang: ReadLanguage, elder: Elder): Prom
     : `Whether ${name} ("I" in story lines) is a man or a woman is not known: a word that shows either is fine.`;
   // The reason comes before the verdict: asked the other way round, it named a difference and still said "same".
   const keys = pairs.flatMap((_, i) => [`p${i + 1}_why`, `p${i + 1}`]);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
+  return twice(async () => {
       const { value } = await chatJson({
         messages: [
           {
@@ -516,22 +626,22 @@ Reply in JSON with, for each pair n: first pn_why, every fact that differs, in a
         schema: z.record(z.string(), z.string()).refine((r) => keys.every((k) => typeof r[k] === "string")),
         maxTokens: 150 + 110 * pairs.length,
         temperature: 0,
-        timeoutMs: 30_000,
+        timeoutMs: callTimeout(run),
       });
       return pairs.map((_, i) => !/^\s*same\b/i.test(value[`p${i + 1}`] ?? ""));
-    } catch (err) {
-      if (!(err instanceof ChatFormatError)) throw err;
-    }
-  }
-  return null;
+  });
 }
 
 /**
  * Code checks for every item, then Prism and the judge for those that are a real reading, a few pairs per request.
  * In a batch the judge sometimes pins one pair's difference on another, so a pair only it flagged is asked about
  * again on its own: on 24 quiet planted errors and 24 correct lines this kept 22 of the errors and none of its 6 false alarms.
+ * Either check failing twice leaves its pairs "unchecked". Anything else that fails stops new batches from starting;
+ * those already running finish before the failure is passed on.
  */
-export async function checkAll(items: Item[], texts: Map<string, string>, lang: ReadLanguage, elder: Elder): Promise<Map<string, Attempt>> {
+export async function checkAll(
+  items: Item[], texts: Map<string, string>, lang: ReadLanguage, elder: Elder, run: Run = UNBOUNDED,
+): Promise<Map<string, Attempt>> {
   const out = new Map<string, Attempt>();
   const toAsk: { item: Item; text: string; reasons: string[] }[] = [];
   for (const item of items) {
@@ -544,24 +654,36 @@ export async function checkAll(items: Item[], texts: Map<string, string>, lang: 
   const batches: (typeof toAsk)[] = [];
   for (let i = 0; i < toAsk.length; i += PAIRS_PER_CHECK) batches.push(toAsk.slice(i, i + PAIRS_PER_CHECK));
   let next = 0;
+  let stopped = false;
+  async function batchChecks(batch: typeof toAsk) {
+    const pairs = batch.map((b) => ({ en: b.item.en, text: b.text, question: b.item.kind === "question" }));
+    const [answers, verdicts] = await settled([twice(() => pairAnswers(pairs, lang)), judgePairs(pairs, lang, elder, run)]);
+    if (!answers) log("family_prism_unanswered", { lang, pairs: pairs.length });
+    if (!verdicts) log("family_judge_unreadable", { lang, pairs: pairs.length });
+    await settled(batch.map(async (b, i) => {
+      const reasons = [...b.reasons];
+      if (!answers || !verdicts) reasons.push(UNCHECKED);
+      if (answers) for (const key of ["added", "changed", "missing"]) if (probability(answers, `p${i + 1}_${key}`) >= FLAG_AT) reasons.push(key);
+      if (verdicts?.[i] && reasons.length === 0) {
+        const alone = pairs.length === 1 ? verdicts : await judgePairs([pairs[i]!], lang, elder, run);
+        // Could not be asked twice after the batch said "different": not shown as fine.
+        if (!alone || alone[0]) reasons.push("judge");
+      }
+      out.set(b.item.key, { text: b.text, reasons });
+    }));
+  }
   async function worker() {
-    while (next < batches.length) {
+    while (!stopped && next < batches.length) {
       const batch = batches[next++]!;
-      const pairs = batch.map((b) => ({ en: b.item.en, text: b.text, question: b.item.kind === "question" }));
-      const [answers, verdicts] = await Promise.all([pairAnswers(pairs, lang), judgePairs(pairs, lang, elder)]);
-      if (!verdicts) log("family_judge_unreadable", { lang, pairs: pairs.length });
-      await Promise.all(batch.map(async (b, i) => {
-        const reasons = [...b.reasons];
-        for (const key of ["added", "changed", "missing"]) if (probability(answers, `p${i + 1}_${key}`) >= FLAG_AT) reasons.push(key);
-        if (verdicts?.[i] && reasons.length === 0) {
-          const alone = pairs.length === 1 ? verdicts : await judgePairs([pairs[i]!], lang, elder);
-          // Unreadable twice after the batch said "different": not shown as fine.
-          if (!alone || alone[0]) reasons.push("judge");
-        }
-        out.set(b.item.key, { text: b.text, reasons });
-      }));
+      try {
+        await run.check();
+        await batchChecks(batch);
+      } catch (err) {
+        stopped = true;
+        throw err;
+      }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(CHECKS_AT_ONCE, batches.length) }, worker));
+  await settled(Array.from({ length: Math.min(CHECKS_AT_ONCE, batches.length) }, worker));
   return out;
 }

@@ -17,11 +17,11 @@ export function practiceNote(st: ReturnType<typeof usePractice>["state"], live: 
   if (st.phase === "checking") return "Listening to what you said.";
   if (st.phase === "problem") return st.problem === "denied" ? "The microphone is blocked for this page." : st.message || "That did not work.";
   if (st.phase !== "result") return NOTICE;
-  if (st.verdict === "match") return "The words we heard match. You are ready for the call.";
-  return st.verdict === "try_again" ? "Not quite the same words. Try again, a little slower." : "We could not hear that. Hold the lid and try again.";
+  if (st.verdict === "match") return "That came through. Now say it on the call.";
+  return st.verdict === "try_again" ? "We heard something different. Try again, a little slower." : "We could not hear that. Hold the lid and try again.";
 }
 
-export type Slow = { play: () => void; blocked: boolean; busy: boolean };
+export type Slow = { play: () => void; blocked: boolean; busy: boolean; problem?: string | null; stop?: () => void };
 
 /** One line to say aloud: big, with a slow reading to copy and the lid to hold. */
 export function SayBand({ phrase, live, slow, intro }: { phrase: Phrase; live: boolean; slow: Slow | null; intro?: string }) {
@@ -52,13 +52,16 @@ export function SayBand({ phrase, live, slow, intro }: { phrase: Phrase; live: b
             </button>
           ) : null}
           <p id="practice-result" className={band.lead} role="status">
-            {practiceNote(pr.state, live)}
+            {(pr.state.phase === "idle" ? slow?.problem : null) ?? practiceNote(pr.state, live)}
           </p>
         </div>
         {live ? (
           <Carrier
             className={band.sayCarrier}
-            top={<LidButton ref={lid} mode="hold" label={pr.recording ? "Let go when done" : "Hold and say it"} active={pr.recording} disabled={pr.state.phase === "checking"} onPress={pr.press} onRelease={pr.release} describedBy="practice-result" />}
+            top={<LidButton ref={lid} mode="hold" label={pr.recording ? "Let go when done" : "Hold and say it"} active={pr.recording} disabled={pr.state.phase === "checking"} onPress={() => {
+                  slow?.stop?.();
+                  pr.press();
+                }} onRelease={pr.release} describedBy="practice-result" />}
             tiers={[{ key: "flowers", colour: "pea" }]}
           />
         ) : null}

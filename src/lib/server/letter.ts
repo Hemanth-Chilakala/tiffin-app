@@ -3,9 +3,12 @@ import type { LetterLine, LetterResponse } from "../contracts";
 import { ticketFor } from "./call";
 import { codeReasons } from "./checks/meaning";
 import type { Elder } from "./checks/question";
+import { AppError } from "./errors";
 import type { ImageInfo } from "./image-info";
 import { letterReading } from "./roman";
-import { chatJson, decide, probability, readPage, type PageBlock, type PrismQuestion } from "./sarvam";
+import { chatJson, decide, probability, readPage, SarvamError, type PageBlock, type PrismQuestion } from "./sarvam";
+import { ChatFormatError } from "./sarvam/chat";
+import { BusyError } from "./sarvam/client";
 import { missingNumbers, teluguNumbers } from "./text/numbers";
 import { hasTelugu, letters, levenshtein, roughRoman, similar, words } from "./text/telugu";
 
@@ -18,6 +21,32 @@ import { hasTelugu, letters, levenshtein, roughRoman, similar, words } from "./t
 const NONE: LetterResponse = { kind: "none", titleEn: null, lines: [], question: null };
 const MAX_LINES = 60;
 const MAX_INPUT_CHARS = 6000;
+/** More words than a full handwritten page holds. Each alignment table is words times words, so this bounds it. */
+const MAX_WORDS = 600;
+
+/** Sarvam stayed busy through every retry. The visitor hears "busy, try again", never half a page. */
+export function isBusy(err: unknown): boolean {
+  return err instanceof BusyError || (err instanceof SarvamError && (err.status === 429 || err.status === 503));
+}
+
+/** For a step whose failure the page can live with: anything but Sarvam being busy gives the fallback. */
+const unlessBusy = <T>(fallback: T) => (err: unknown): T => {
+  if (isBusy(err)) throw err;
+  return fallback;
+};
+
+/** The lines, up to MAX_WORDS words in all. */
+export function capWords(lines: string[], max = MAX_WORDS): string[] {
+  const out: string[] = [];
+  let total = 0;
+  for (const line of lines) {
+    const n = words(line).length;
+    if (total + n > max) break;
+    out.push(line);
+    total += n;
+  }
+  return out;
+}
 
 export interface LetterInput {
   image: Uint8Array;
@@ -53,8 +82,9 @@ export async function readLetter(input: LetterInput, trace?: LetterTrace): Promi
 
 /** Everything after Document AI. Exported so the evaluation can replay saved readings. */
 export async function fromReadings(
-  readings: PageLines[], elder: Elder, trace?: LetterTrace, t: { start: number; reading: number } = { start: performance.now(), reading: 0 },
+  given: PageLines[], elder: Elder, trace?: LetterTrace, t: { start: number; reading: number } = { start: performance.now(), reading: 0 },
 ): Promise<LetterResponse> {
+  const readings = given.map((r) => ({ ...r, lines: capWords(r.lines) }));
   if (trace) trace.readings = readings.map((r) => r.lines);
   const text = readings.map((r) => r.lines.join("\n")).join("\n");
   const teluguWords = words(text).filter(hasTelugu).length / readings.length;
@@ -72,13 +102,13 @@ export async function fromReadings(
   if (trace) trace.assembled = lines;
 
   at = mark();
-  const { en: drafted, meant } = await englishFor(lines, tidy.kind, trace).catch(() => ({ en: lines.map(() => ""), meant: new Map<string, string>() }));
+  const { en: drafted, meant } = await englishFor(lines, tidy.kind, trace).catch(unlessBusy({ en: lines.map(() => ""), meant: lines.map(() => new Map<string, string>()) }));
   const englishMs = mark() - at;
   if (trace) trace.english = drafted;
   at = mark();
   const [checked, titleEn] = await Promise.all([
-    checkLines(lines, drafted, trace).catch(() => lines.map(() => false)),
-    checkTitle(tidy.titleEn, lines).catch(() => null),
+    checkLines(lines, drafted, trace).catch(unlessBusy(lines.map(() => false))),
+    checkTitle(tidy.titleEn, lines).catch(unlessBusy(null)),
   ]);
   const out: LetterLine[] = lines.map((line, i) => ({
     ...lineReading(line, elder),
@@ -88,7 +118,13 @@ export async function fromReadings(
     const r = Math.round;
     trace.timingsMs = { reading: r(t.reading), tidy: r(tidyMs), english: r(englishMs), checks: r(mark() - at), total: r(mark() - t.start) };
   }
-  return { kind: tidy.kind, titleEn, lines: out, question: askWriter(lines, meant, tidy.kind, elder) };
+  // The question may name the meaning of a doubtful word only where that line's English passed its check.
+  const accepted = new Map<string, string>();
+  lines.forEach((_, i) => {
+    if (checked[i]) for (const [word, en] of meant[i]!) if (!accepted.has(word)) accepted.set(word, en);
+  });
+  const page: LetterResponse = { kind: tidy.kind, titleEn, lines: out, question: askWriter(lines, accepted, tidy.kind, elder) };
+  return readings.length === 1 ? { ...page, readOnce: true } : page;
 }
 
 // ---------------------------------------------------------------- the readings
@@ -110,7 +146,7 @@ export function pageLines(blocks: PageBlock[]): PageLines {
       continue;
     }
     for (const raw of plainText(block.text).split("\n")) {
-      const line = raw.replace(/\s+/g, " ").trim();
+      const line = oneScript(raw).replace(/\s+/g, " ").trim();
       if (!/[\p{L}\p{N}]/u.test(line)) continue;
       // The printed reading sometimes gives a heading twice, once alone and once at the top of the next block.
       if (lines.at(-1) === line) continue;
@@ -118,6 +154,21 @@ export function pageLines(blocks: PageBlock[]): PageLines {
     }
   }
   return { lines, pictures };
+}
+
+/** A stray Kannada letter inside a Telugu word ("బెల్లಂ") is its Telugu twin: the two scripts are laid out alike. */
+export function oneScript(text: string): string {
+  return text.replace(/[\u0C00-\u0CFF]+/gu, (word) =>
+    /[\u0C00-\u0C7F]/u.test(word) ? word.replace(/[\u0C80-\u0CF1]/gu, (ch) => String.fromCodePoint(ch.codePointAt(0)! - 0x80)) : word);
+}
+
+/** "Nee uttaram ninnane andindi" is the Telugu again in English letters, not its meaning. */
+export function echoesTelugu(te: string, en: string): boolean {
+  const heard = words(te).map(roughRoman);
+  const said = en.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  if (said.length < 2) return false;
+  const same = said.filter((w) => heard.some((h) => similar(w, h) >= 0.75));
+  return same.length / said.length >= 0.7;
 }
 
 /** Tables come back as HTML and headings as Markdown. Only the words are wanted. */
@@ -131,10 +182,17 @@ function plainText(text: string): string {
     .replace(/\*\*|__/g, "");
 }
 
+const IDENTITY_WORDS =
+  /(ఆధార్|aadhaa?r|government of india|భారత ప్రభుత్వం|election commission|ఎన్నికల సంఘం|voter id|ఓటర్ ?(ఐడి|గుర్తింపు)|passport|పాస్ ?‌?పోర్ట్|driving licen[cs]e|\bD\.?O\.?B\b|\b(date|year) of birth\b|\bpan ?card\b|permanent account number|income tax|ఆదాయపు ?పన్ను|పాన్ ?కార్డ|ration card|రేషన్ ?కార్డ|గుర్తింపు ?కార్డ|identity card|unique identification|enrol?ment no)/iu;
+/**
+ * "Date of birth" as a label: alone on its line, or followed by a colon, a slash or a date. A letter that says
+ * "on your birthday" (నీ పుట్టిన రోజు) or speaks of someone's date of birth in a sentence is not a form.
+ */
+const BIRTH_LABEL = /(పుట్టిన|జనన|జన్మ) ?తేద[ీి](\s*$|\s*[:/\-–]|\s*\d)/mu;
+
 /** A printed identity card, form or official paper. Tiffin does not read those. */
 export function looksLikeIdentity(text: string): boolean {
-  return /\b\d{4}\s?\d{4}\s?\d{4}\b/.test(text) || /\b[A-Z]{5}\d{4}[A-Z]\b/.test(text) ||
-    /(ఆధార్|aadhaa?r|government of india|భారత ప్రభుత్వం|election commission|ఎన్నికల సంఘం|voter id|passport|పాస్‌పోర్ట్|driving licen[cs]e|\bDOB\b)/iu.test(text);
+  return /\b\d{4}\s?\d{4}\s?\d{4}\b/.test(text) || /\b[A-Z]{5}\d{4}[A-Z]\b/.test(text) || IDENTITY_WORDS.test(text) || BIRTH_LABEL.test(text);
 }
 
 // ---------------------------------------------------------------- tidying
@@ -231,12 +289,16 @@ export function mergedReading(readings: string[][]): string {
     .join("\n");
 }
 
-/** Without the model, the page is shown as the first reading read it, every doubt still marked by the comparison. */
+/**
+ * The tidying also decides what kind of page this is, and so whether it is an official paper Tiffin must not show.
+ * Without it the page is never shown as read: the visitor is told to try again.
+ */
 async function tidyPage(readings: string[][], trace?: LetterTrace): Promise<Tidy> {
   try {
     return await askTidy(readings, trace);
-  } catch {
-    return { kind: "other", titleEn: null, lines: reflow(readings[0] ?? []) };
+  } catch (err) {
+    if (isBusy(err)) throw err;
+    throw new AppError("upstream", "Tiffin could not read this page just now. Please try again in a moment.");
   }
 }
 
@@ -262,14 +324,18 @@ async function askTidy(readings: string[][], trace?: LetterTrace): Promise<Tidy>
     timeoutMs,
   })).value;
   const stray = (v: z.infer<typeof TidyReply>) => v.lines.flatMap((l) => strayEnglish(l, readings));
-  let value = await ask("", 25_000);
+  // Without the tidying the page cannot be shown, so a reply that did not fit its form is asked for once more.
+  let value = await ask("", 25_000).catch((err: unknown) => {
+    if (err instanceof ChatFormatError) return ask("", 15_000);
+    throw err;
+  });
   const wrong = stray(value);
   if (wrong.length > 0) {
     // Seen on a real page: "Enough ఉప్పు". Asked once more; whatever is still English is shown as it was read.
     const again = await ask(
       `\n\n(Every word in "meant" and "lines" must be in Telugu script. The page has no English words such as ${[...new Set(wrong)].slice(0, 8).join(", ")}: write the Telugu word instead.)`,
       12_000,
-    ).catch(() => value);
+    ).catch(unlessBusy(value));
     if (stray(again).length < wrong.length) value = again;
   }
   if (trace) {
@@ -277,8 +343,8 @@ async function askTidy(readings: string[][], trace?: LetterTrace): Promise<Tidy>
       ...value.pairs.map((p) => `${p.pair} (${p.first_means} / ${p.second_means}) -> ${p.meant}`),
     ];
   }
-  const tidied = reflow(value.lines.map((l) => l.replace(/[{}|]/g, "")));
-  const lines = await proofread(tidied, trace).catch(() => tidied);
+  const tidied = capWords(reflow(value.lines.map((l) => l.replace(/[{}|]/g, ""))));
+  const lines = await proofread(tidied, trace).catch(unlessBusy(tidied));
   if (trace) trace.tidied = lines;
   const title = value.title_en.replace(/\s+/g, " ").trim().slice(0, 80);
   return { kind: value.kind, titleEn: title && !hasTelugu(title) ? title : null, lines };
@@ -490,8 +556,9 @@ export interface AssembledLine {
 
 /**
  * The tidied lines, each word marked unsure unless both readings support it. A line whose numbers do not match
- * a reading, that lost a word both readings saw, or that was mostly rewritten, is shown as it was read instead. A whole line that was read but left
- * out of the tidied page comes back as read.
+ * a reading, that lost a word or number both readings saw, that was mostly rewritten, or that no reading supports at
+ * all, is shown as it was read instead, or not at all when nothing was read there. A whole line that was read but
+ * left out of the tidied page comes back as read.
  */
 export function assemble(tidied: string[], readings: string[][], trace?: LetterTrace): AssembledLine[] {
   const flat = tidied.flatMap((line, li) => words(line).map((w) => ({ w, li })));
@@ -508,9 +575,13 @@ export function assemble(tidied: string[], readings: string[][], trace?: LetterT
     const idx = flat.flatMap((f, i) => (f.li === li ? [i] : []));
     const spans = alignments.map((a, r) => spanOf(idx, a, raw[r]!.map((w) => w.li)));
     const unsupported = idx.filter((i) => alignments.every((a) => !a.supported[i])).length;
-    const rewritten = idx.length >= 4 && unsupported / idx.length > 0.5;
+    // A line no reading supports anywhere was made up, however short.
+    const rewritten = unsupported === idx.length || (idx.length >= 4 && unsupported / idx.length > 0.5);
     // A word both readings saw, left out of the tidied line, would change it ("2 చెంచాల ఆవాలు" is not "2 ఆవాలు").
-    const dropped = spans.every((span, r) => span.some((k) => alignments[r]!.tidiedOf[k] === -1 && hasTelugu(rawText[r]![k]!)));
+    const dropped = spans.every((span, r) => span.some((k) => {
+      const w = rawText[r]![k]!;
+      return alignments[r]!.tidiedOf[k] === -1 && (hasTelugu(w) || NUMERIC.test(w));
+    }));
     const numbersAgree = spans.some((span, r) => sameNumbers(line, span.map((k) => rawText[r]![k]!).join(" ")));
     if (!rewritten && !dropped && numbersAgree && strayEnglish(line, readings).length === 0) {
       out.push({ line: { te: line, unsure: idx.map((i) => !alignments.every((a) => a.supported[i])) }, last: spans[0]?.at(-1) ?? -1 });
@@ -548,15 +619,17 @@ export function assemble(tidied: string[], readings: string[][], trace?: LetterT
 }
 
 /**
- * The reading's words that went to these tidied words, with the reading's unclaimed words between them and after
- * them to the end of that written line. `lineOf` gives the written line of each of the reading's words.
+ * The reading's words that went to these tidied words, with the reading's unclaimed words before, between and after
+ * them within the same written lines. `lineOf` gives the written line of each of the reading's words.
  */
 function spanOf(idx: number[], a: Alignment, lineOf: number[]): number[] {
   const hits = idx.map((i) => a.rawOf[i]!).filter((j) => j >= 0);
   if (hits.length === 0) return [];
   const own = new Set(idx);
   const span: number[] = [];
-  let j = Math.min(...hits);
+  const from = Math.min(...hits);
+  let j = from;
+  while (j > 0 && a.tidiedOf[j - 1] === -1 && lineOf[j - 1] === lineOf[from]) j--;
   const to = Math.max(...hits);
   for (; j <= to; j++) if (a.tidiedOf[j] === -1 || own.has(a.tidiedOf[j]!)) span.push(j);
   for (; j < lineOf.length && a.tidiedOf[j] === -1 && lineOf[j] === lineOf[to]; j++) span.push(j);
@@ -665,12 +738,12 @@ const DOUBT_MARK = /\s?\(\?\)/g;
 /**
  * English for every line, saying where it guesses. For each doubtful word the model names the English words that
  * translate it, and code puts "(?)" after them. A line where that cannot be done gets no English, so the meaning is
- * never more certain than the reading. `meant` is the likely English of each doubtful word.
+ * never more certain than the reading. `meant` is the likely English of each doubtful word, line by line.
  */
-async function englishFor(lines: AssembledLine[], kind: Kind, trace?: LetterTrace): Promise<{ en: string[]; meant: Map<string, string> }> {
+async function englishFor(lines: AssembledLine[], kind: Kind, trace?: LetterTrace): Promise<{ en: string[]; meant: Map<string, string>[] }> {
   const doubts = lines.map((l) => [...new Set(words(l.te).filter((_, k) => l.unsure[k]))]);
   const hard = doubts.flatMap((d, n) => d.map((w) => `line ${n + 1}: ${w}`));
-  const { value } = await chatJson({
+  const ask = (again: string) => chatJson({
     model: "sarvam-105b",
     messages: [
       { role: "system", content: ENGLISH_PROMPT },
@@ -678,7 +751,7 @@ async function englishFor(lines: AssembledLine[], kind: Kind, trace?: LetterTrac
       { role: "assistant", content: ENGLISH_EXAMPLE_REPLY },
       {
         role: "user",
-        content: `A handwritten ${kind === "none" ? "page" : kind}:\n${lines.map((l, n) => `${n + 1}. ${l.te}`).join("\n")}${hard.length ? `\n\nHard to read: ${hard.join("; ")}` : ""}`,
+        content: `A handwritten ${kind === "none" ? "page" : kind}:\n${lines.map((l, n) => `${n + 1}. ${l.te}`).join("\n")}${hard.length ? `\n\nHard to read: ${hard.join("; ")}` : ""}${again}`,
       },
     ],
     jsonSchema: ENGLISH_SCHEMA,
@@ -688,6 +761,10 @@ async function englishFor(lines: AssembledLine[], kind: Kind, trace?: LetterTrac
     temperature: 0,
     timeoutMs: 15_000,
   });
+  let { value } = await ask("");
+  // Once in testing a letter came back as Telugu in English letters. It is asked for once more, in so many words.
+  const echoes = value.lines.filter((l) => echoesTelugu(lines[l.n - 1]?.te ?? "", l.en)).length;
+  if (echoes >= 2 && echoes >= value.lines.length / 3) value = (await ask("\n\nTranslate the meaning into real English sentences. Do not spell the Telugu in English letters.")).value;
   // Now and then several words come back in one entry ("పెసలు, చల్లి" = "moong, sprinkle"); they are taken apart.
   const guesses = value.guesses.flatMap((g) => {
     const ws = g.word.split(/\s*,\s*/);
@@ -695,14 +772,17 @@ async function englishFor(lines: AssembledLine[], kind: Kind, trace?: LetterTrac
     return ws.length > 1 && ws.length === es.length ? ws.map((w, i) => ({ n: g.n, word: w, english: es[i]! })) : [g];
   });
   if (trace) trace.guesses = [...value.lines.map((l) => `${l.n}: ${l.en}`), ...guesses.map((g) => `${g.n} ${g.word} = ${g.english}`)];
-  const meant = new Map<string, string>();
+  const meant = lines.map(() => new Map<string, string>());
   const english = lines.map((_, n) => {
     let en = value.lines.find((r) => r.n === n + 1)?.en.replace(/\s+/g, " ").trim() ?? "";
     for (const doubt of doubts[n]!) {
       const guess = guesses.find((g) => g.n === n + 1 && letters(g.word) === letters(doubt))?.english.trim() ?? "";
       const at = guess ? en.toLowerCase().indexOf(guess.toLowerCase()) : -1;
-      if (at < 0) return "";
-      meant.set(letters(doubt), guess);
+      if (at < 0) {
+        meant[n]!.clear();
+        return "";
+      }
+      meant[n]!.set(letters(doubt), guess);
       const end = at + guess.length;
       en = `${en.slice(0, end)} (?)${en.slice(end)}`;
     }
@@ -717,7 +797,7 @@ const LINES_PER_CHECK = 8;
 /** The same comparison as checkMeaning, for many lines at once: numbers and names by code, then Prism in batches. */
 async function checkLines(lines: AssembledLine[], en: string[], trace?: LetterTrace): Promise<boolean[]> {
   const bare = (e: string) => e.replace(DOUBT_MARK, "").replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").trim();
-  const why = lines.map((l, i) => (!bare(en[i]!) ? "empty" : hasTelugu(en[i]!) ? "telugu" : codeReasons(l.te, bare(en[i]!)).join(",")));
+  const why = lines.map((l, i) => (!bare(en[i]!) ? "empty" : hasTelugu(en[i]!) || echoesTelugu(l.te, bare(en[i]!)) ? "telugu" : codeReasons(l.te, bare(en[i]!)).join(",")));
   const ok = why.map((w) => w === "");
   const batches: number[][] = [];
   ok.forEach((good, i) => {
@@ -736,10 +816,18 @@ async function checkLines(lines: AssembledLine[], en: string[], trace?: LetterTr
         questions[`l${n + 1}_changed`] = { type: "noul", instructions: `Does ${L} ENGLISH change anything from ${L} TELUGU, such as an ingredient, an amount, a person, a time, a place, or yes into no?` };
         questions[`l${n + 1}_missing`] = { type: "noul", instructions: `Does ${L} ENGLISH leave out any thing, amount or detail that ${L} TELUGU states?` };
       });
+      // A batch Prism could not answer in full is not sure: its lines get no English, the others keep theirs.
       const answers = await decide(
         `A handwritten Telugu page and its English, line by line. In the English, "(?)" follows a word that was hard to read; it is not a difference.\n${state}`,
         questions,
-      );
+      ).catch((err) => {
+        if (isBusy(err)) throw err;
+        return null;
+      });
+      if (!answers) {
+        for (const i of batch) [ok[i], why[i]] = [false, "unchecked"];
+        return;
+      }
       batch.forEach((i, n) => {
         const p = KEYS.map((q) => probability(answers, `l${n + 1}_${q}`));
         if (p.some((v) => v >= FLAG_AT)) ok[i] = false;
@@ -779,10 +867,10 @@ export function askWriter(lines: AssembledLine[], meant: Map<string, string>, ki
   const page = lines.map((l) => l.te).join(" ");
   const [te, en] = unclear
     ? kind === "recipe"
-      ? [`మీరు వంట కాగితంలో ${unclear.word} అని రాశారా?`, `did you write “${meant.get(letters(unclear.word))}” in the recipe?`]
+      ? [`ఈ రెసిపీలో మీరు ${unclear.word} అని రాశారా?`, `did you write “${meant.get(letters(unclear.word))}” in the recipe?`]
       : kind === "letter"
         ? [`మీరు ఉత్తరంలో ${unclear.word} అని రాశారా?`, `did you write “${meant.get(letters(unclear.word))}” in the letter?`]
-        : [`మీరు ఈ కాగితంలో ${unclear.word} అని రాశారా?`, `did you write “${meant.get(letters(unclear.word))}” on this page?`]
+        : [`ఈ కాగితం మీద మీరు ${unclear.word} అని రాశారా?`, `did you write “${meant.get(letters(unclear.word))}” on this page?`]
     : kind === "recipe"
       ? /నేర్ప/u.test(page)
         ? ["ఈ వంట మొదటిసారి ఎప్పుడు చేశారు?", "when did you first make this dish?"]

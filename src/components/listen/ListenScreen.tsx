@@ -48,6 +48,7 @@ export function ListenScreen() {
     return (
       <Scene theme="pea" figure={<Carrier className={styles.carrier} tiers={[{ key: "a", colour: "pink" }, { key: "b", colour: "aub" }]} />}>
         <h1 className="big">Before the call</h1>
+        <p className="mid">You need two devices: the call on speaker on one, and Tiffin open on the other.</p>
         <p className="mid">
           Tell the person you are calling that Tiffin will hear short parts of the call while you hold the button. Those clips are sent to Sarvam, a speech company, to be written down and translated, and Sarvam may keep them for some time.
         </p>
@@ -121,6 +122,7 @@ export function ListenScreen() {
           )}
         </div>
         {!busy ? (
+          <div className={styles.links}>
           <button
             type="button"
             className={`txt ${styles.off}`}
@@ -131,11 +133,12 @@ export function ListenScreen() {
           >
             Say something of your own
           </button>
-        ) : null}
-        {l.applied && !busy && !yours ? (
-          <button type="button" className={`txt ${styles.off}`} onClick={l.closeMic}>
-            Turn the microphone off
-          </button>
+          {l.micOpen ? (
+            <button type="button" className={`txt ${styles.off}`} onClick={l.closeMic}>
+              Turn the mic off
+            </button>
+          ) : null}
+          </div>
         ) : null}
       </Scene>
 
@@ -167,7 +170,7 @@ function Outcome({ outcome, capped, name, onRetry }: { outcome: HoldOutcome | nu
     return (
       <>
         <h1 className="big">Hold the lid while {name} talks.</h1>
-        <p className="mid">Put the call on speaker, next to this screen. Let go when {name} stops, and you get one question to ask back.</p>
+        <p className="mid">Put the call on speaker, next to this screen. Let go when {name} stops, and Tiffin looks for one question to ask back.</p>
       </>
     );
   switch (outcome.kind) {

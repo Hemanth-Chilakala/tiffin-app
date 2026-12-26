@@ -1,24 +1,82 @@
 const LONGEST = 2000;
 
+/** A decoded picture, drawn upright, and how to let it go. */
+export type Decoded = { source: CanvasImageSource; width: number; height: number; close: () => void };
+export type Decoder = (file: Blob) => Promise<Decoded>;
+
+export class PhotoError extends Error {
+  constructor(readonly heic: boolean) {
+    super("That picture could not be opened.");
+  }
+}
+
+/** Plain words for a photo that could not be opened. */
+export function photoProblem(error: PhotoError): string {
+  return error.heic
+    ? "This browser cannot open that photo, which the phone saved as HEIC. Take a screenshot of it and choose that instead."
+    : "That picture could not be opened. Try a photo in JPEG or PNG.";
+}
+
+const fromBitmap: Decoder = async (file) => {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+};
+
+/**
+ * Through an <img>: Safari opens HEIC photos this way when createImageBitmap refuses them. Modern browsers turn an
+ * image upright by itself, and draw it that way.
+ */
+const fromImage: Decoder = (file) =>
+  new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      if (!img.naturalWidth || !img.naturalHeight) {
+        URL.revokeObjectURL(url);
+        return reject(new Error("empty picture"));
+      }
+      resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("not a picture this browser can open"));
+    };
+    img.src = url;
+  });
+
+const isHeic = (file: Blob) => /hei[cf]/i.test(file.type) || (file instanceof File && /\.hei[cf]$/i.test(file.name));
+
+/** Tries each way of opening the picture in turn. Throws a PhotoError when none works. */
+export async function decodePhoto(file: Blob, decoders: Decoder[] = [fromBitmap, fromImage]): Promise<Decoded> {
+  for (const decode of decoders) {
+    try {
+      return await decode(file);
+    } catch {
+      // Try the next way.
+    }
+  }
+  throw new PhotoError(isHeic(file));
+}
+
 /**
  * Makes a photo small and upright before it leaves the phone. Redrawing it also drops everything a phone
  * tucks inside a picture, such as where it was taken.
  */
 export async function preparePhoto(file: Blob): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const picture = await decodePhoto(file);
   try {
-    const scale = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, LONGEST / Math.max(picture.width, picture.height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.width = Math.max(1, Math.round(picture.width * scale));
+    canvas.height = Math.max(1, Math.round(picture.height * scale));
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("no canvas");
+    if (!context) throw new PhotoError(false);
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no picture"))), "image/jpeg", 0.92));
+    context.drawImage(picture.source, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new PhotoError(false))), "image/jpeg", 0.92));
   } finally {
-    bitmap.close();
+    picture.close();
   }
 }
 

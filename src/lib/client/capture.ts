@@ -75,9 +75,40 @@ export function stopStream(stream: MediaStream | null): void {
   stream?.getTracks().forEach((t) => t.stop());
 }
 
-function pickMimeType(): string | undefined {
-  const options = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm"];
-  return options.find((t) => MediaRecorder.isTypeSupported(t));
+/**
+ * Chrome and Firefox record Opus in WebM. iPhone Safari records AAC in fragmented MP4 and reports "audio/mp4";
+ * newer Safari also claims WebM, but its MP4 path is the one every iPhone has, so Safari is asked for MP4 first.
+ */
+export function pickMimeType(isSupported: (type: string) => boolean, safari: boolean): string | undefined {
+  const mp4 = ["audio/mp4", "audio/mp4;codecs=mp4a.40.2"];
+  const options = safari
+    ? [...mp4, "audio/webm;codecs=opus", "audio/webm"]
+    : ["audio/webm;codecs=opus", ...mp4, "audio/ogg;codecs=opus", "audio/webm"];
+  return options.find((t) => {
+    try {
+      return isSupported(t);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Safari's engine: every browser on iPhone and iPad (they all use it), and Safari on a Mac, but not desktop Chrome or Edge. */
+export function isSafariEngine(ua: string, touchPoints: number): boolean {
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return true;
+  return /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Android/.test(ua);
+}
+
+function isSafari(): boolean {
+  return typeof navigator !== "undefined" && isSafariEngine(navigator.userAgent, navigator.maxTouchPoints ?? 0);
+}
+
+/**
+ * The type a finished clip is labelled with. Some Safari versions leave `mimeType` empty, so the pieces' own type,
+ * then the type asked for, come before a guess. The server reads the bytes anyway; this only names the file.
+ */
+export function clipType(recorderType: string, firstChunkType: string | undefined, asked: string | undefined): string {
+  return recorderType || firstChunkType || asked || "audio/webm";
 }
 
 /** One clip from an open stream, with a live level so silence can be caught before anything is sent. */
@@ -91,8 +122,11 @@ export class ClipRecorder {
   private startedAt = 0;
   private sampler: number | null = null;
 
+  private asked: string | undefined;
+
   constructor(stream: MediaStream) {
-    const mimeType = pickMimeType();
+    const mimeType = pickMimeType((t) => MediaRecorder.isTypeSupported(t), isSafari());
+    this.asked = mimeType;
     this.recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     this.recorder.ondataavailable = (e) => {
       if (e.data.size > 0) this.chunks.push(e.data);
@@ -145,7 +179,7 @@ export class ClipRecorder {
     const durationMs = this.elapsedMs();
     this.stopSampling();
     return new Promise((resolve) => {
-      const finish = () => resolve({ blob: new Blob(this.chunks, { type: this.recorder.mimeType || "audio/webm" }), durationMs });
+      const finish = () => resolve({ blob: new Blob(this.chunks, { type: clipType(this.recorder.mimeType, this.chunks[0]?.type, this.asked) }), durationMs });
       if (this.recorder.state === "inactive") return finish();
       this.recorder.onstop = finish;
       this.recorder.stop();
@@ -157,10 +191,35 @@ export class ClipRecorder {
     this.sampler = null;
   }
 
+  /** Safe to call more than once. */
   dispose(): void {
     this.stopSampling();
-    if (this.recorder.state !== "inactive") this.recorder.stop();
-    void this.context?.close();
+    try {
+      if (this.recorder.state !== "inactive") this.recorder.stop();
+    } catch {
+      // Already stopping.
+    }
+    const context = this.context;
+    this.context = null;
+    this.analyser = null;
+    if (context && context.state !== "closed") void context.close().catch(() => {});
+  }
+}
+
+/**
+ * Starts one clip on an open stream. If the browser cannot record (MediaRecorder missing a format, or start throwing),
+ * the stream is stopped too, so a failure never leaves the microphone on, and a MicError is thrown.
+ */
+export function startClip(stream: MediaStream): ClipRecorder {
+  let rec: ClipRecorder | null = null;
+  try {
+    rec = new ClipRecorder(stream);
+    rec.start();
+    return rec;
+  } catch {
+    rec?.dispose();
+    stopStream(stream);
+    throw new MicError("unsupported", "Recording could not start in this browser.");
   }
 }
 

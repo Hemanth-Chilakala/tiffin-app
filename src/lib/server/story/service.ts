@@ -1,6 +1,7 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { z } from "zod";
 import type { CreateStoryResponse, Story } from "../../contracts";
+import { hasVideo, withoutTags } from "../audio-info";
 import { AppError } from "../errors";
 import { checkAudio, readBody } from "../http";
 import { enqueueStory } from "./queue";
@@ -15,6 +16,9 @@ export const STORY_MAX_MS = 3 * 60 * 1000;
 export const audioFile = (r: StoryRecord): string => r.audio?.file ?? "audio";
 
 const BEFORE_APPROVAL: Story["status"][] = ["awaiting_audio", "awaiting_approval"];
+
+/** SHA-256 of public/demo/story.mp3, the made-up sample voice note. A test keeps it in step with the file. */
+export const SAMPLE_SHA256 = "dee2ab2b18b14a5c8ed49723f8a3713e04c4065cb8036b835eee885d968199e4";
 
 export async function createStory(elder: Story["elder"]): Promise<z.infer<typeof CreateStoryResponse>> {
   const ownerToken = newToken();
@@ -62,12 +66,16 @@ export async function readStory(id: string, token: string | null): Promise<Story
   return toPublic(record);
 }
 
-export async function putAudio(id: string, token: string | null, bytes: Uint8Array): Promise<void> {
-  const { record } = await authorise(id, token, ["owner", "record"]);
+export async function putAudio(id: string, token: string | null, upload: Uint8Array): Promise<void> {
+  const { record, role } = await authorise(id, token, ["owner", "record"]);
   if (!BEFORE_APPROVAL.includes(record.status)) throw new AppError("conflict", "This story has already been approved.");
-  const { info } = checkAudio(bytes, STORY_MAX_BYTES, STORY_MAX_MS);
+  const { info } = checkAudio(upload, STORY_MAX_BYTES, STORY_MAX_MS);
   // The duration decides the reservation for transcription, so a file that hides it is refused.
   if (info.durationMs === null) throw new AppError("bad_request", "Tiffin could not read how long this recording is.");
+  // Relatives may be given this file, so it must hold only the voice.
+  if (hasVideo(upload)) throw new AppError("bad_request", "This file has video in it. Please send the voice note on its own, as sound only.");
+  const sample = createHash("sha256").update(upload).digest("hex") === SAMPLE_SHA256;
+  const bytes = withoutTags(upload);
   const store = getStore();
   const name = `audio-${randomBytes(8).toString("hex")}`;
   await store.putFile(id, name, { bytes, mime: info.mime });
@@ -76,7 +84,9 @@ export async function putAudio(id: string, token: string | null, bytes: Uint8Arr
     replaced = null;
     if (!BEFORE_APPROVAL.includes(r.status)) return r;
     replaced = r.audio ? audioFile(r) : null;
-    return { ...r, status: "awaiting_approval", audio: { mime: info.mime, bytes: bytes.byteLength, durationMs: info.durationMs!, file: name } };
+    const audio: NonNullable<StoryRecord["audio"]> = { mime: info.mime, bytes: bytes.byteLength, durationMs: info.durationMs!, file: name, by: role };
+    if (sample) audio.sample = true;
+    return { ...r, status: "awaiting_approval", audio };
   });
   if (!updated) {
     await store.remove(id);
@@ -100,16 +110,31 @@ export async function getAudio(id: string, token: string | null): Promise<Blob> 
 /**
  * Processing starts only here. Approving twice is harmless, and only the approval that starts processing decides
  * whether relatives may be given a link: `family` must be exactly true, anything else keeps the story for the owner.
+ * Only the link that uploaded the recording can send it, and only the recording it saw: the owner can never send,
+ * or open to the family, what the elder recorded but has not sent. A recording from before uploads were marked can
+ * still be sent, but never to the family.
  */
 export async function approve(id: string, token: string | null, family = false): Promise<void> {
-  await authorise(id, token, ["owner", "record"]);
+  const { record, role } = await authorise(id, token, ["owner", "record"]);
+  const seen = record.audio ? audioFile(record) : null;
   let changed = false;
+  let refused: string | null = null;
   const updated = await getStore().update(id, (r) => {
-    changed = r.status === "awaiting_approval";
-    return changed ? { ...r, status: "queued", family: family === true ? "off" : "not_allowed", familyHash: null } : r;
+    changed = false;
+    refused = null;
+    if (r.status !== "awaiting_approval" || !r.audio) return r;
+    const by = r.audio.by;
+    if (audioFile(r) !== seen) refused = "The recording has just changed. Please listen to it again before sending it.";
+    else if (by !== undefined && by !== role) {
+      refused = role === "owner" ? "Only the person who recorded this can send it, from their own link." : "This recording was added from the other link, so it can be sent only from there.";
+    }
+    if (refused) return r;
+    changed = true;
+    return { ...r, status: "queued", family: family === true && by === role ? "off" : "not_allowed", familyHash: null };
   });
   if (!updated) throw new AppError("not_found", "This story no longer exists.");
   if (updated.status === "awaiting_audio") throw new AppError("conflict", "There is no recording to approve yet.");
+  if (refused) throw new AppError("conflict", refused);
   if (!changed) return;
   try {
     await enqueueStory(id);

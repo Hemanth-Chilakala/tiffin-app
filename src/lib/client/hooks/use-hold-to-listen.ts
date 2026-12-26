@@ -10,6 +10,7 @@ import {
   MicError,
   openMic,
   SILENCE_PEAK,
+  startClip,
   stopStream,
   type AppliedAudio,
   type ProcessingMode,
@@ -18,11 +19,16 @@ import { holdReducer, initialHold, LISTEN_LIMIT_MS, LISTEN_WARN_MS, MIN_TURN_MS,
 import { useFrame } from "../frame-loop";
 import { saveElder as rememberElder, savedElder, type Elder } from "../saved-elder";
 import type { TurnLog } from "../test-log";
-
+import { forgetTold, rememberTold, tabStore, wasTold } from "../told";
+import { silenceAll, Turns } from "../turns";
 
 const MODE_KEY = "tiffin.listen.mode";
 const LOG_KEY = "tiffin.listen.log";
-const TOLD_KEY = "tiffin.listen.told";
+/**
+ * The microphone stays open between holds while the page is in front, because opening it again at the next press
+ * would lose her first words. After this long without a hold the call is probably over, so it is released.
+ */
+export const LISTEN_IDLE_MS = 120_000;
 
 export const MODE_NAMES: Record<ProcessingMode, string> = {
   default: "Browser default",
@@ -50,6 +56,8 @@ export function useHoldToListen(options: Options = {}) {
   const [turns, setTurns] = useState<TurnLog[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [told, setTold] = useState(false);
+  /** True while the microphone is open, between holds too. Show "Turn off the microphone" whenever it is. */
+  const [micOpen, setMicOpen] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -65,15 +73,19 @@ export function useHoldToListen(options: Options = {}) {
   const onResultRef = useRef(options.onResult);
   onResultRef.current = options.onResult;
   const turnCount = useRef(0);
-  /** Grows when the microphone is closed or the person changes, so late permission or a late answer is dropped. */
+  /** Grows when the microphone is closed or the person changes, so late permission or a clip being finished is dropped. */
   const callRef = useRef(0);
+  /** One per request; a new person or leaving the page cancels it, so a late answer never lands in a newer turn. */
+  const sends = useRef(new Turns());
+  const abortRef = useRef<AbortController | null>(null);
+  const idleRef = useRef<number | null>(null);
 
   useEffect(() => {
     try {
       setElder(savedElder());
       const savedMode = localStorage.getItem(MODE_KEY);
       if (savedMode === "default" || savedMode === "off") setMode(savedMode);
-      setTold(sessionStorage.getItem(TOLD_KEY) === "yes");
+      setTold(wasTold(tabStore(), savedElder(), Date.now()));
       const isTest = new URLSearchParams(window.location.search).get("test") === "1";
       setTestMode(isTest);
       if (isTest) {
@@ -91,15 +103,31 @@ export function useHoldToListen(options: Options = {}) {
     if (testMode && loaded) sessionStorage.setItem(LOG_KEY, JSON.stringify(turns));
   }, [turns, testMode, loaded]);
 
+  const clearIdle = () => {
+    if (idleRef.current !== null) window.clearTimeout(idleRef.current);
+    idleRef.current = null;
+  };
+
+  /** Releases the microphone now. A request already sent still gets its answer; a clip being finished is dropped. */
   const closeMic = useCallback(() => {
     callRef.current++;
     holdingRef.current = false;
+    clearIdle();
     recRef.current?.dispose();
     recRef.current = null;
     stopStream(streamRef.current);
     streamRef.current = null;
     setApplied(null);
+    setMicOpen(false);
     dispatch({ type: "turn_off" });
+  }, []);
+  const closeMicRef = useRef(closeMic);
+  closeMicRef.current = closeMic;
+
+  /** Starts the idle clock after a turn; a new hold stops it. */
+  const armIdle = useCallback(() => {
+    clearIdle();
+    if (streamRef.current) idleRef.current = window.setTimeout(() => closeMicRef.current(), LISTEN_IDLE_MS);
   }, []);
 
   const logTurn = useCallback((pending: Pending, outcome: HoldOutcome, shownMs: number | null) => {
@@ -129,7 +157,8 @@ export function useHoldToListen(options: Options = {}) {
   useEffect(() => {
     const pending = pendingRef.current;
     const outcome = state.outcome;
-    if (!pending || state.phase !== "ready" || !outcome) return;
+    // "off" too: the answer to a clip sent just before the microphone was released.
+    if (!pending || (state.phase !== "ready" && state.phase !== "off") || !outcome) return;
     pendingRef.current = null;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -147,18 +176,20 @@ export function useHoldToListen(options: Options = {}) {
     onResultRef.current?.();
   }, [state.phase, state.outcome, testMode, logTurn]);
 
-  // Release the microphone whenever the page is hidden: no listening in the background.
+  // Release the microphone whenever the page is hidden, even while a clip is on its way: no listening in the background.
+  // The answer to a clip already sent still comes back and is shown.
   useEffect(() => {
     const onHide = () => {
-      if (document.visibilityState === "hidden" && stateRef.current.phase !== "sending") {
-        holdingRef.current = false;
-        closeMic();
-      }
+      if (document.visibilityState === "hidden") closeMic();
     };
     document.addEventListener("visibilitychange", onHide);
+    const all = sends.current;
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       callRef.current++;
+      all.cancel();
+      abortRef.current?.abort();
+      clearIdle();
       recRef.current?.dispose();
       stopStream(streamRef.current);
     };
@@ -167,27 +198,40 @@ export function useHoldToListen(options: Options = {}) {
   const sendClip = useCallback(
     async (blob: Blob) => {
       if (!elder) return;
+      const mine = sends.current.claim();
+      abortRef.current?.abort();
+      const abort = new AbortController();
+      abortRef.current = abort;
       try {
-        const response: ListenResponse = await listen({ audio: blob, elder, recent: recentRef.current, asked: askedRef.current });
-        dispatch({ type: "reply", response });
+        const response: ListenResponse = await listen({ audio: blob, elder, recent: recentRef.current, asked: askedRef.current, signal: abort.signal });
+        if (!sends.current.isCurrent(mine)) return;
+        dispatch({ type: "reply", response, micOpen: streamRef.current !== null });
       } catch (error) {
+        if (!sends.current.isCurrent(mine)) return;
         const f = describeFailure(error);
-        dispatch({ type: "fail", message: f.message, retryable: f.retryable });
+        dispatch({ type: "fail", message: f.message, retryable: f.retryable, micOpen: streamRef.current !== null });
+      } finally {
+        if (abortRef.current === abort) abortRef.current = null;
+        if (sends.current.isCurrent(mine)) armIdle();
       }
     },
-    [elder],
+    [elder, armIdle],
   );
 
   const startRecording = useCallback(() => {
     const stream = streamRef.current;
     if (!stream) return;
+    clearIdle();
+    silenceAll();
     try {
-      const rec = new ClipRecorder(stream);
-      recRef.current = rec;
-      rec.start();
+      recRef.current = startClip(stream);
       setElapsed(0);
       dispatch({ type: "press" });
     } catch {
+      // startClip has already stopped the stream: nothing is left listening behind the message.
+      streamRef.current = null;
+      setApplied(null);
+      setMicOpen(false);
       dispatch({ type: "mic_error", message: "Recording could not start in this browser." });
     }
   }, []);
@@ -206,14 +250,18 @@ export function useHoldToListen(options: Options = {}) {
       const peak = rec.peak();
       rec.dispose();
       if (recRef.current === rec) recRef.current = null;
-      if (callRef.current !== mine) return;
+      // The microphone was turned off or the page hidden while the clip was finishing: it goes nowhere.
+      if (callRef.current !== mine) return dispatch({ type: "dropped" });
       pendingRef.current = { releasedAt, clipMs: durationMs, peak, settings: describeSettings(applied), mode };
-      if (durationMs < MIN_TURN_MS) return dispatch({ type: "discard", reason: "too_short" });
-      if (peak !== null && peak < SILENCE_PEAK) return dispatch({ type: "discard", reason: "no_speech" });
+      const discard = durationMs < MIN_TURN_MS ? "too_short" : peak !== null && peak < SILENCE_PEAK ? "no_speech" : null;
+      if (discard) {
+        dispatch({ type: "discard", reason: discard, micOpen: streamRef.current !== null });
+        return armIdle();
+      }
       lastClipRef.current = blob;
       await sendClip(blob);
     },
-    [applied, mode, sendClip],
+    [applied, mode, sendClip, armIdle],
   );
 
   const press = useCallback(async () => {
@@ -228,18 +276,19 @@ export function useHoldToListen(options: Options = {}) {
       if (callRef.current !== mine) return stopStream(stream);
       streamRef.current = stream;
       setApplied(appliedSettings(stream));
-      stream.getAudioTracks()[0]?.addEventListener("ended", closeMic);
+      setMicOpen(true);
+      stream.getAudioTracks()[0]?.addEventListener("ended", () => streamRef.current === stream && closeMic());
       dispatch({ type: "mic_ready" });
       // Permission was already given and the button is still held: start at once.
       if (holdingRef.current) {
         stateRef.current = { ...stateRef.current, phase: "ready" };
         startRecording();
-      }
+      } else armIdle();
     } catch (error) {
       if (error instanceof MicError && error.kind === "denied") dispatch({ type: "mic_denied" });
       else dispatch({ type: "mic_error", message: error instanceof Error ? error.message : "The microphone could not start." });
     }
-  }, [closeMic, mode, startRecording]);
+  }, [closeMic, mode, startRecording, armIdle]);
 
   // While recording: the timer, the time limit and the loudness, on the page's one animation frame.
   const recording = state.phase === "recording";
@@ -255,9 +304,12 @@ export function useHoldToListen(options: Options = {}) {
     if (ms >= LISTEN_LIMIT_MS) void release(true);
   }, recording);
 
+  /** Sends the last clip again. Works after the microphone was turned off too; the answer is shown either way. */
   const retry = () => {
     const blob = lastClipRef.current;
-    if (!blob) return;
+    const s = stateRef.current;
+    if (!blob || !(s.phase === "ready" || s.phase === "off") || s.outcome?.kind !== "failed" || !s.outcome.retryable) return;
+    stateRef.current = { ...s, phase: "sending" };
     pendingRef.current = { releasedAt: performance.now(), clipMs: 0, peak: null, settings: describeSettings(applied), mode };
     dispatch({ type: "retry" });
     void sendClip(blob);
@@ -274,8 +326,11 @@ export function useHoldToListen(options: Options = {}) {
   };
 
   const saveElder = (next: Elder) => {
-    if (elder && elder.te !== next.te) {
+    const changed = elder !== null && (elder.te !== next.te || elder.roman !== next.roman);
+    if (changed) {
       closeMic();
+      sends.current.cancel();
+      abortRef.current?.abort();
       recentRef.current = [];
       askedRef.current = [];
       lastClipRef.current = null;
@@ -287,6 +342,8 @@ export function useHoldToListen(options: Options = {}) {
     setElder(next);
     setEditingElder(false);
     rememberElder(next);
+    // Told before the person was named: it was about this person, in this call.
+    if (!changed && told) rememberTold(tabStore(), next, Date.now());
   };
 
   const mark = (n: number, key: "meaning" | "question", value: TurnLog["meaning"] | TurnLog["question"]) =>
@@ -305,12 +362,10 @@ export function useHoldToListen(options: Options = {}) {
     told,
     confirmTold: () => {
       setTold(true);
-      try {
-        sessionStorage.setItem(TOLD_KEY, "yes");
-      } catch {
-        // Not remembered; asked again next visit.
-      }
+      if (elder) rememberTold(tabStore(), elder, Date.now());
+      else forgetTold(tabStore());
     },
+    micOpen,
     mode,
     changeMode,
     applied,

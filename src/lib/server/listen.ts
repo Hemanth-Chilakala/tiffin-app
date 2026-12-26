@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
 import { checkMeaning } from "./checks/meaning";
 import {
-  aboutThem, isKind, judgeCandidates, openQuestion, pickPlainer, pickQuestion, rejectionNotes, type Candidate, type CandidateVerdict, type Elder,
+  aboutThem, isKind, judgeCandidates, kindly, moreQuestion, ownRelative, pickPlainer, pickQuestion, rejectionNotes, type Candidate, type CandidateVerdict, type Elder,
 } from "./checks/question";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "./roman";
 import { chatJson, transcribeClip } from "./sarvam";
@@ -34,14 +34,14 @@ The grandchild calls this elder ${name}, written ${elder.te}. Refer to the elder
 
 Reply in JSON with these keys:
 - q1_te, q2_te, q3_te: three different questions the grandchild could ask ${name} next, in natural spoken Telugu script.
-- q1_en, q2_en, q3_en: the English meaning of each question.
+- q1_en, q2_en, q3_en: the English meaning of each question. What ${name} did is "you did", never "they". One respected person is "he" or "she". A dish keeps its Telugu name (junnu, atukulu).
 - q1_roman, q2_roman, q3_roman: each question in easy English letters, as it is pronounced.
 - q1_detail, q2_detail, q3_detail: the words from what ${name} just said that each question follows up on, copied exactly in Telugu script.
 
 Rules for every question:
 - Ask about one concrete detail ${name} just mentioned and left open: why it was so, who else was there, how they knew or managed, what it looked like, where, when. "Why" is often the best question. Never ask what they have already told you.
 - Three to six words. Simple everyday Telugu, the way a grandchild speaks. Name the thing you ask about: "ఆ పులిహోర ఎలా ఉండేది?", never just "ఎలా ఉండేది?".
-- Correct spoken grammar. Use one question word with a plain verb: "ఎలా ఉండేది?", "ఏం చేశారు?", "ఎక్కడ జరిగింది?". For a yes or no question use no question word: "నచ్చిందా?", "గుర్తుందా?". Never mix the two, as in "ఎలా ఉందా?". "What" is ఏం or ఏమి ("ఏం వేసుకుని వెళ్ళేవారు?"); use ఏ only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది and చేసేవారు, not ఉంది. Always say what was done ("ఆ పులిహోర ఎక్కడ చేసేవారు?"), and never put ఆ before a person's name.
+- Correct spoken grammar. Use one question word with a plain verb: "ఎలా ఉండేది?", "ఏం చేశారు?", "ఎక్కడ జరిగింది?". For a yes or no question use no question word: "నచ్చిందా?", "గుర్తుందా?". Never mix the two, as in "ఎలా ఉందా?". "What" is ఏం or ఏమి ("ఏం వేసుకుని వెళ్ళేవారు?"); use ఏ only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది and చేసేవారు, not ఉంది; for anything still there or going on now use ఉంది or ఉంటుంది ("ఆ చెరువు ఎలా ఉంటుంది?"). Always say what was done ("ఆ పులిహోర ఎక్కడ చేసేవారు?"), and never put ఆ before a person's name.
 - Respectful: మీరు, మీ, మీకు and respectful verb forms such as -ారా and -ండి. Never నువ్వు, నీ, నీకు or informal verb endings.
 - The grandchild was not there: say మీరు or name the people, never "we" (మనం, ముగ్గురం, -ాళ్ళం).
 - To address ${name}, use exactly ${elder.te}, or do not address them at all. Never any other word for them.
@@ -55,9 +55,10 @@ export type ListenCandidate = Candidate & { roman: string };
 
 const MEANING_PROMPT = `You translate one thing a Telugu elder just said on the phone into English, for a grandchild who understands only a little Telugu.
 - Faithful and complete, in natural everyday English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing and leave nothing out.
-- Telugu often leaves out who did it; the verb ending says so. -ాను, -ేదాన్ని and -ేవాడిని are "I". -ాం and -ేవాళ్ళం are "we". -ారు and -ేవారు are "he", "she" or "they" with respect, or "you". -ాడు is "he". -ింది and -ేది are "she" or "it". Never turn he, she or they into I.
+- Telugu often leaves out who did it; the verb ending says so. -ాను, -ేదాన్ని and -ేవాడిని are "I". -ాం and -ేవాళ్ళం are "we". -ారు and -ేవారు are "he", "she" or "they" with respect, or "you". -ాడు is "he". -ింది and -ేది are "she" or "it". Never turn he, she or they into I. -తున్నాను is going on now: "I am" or "I have been", never "I was". ఈ మధ్య means "lately": ఈ మధ్య రోజూ నడుస్తున్నాను is "Lately I have been walking every day".
 - మీ తాతయ్య and మీ మావయ్య are "your grandfather" and "your uncle"; మా నాన్న is "my father".
 - కన్నా, నాన్నా, బంగారం or బుజ్జీ said to the grandchild is only "dear". బంగారం is gold only when it is bought, sold or worn.
+- A dish, sweet or custom with no exact English word keeps its Telugu name in English letters: జున్ను is junnu, not cheese; ముగ్గు is muggu.
 - లేరు about a person can mean they have passed away.
 - It comes from speech recognition: if a word makes no sense, translate what was most likely said. Write in English letters only.`;
 const MEANING_SCHEMA = { type: "object", additionalProperties: false, required: ["english"], properties: { english: { type: "string" } } };
@@ -103,9 +104,11 @@ export async function askLanguage(
     timeoutMs,
   });
   const candidates = Array.from({ length: CANDIDATES }, (_, i) => ({
-    ...addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder),
-    // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
-    en: restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder),
+    ...ownRelative({
+      ...addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder),
+      // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
+      en: restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder),
+    }, heardTe),
     detail: (value[`q${i + 1}_detail`] ?? "").trim(),
   })).filter((c) => c.te && c.en && !asked.some((q) => sameQuestion(q, c.te)) && isKind(c.te, heardTe));
   return { candidates };
@@ -160,8 +163,10 @@ export async function respond(
     }
   };
 
+  const care = kindly(heardTe, elder);
+  const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
   // In a rush Sarvam may refuse one of the two. The turn is still worth having with the other.
-  const [meant, wondered] = await timed("language", Promise.allSettled([askMeaning(heardTe, recent), askLanguage(heardTe, elder, recent, asked)]));
+  const [meant, wondered] = await timed("language", Promise.allSettled([askMeaning(heardTe, recent), caring?.only ? { candidates: [] } : askLanguage(heardTe, elder, recent, asked)]));
   if (meant.status === "rejected" && wondered.status === "rejected") throw meant.reason;
   const heardEn = meant.status === "fulfilled" ? meant.value : "";
   const first = wondered.status === "fulfilled" ? wondered.value : { candidates: [] };
@@ -192,8 +197,10 @@ export async function respond(
     const pick = chosen as ListenCandidate;
     const { roman } = await timed("checks", chooseRoman(pick.te, elder, pick.roman, () => transliterateOrNull(pick.te, ROMAN_TIMEOUT_MS)));
     question = { te: pick.te, roman, en: pick.en };
+  } else if (caring) {
+    question = caring.question;
   } else if (words(heardTe).length >= OPEN_QUESTION_FROM_WORDS && !heardTe.trim().endsWith("?")) {
-    const open = [aboutThem(heardTe, elder), openQuestion(elder, recent.length), openQuestion(elder, recent.length + 1), openQuestion(elder, recent.length + 2)]
+    const open = [aboutThem(heardTe, elder), ...[0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n))]
       .filter((q) => q !== null && isKind(q.te, heardTe)) as NonNullable<ReturnType<typeof aboutThem>>[];
     question = open.find((q) => !asked.some((a) => sameQuestion(a, q.te))) ?? open.at(-1)!;
   }

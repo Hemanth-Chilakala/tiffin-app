@@ -1,13 +1,18 @@
 import type { Support } from "../../contracts";
-import { decide, probability, type PrismQuestion } from "../sarvam";
+import { decide, IncompleteAnswers, probability, type PrismQuestion } from "../sarvam";
 import { englishNumbers, missingNumbers, teluguNumbers } from "../text/numbers";
 import { roughRoman, similar, skeleton, words } from "../text/telugu";
 
 type Reason = Support["reasons"][number];
 
+/** In speech the verb often joins the count of years: రెండేళ్లయింది = రెండేళ్లు అయింది. */
+export function spokenNumbers(te: string): number[] {
+  return teluguNumbers(te.replace(/(ేళ్[ళల])(?:య్)?యింది/gu, "$1ు అయింది"));
+}
+
 /** Every number in one text must be in the other. */
 export function numbersMatch(te: string, en: string): boolean {
-  const t = teluguNumbers(te);
+  const t = spokenNumbers(te);
   const e = englishNumbers(en);
   return missingNumbers(t, e, en).length === 0 && missingNumbers(e, t, te).length === 0;
 }
@@ -74,7 +79,14 @@ export function codeReasons(te: string, en: string, knownNames: string[] = []): 
  */
 export async function checkMeaning(te: string, en: string, knownNames: string[] = []): Promise<Support> {
   const reasons = codeReasons(te, en, knownNames);
-  const answers = await decide(`TELUGU (what the elder said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
+  let answers;
+  try {
+    answers = await decide(`TELUGU (what the elder said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
+  } catch (err) {
+    // Only part of the check came back. The meaning is still worth showing, as one to compare with their voice.
+    if (!(err instanceof IncompleteAnswers)) throw err;
+    return { status: "listen", reasons: [...reasons, "changed"] };
+  }
   for (const key of ["added", "changed", "missing"] as const) {
     if (probability(answers, key) >= FLAG_AT) reasons.push(key);
   }

@@ -1,14 +1,19 @@
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { inspectAudio } from "../../src/lib/server/audio-info";
+import { hasVideo, inspectAudio, withoutTags } from "../../src/lib/server/audio-info";
+import { chatPace } from "../../src/lib/server/sarvam/chat-pace";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
-import { authorise, createStory, deleteStory, getAudio, putAudio, readStory } from "../../src/lib/server/story/service";
+import { approve, authorise, createStory, deleteStory, getAudio, putAudio, readStory, SAMPLE_SHA256 } from "../../src/lib/server/story/service";
 import { getStore, setStore } from "../../src/lib/server/story/store";
+import { LocalStoryStore } from "../../src/lib/server/story/store-local";
 import { runStory } from "../../src/lib/server/story/worker";
 import { fakeSarvam, silentWav } from "./fake-sarvam";
 import { useTempData } from "./helpers";
+
+vi.mock("../../src/lib/server/story/queue", () => ({ enqueueStory: vi.fn(async () => {}) }));
 
 const elder = { te: "అమ్మమ్మ", roman: "Ammamma" };
 
@@ -158,6 +163,22 @@ describe("private story flow", () => {
     expect(fake.count("POST /speech-to-text/job/v1/job-1/start")).toBe(1);
   });
 
+  it.each(["/speech-to-text/job/v1", "/v2/chat/completions"])("waits its turn when Sarvam is too busy for %s, and finishes later", async (busyPath) => {
+    const fake = fakeSarvam();
+    let busy = true;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      busy && String(input).endsWith(busyPath) ? new Response("{}", { status: 429, headers: { "retry-after": "600" } }) : fake.fetch(input, init));
+    const s = await queuedStory();
+    expect(await runStory(s.storyId, 60_000)).toBe("pending");
+    expect((await readStory(s.storyId, s.ownerToken)).status).not.toBe("failed");
+    busy = false;
+    chatPace.reset();
+    expect(await runStory(s.storyId, 60_000)).toBe("done");
+    expect((await readStory(s.storyId, s.ownerToken)).status).toBe("ready");
+    expect(fake.count("POST /speech-to-text/job/v1")).toBe(1);
+    expect((await ledger.totals()).open).toBe(0);
+  });
+
   it("does not repeat a batch request that may have reached Sarvam", async () => {
     const fake = fakeSarvam();
     vi.stubGlobal("fetch", fake.fetch);
@@ -232,5 +253,149 @@ describe("mp3 length", () => {
     const frames = Array.from({ length: 400 }, (_, i) => (i === 0 ? frame(14, 320) : frame(1, 32)));
     const info = inspectAudio(new Uint8Array(Buffer.concat(frames)));
     expect(info?.durationMs).toBeCloseTo((400 * 1152 * 1000) / 44100, 0);
+  });
+});
+
+// ---------------------------------------------------------------- who may send, and what is kept
+
+/** An MP4 box. */
+function box(type: string, ...parts: Uint8Array[]): Uint8Array {
+  const body = Buffer.concat(parts);
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(8 + body.length, 0);
+  head.write(type, 4, "latin1");
+  return new Uint8Array(Buffer.concat([head, body]));
+}
+
+/** A 4-second MP4 with one track of the given kind per entry, and tags holding a place name. */
+function mp4(handlers: string[]): Uint8Array {
+  const mvhd = Buffer.alloc(100);
+  mvhd.writeUInt32BE(1000, 12); // time scale
+  mvhd.writeUInt32BE(4000, 16); // duration
+  const trak = (h: string) => {
+    const hdlr = Buffer.alloc(25);
+    hdlr.write(h, 8, "latin1");
+    return box("trak", box("mdia", box("hdlr", hdlr)));
+  };
+  const tags = box("udta", box("meta", new Uint8Array(4), box("ilst", new TextEncoder().encode("Recorded at Guntur"))));
+  return new Uint8Array(Buffer.concat([box("ftyp", new TextEncoder().encode("M4A isom")), box("moov", box("mvhd", mvhd), ...handlers.map(trak), tags), box("mdat", new Uint8Array(64))]));
+}
+
+/** EBML element: an id of 1 to 4 bytes, an 8-byte size (or unknown), a body. */
+function ebml(id: number[], body: Uint8Array | null): Uint8Array {
+  const size = body ? [0x01, 0, 0, 0, ...[3, 2, 1, 0].map((i) => (body.length >>> (8 * i)) & 255)] : [0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
+  return new Uint8Array([...id, ...size, ...(body ?? [])]);
+}
+
+function webm(trackType: number): Uint8Array {
+  const entry = ebml([0xae], new Uint8Array([0x83, 0x81, trackType]));
+  const tracks = ebml([0x16, 0x54, 0xae, 0x6b], entry);
+  const cluster = new Uint8Array([0x1f, 0x43, 0xb6, 0x75, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xe7, 0x81, 0x00, 0xa3, 0x84, 0x81, 0x0f, 0xa0, 0x80]);
+  return new Uint8Array([...ebml([0x1a, 0x45, 0xdf, 0xa3], new Uint8Array([0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d])), ...ebml([0x18, 0x53, 0x80, 0x67], null), ...tracks, ...cluster]);
+}
+
+describe("who may send a recording", () => {
+  beforeEach(() => {
+    useTempData();
+    setStore(undefined);
+  });
+
+  it("never lets the owner send, or open to the family, what the elder recorded but has not sent", async () => {
+    const s = await createStory(elder);
+    await putAudio(s.storyId, s.recordToken, silentWav(4));
+    expect((await readStory(s.storyId, s.ownerToken)).uploadedBy).toBe("elder");
+    await expect(approve(s.storyId, s.ownerToken, true)).rejects.toMatchObject({ code: "conflict" });
+    expect(await readStory(s.storyId, s.ownerToken)).toMatchObject({ status: "awaiting_approval", family: "not_allowed" });
+    await approve(s.storyId, s.recordToken, true);
+    expect(await readStory(s.storyId, s.ownerToken)).toMatchObject({ status: "queued", family: "off" });
+  });
+
+  it("lets the owner send a voice note they added, and the elder never send it for them", async () => {
+    const s = await createStory(elder);
+    await putAudio(s.storyId, s.ownerToken, silentWav(4));
+    expect((await readStory(s.storyId, s.ownerToken)).uploadedBy).toBe("owner");
+    await expect(approve(s.storyId, s.recordToken, true)).rejects.toMatchObject({ code: "conflict" });
+    await approve(s.storyId, s.ownerToken, true);
+    expect(await readStory(s.storyId, s.ownerToken)).toMatchObject({ status: "queued", family: "off" });
+  });
+
+  it("sends only the recording the approval saw", async () => {
+    const s = await createStory(elder);
+    await putAudio(s.storyId, s.recordToken, silentWav(4));
+    const store = getStore();
+    const before = (await store.get(s.storyId))!;
+    // The elder records again between the approval reading the story and changing it.
+    await putAudio(s.storyId, s.recordToken, silentWav(6));
+    vi.spyOn(store, "get").mockResolvedValueOnce(before);
+    await expect(approve(s.storyId, s.recordToken, true)).rejects.toMatchObject({ code: "conflict" });
+    expect((await store.get(s.storyId))!.status).toBe("awaiting_approval");
+    vi.restoreAllMocks();
+  });
+
+  it("still sends a recording from before uploads were marked, but never to the family", async () => {
+    const s = await createStory(elder);
+    await putAudio(s.storyId, s.recordToken, silentWav(4));
+    await getStore().update(s.storyId, (r) => ({ ...r, audio: { mime: "audio/wav", bytes: 1, durationMs: 4000 } }));
+    expect((await readStory(s.storyId, s.ownerToken)).uploadedBy).toBeNull();
+    await approve(s.storyId, s.ownerToken, true);
+    expect(await readStory(s.storyId, s.ownerToken)).toMatchObject({ status: "queued", family: "not_allowed" });
+  });
+
+  it("refuses a file with video in it, and keeps no tags", async () => {
+    const s = await createStory(elder);
+    expect(hasVideo(mp4(["soun", "vide"]))).toBe(true);
+    expect(hasVideo(webm(1))).toBe(true);
+    expect(hasVideo(webm(2))).toBe(false);
+    expect(hasVideo(readFileSync("tests/unit/fixtures/tone-chrome.mp4"))).toBe(false);
+    expect(hasVideo(readFileSync("tests/unit/fixtures/tone-chrome.webm"))).toBe(false);
+    await expect(putAudio(s.storyId, s.recordToken, mp4(["soun", "vide"]))).rejects.toMatchObject({ code: "bad_request", message: expect.stringMatching(/video/) });
+
+    const voice = mp4(["soun"]);
+    await putAudio(s.storyId, s.recordToken, voice);
+    const kept = (await getAudio(s.storyId, s.ownerToken)).bytes;
+    expect(Buffer.from(voice).includes("Guntur")).toBe(true);
+    expect(Buffer.from(kept).includes("Guntur")).toBe(false);
+    expect(kept.length).toBe(voice.length);
+    expect(inspectAudio(kept)).toMatchObject({ format: "mp4", durationMs: 4000 });
+    const chrome = readFileSync("tests/unit/fixtures/tone-chrome.mp4");
+    expect(inspectAudio(withoutTags(chrome))).toEqual(inspectAudio(chrome));
+  });
+
+  it("marks the made-up sample voice note, and only that, by its bytes", async () => {
+    expect(createHash("sha256").update(readFileSync("public/demo/story.mp3")).digest("hex")).toBe(SAMPLE_SHA256);
+    const s = await createStory(elder);
+    await putAudio(s.storyId, s.ownerToken, readFileSync("public/demo/story.mp3"));
+    expect((await readStory(s.storyId, s.ownerToken)).sample).toBe(true);
+    await putAudio(s.storyId, s.ownerToken, silentWav(4));
+    expect((await readStory(s.storyId, s.ownerToken)).sample).toBeUndefined();
+  });
+});
+
+describe("local store", () => {
+  beforeEach(() => useTempData());
+
+  it("never brings back a story deleted while a change to it was being written", async () => {
+    const store = new LocalStoryStore();
+    const s = await createStory(elder);
+    setStore(store);
+    const get = store.get.bind(store);
+    let removing: Promise<void> | null = null;
+    let reads = 0;
+    // The second read is the one made while the change is being written.
+    vi.spyOn(store, "get").mockImplementation(async (id) => {
+      const r = await get(id);
+      if (++reads === 2) {
+        removing = store.remove(id);
+        await new Promise((done) => setTimeout(done, 80));
+      }
+      return r;
+    });
+    await store.update(s.storyId, (r) => ({ ...r, titleEn: "late" }));
+    await removing;
+    expect(await get(s.storyId)).toBeNull();
+    await store.putFile(s.storyId, "late", { bytes: new Uint8Array([1]), mime: "x/y" });
+    expect(await store.getFile(s.storyId, "late")).toBeNull();
+    vi.restoreAllMocks();
+    setStore(undefined);
   });
 });

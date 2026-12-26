@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkTicket } from "../../src/lib/server/call";
-import { codeFailures, looksEnglish, sayYourWay, splitAddress, whenMatches, withoutAddressTe } from "../../src/lib/server/say";
+import { codeFailures, elderMatches, looksEnglish, sayYourWay, splitAddress, whenMatches, withoutAddressTe } from "../../src/lib/server/say";
+import { chatPace } from "../../src/lib/server/sarvam/chat-pace";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
 import { transcribeClip } from "../../src/lib/server/sarvam/stt";
@@ -24,7 +25,8 @@ const GOOD_EN = "I got a new job! I start on Monday.";
 interface Fake {
   /** Telugu from the chat model, one per attempt; the last repeats. */
   say?: string[];
-  hurtful?: boolean;
+  /** The chat model's own hurtful flag, one per attempt; the last repeats. */
+  hurtful?: boolean | boolean[];
   meaning?: string;
   back?: string;
   mayura?: string;
@@ -34,12 +36,18 @@ interface Fake {
   prismLater?: Record<string, number>;
   transcript?: string;
   chatFails?: boolean;
+  /** From this chat call on (counting from 1), every chat and Mayura call meets Sarvam's per-minute limit. */
+  busyFrom?: number;
+  /** Prism fails for questions with this key. */
+  prismFails?: string;
 }
 
 function fake(f: Fake = {}) {
   const calls: { path: string; body: unknown; form?: FormData }[] = [];
   let says = 0;
   let checks = 0;
+  let chats = 0;
+  const busy = () => new Response(JSON.stringify({ error: { code: "rate_limit_exceeded_error" } }), { status: 429, headers: { "retry-after": "0" } });
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     const form = init?.body instanceof FormData ? init.body : undefined;
@@ -47,9 +55,11 @@ function fake(f: Fake = {}) {
     calls.push({ path: url.pathname, body, form });
     if (url.pathname === "/v2/chat/completions") {
       if (f.chatFails) return jsonResponse({ error: { code: "internal_server_error" } }, 500);
+      if (f.busyFrom && ++chats >= f.busyFrom) return busy();
       const name = body.response_format.json_schema.name as string;
+      const pick = <T,>(list: T[]) => list[Math.min(says, list.length - 1)]!;
       const content = name === "say_your_way"
-        ? { te: (f.say ?? [GOOD_TE])[Math.min(says++, (f.say ?? [GOOD_TE]).length - 1)], hurtful: f.hurtful ?? false }
+        ? { te: pick(f.say ?? [GOOD_TE]), hurtful: pick([f.hurtful ?? false].flat()), _: says++ }
         : name === "say_meaning" ? { english: f.meaning ?? "" }
         : name === "call_reply" ? { te: "అవునా కన్నా, చాలా సంతోషం!" }
         : { english: f.back ?? "I got a new job! I will start from Monday." };
@@ -57,12 +67,13 @@ function fake(f: Fake = {}) {
     }
     if (url.pathname === "/v2/systemone") {
       const keys = Object.keys(body.questions);
+      if (f.prismFails && keys.includes(f.prismFails)) return jsonResponse({ error: { code: "internal_server_error" } }, 500);
       // The Telugu view is asked once per Telugu checked; after the first, prismLater applies.
       const scores = keys.includes("added") && checks++ > 0 && f.prismLater ? f.prismLater : f.prism ?? {};
       const answers = Object.fromEntries(keys.map((k) => [k, { type: "noul", noul: scores[k] ?? 0.03 }]));
       return jsonResponse({ answers, usage: { input_tokens: 100 } });
     }
-    if (url.pathname === "/translate") return jsonResponse({ translated_text: f.mayura ?? GOOD_TE });
+    if (url.pathname === "/translate") return f.busyFrom && chats >= f.busyFrom ? busy() : jsonResponse({ translated_text: f.mayura ?? GOOD_TE });
     if (url.pathname === "/speech-to-text") return jsonResponse({ transcript: f.transcript ?? GOOD_EN, language_code: "en-IN" });
     if (url.pathname === "/text-to-speech") return jsonResponse({ audios: [Buffer.from(silentWav(1)).toString("base64")] });
     return jsonResponse({ error: { code: "not_found_error" } }, 404);
@@ -194,6 +205,60 @@ describe("say it your way", () => {
     expect([form.get("mode"), form.get("language_code"), form.get("timestamp_granularity")]).toEqual(["transcribe", "te-IN", "word"]);
   });
 
+  it("refuses an elder whose word and Telugu are not the same word, before anything is paid for", async () => {
+    const f = fake();
+    await expect(sayYourWay({ text: "Grandma", audio: null, elder: { te: "తాతయ్య", roman: "Ammamma" } })).rejects.toMatchObject({ code: "bad_request" });
+    await expect(sayYourWay({ text: GOOD_EN, audio: null, elder: { te: "Ammamma", roman: "Ammamma" } })).rejects.toMatchObject({ code: "bad_request" });
+    expect(f.calls).toHaveLength(0);
+    for (const [te, roman] of [["అమ్మమ్మ", "Ammamma"], ["తాతయ్య", "Thatayya"], ["నానమ్మ", "Nanamma"], ["పిన్ని", "Pinni"], ["అమ్మమ్మ", "Grandma"], ["అమ్మమ్మ గారు", "Ammamma garu"]]) {
+      expect(elderMatches({ te: te!, roman: roman! })).toBe(true);
+    }
+    for (const [te, roman] of [["అమ్మ", "Ammamma"], ["తాతయ్య", "Grandma"], ["అమ్మమ్మ", "Grandpa"], ["అమ్మమ్మ, నువ్వు", "Ammamma"]]) {
+      expect(elderMatches({ te: te!, roman: roman! })).toBe(false);
+    }
+  });
+
+  it("refuses words the second try calls hurtful, as it would the first", async () => {
+    const wrongDay = "నాకు కొత్త జాబ్ వచ్చింది! నేను మంగళవారం నుంచి స్టార్ట్ చేస్తాను.";
+    fake({ say: [wrongDay, GOOD_TE], hurtful: [false, true] });
+    expect((await sayYourWay({ text: GOOD_EN, audio: null, elder: AMMAMMA })).reason).toBe("unkind");
+  });
+
+  it("gives no phrase when the check for hurtful words could not be asked", async () => {
+    fake({ prismFails: "hurtful" });
+    expect(await sayYourWay({ text: GOOD_EN, audio: null, elder: AMMAMMA })).toEqual({ heardEn: GOOD_EN, phrase: null, reason: "not_sure" });
+  });
+
+  it("answers busy, never 'not sure', when Sarvam's limit outlasts the retries, first try or second", async () => {
+    chatPace.reset({ gapMs: 0, carefulMs: 0 });
+    try {
+      fake({ busyFrom: 1 });
+      await expect(sayYourWay({ text: GOOD_EN, audio: null, elder: AMMAMMA })).rejects.toMatchObject({ code: "rate_limited", status: 429 });
+      vi.unstubAllGlobals();
+      // The first Telugu has the wrong day, so it is never back translated; both second tries meet the limit.
+      fake({ say: ["నాకు కొత్త జాబ్ వచ్చింది! నేను మంగళవారం నుంచి స్టార్ట్ చేస్తాను."], busyFrom: 2 });
+      await expect(sayYourWay({ text: GOOD_EN, audio: null, elder: AMMAMMA })).rejects.toMatchObject({ code: "rate_limited" });
+    } finally {
+      chatPace.reset();
+    }
+  });
+
+  it("checks the line again with the family's word on it", async () => {
+    // Made-up words that never repeat: under 400 letters alone, past it with "అమ్మమ్మ, " in front.
+    const syllables = ["క", "గ", "చ", "జ", "ట", "డ", "త", "ద", "ప", "బ", "మ", "య", "ర", "ల", "వ", "స"];
+    let seed = 7;
+    const next = () => Math.floor((seed = (seed * 1103515245 + 12345) % 2147483648) / 65536) % 16;
+    const words: string[] = [];
+    while ([...words.join(" ")].length < 392) words.push(`${syllables[next()]}${syllables[next()]}ు${syllables[next()]}`);
+    const long = `${words.join(" ")}`.slice(0, 395).trim() + ".";
+    const english =
+      "I want to tell you everything that happened at the wedding last week, who came from the village, what we all ate, how long the music went on and how tired we all were at the very end of it.";
+    expect(codeFailures(long, english, AMMAMMA)).toEqual([]);
+    fake({ say: [long], back: english });
+    expect((await sayYourWay({ text: english, audio: null, elder: AMMAMMA })).reason).toBeNull();
+    expect((await sayYourWay({ text: `Ammamma, ${english}`, audio: null, elder: AMMAMMA })).reason).toBe("not_sure");
+  });
+
   it("lets a failing chat model become an error the page can show", async () => {
     fake({ chatFails: true });
     await expect(sayYourWay({ text: GOOD_EN, audio: null, elder: AMMAMMA })).rejects.toThrow();
@@ -246,6 +311,18 @@ describe("say it your way: checks in code", () => {
     expect(withoutAddressTe("తాతయ్య, క్రికెట్ మ్యాచ్ చూశారా?")).toBe("క్రికెట్ మ్యాచ్ చూశారా?");
     expect(withoutAddressTe("మీరు టీ తాగారా, అమ్మమ్మా?")).toBe("మీరు టీ తాగారా?");
     expect(withoutAddressTe("తాతయ్య నా పెళ్లికి రారు.")).toBe("తాతయ్య నా పెళ్లికి రారు.");
+    // Typed the way people text: no comma after the name.
+    expect(splitAddress("Ammamma repu nenu interview ki veltunna, please pray for me", AMMAMMA))
+      .toEqual({ addressed: true, rest: "repu nenu interview ki veltunna, please pray for me" });
+    expect(splitAddress("Ammamma ki cheppakandi, nenu vastunna", AMMAMMA).addressed).toBe(false);
+    expect(splitAddress("Ammamma says hi", AMMAMMA).addressed).toBe(false);
+    expect(splitAddress("Thatayya ela unnaru? Knee pain taggindaa?", AMMAMMA).addressed).toBe(false);
+    expect(splitAddress("Thatayya, ela unnaru?", AMMAMMA).addressed).toBe(false);
+    expect(splitAddress("Grandpa, ela unnaru?", { te: "తాతయ్య", roman: "Thatayya" })).toEqual({ addressed: true, rest: "ela unnaru?" });
+    expect(splitAddress("Ammamma, ela unnaru?", { te: "తాతయ్య", roman: "Thatayya" }).addressed).toBe(false);
+    expect(splitAddress("Nanamma meeru tinnara?", NANAMMA)).toEqual({ addressed: true, rest: "meeru tinnara?" });
+    // Mayura's "Grandma" with a space before గారు.
+    expect(withoutAddressTe("అమ్మమ్మ గారు, నేను రేపు వస్తాను.")).toBe("నేను రేపు వస్తాను.");
   });
 
   it("tells typed English from Telugu in English letters", () => {
@@ -300,6 +377,17 @@ describe("POST /api/say", () => {
     fake();
     const res = await post({ audio: new Blob([silentWav(16) as Uint8Array<ArrayBuffer>], { type: "audio/wav" }), elder: JSON.stringify(AMMAMMA) });
     expect(res.status).toBe(413);
+  });
+
+  it("answers Sarvam's per-minute limit as busy (429), not as a failing service", async () => {
+    chatPace.reset({ gapMs: 0, carefulMs: 0 });
+    fake({ busyFrom: 1 });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const res = await post({ text: GOOD_EN, elder: JSON.stringify(AMMAMMA) });
+    chatPace.reset();
+    expect(res.status).toBe(429);
+    expect((await res.json()).error.code).toBe("rate_limited");
+    expect((await post({ text: GOOD_EN, elder: JSON.stringify({ te: "తాతయ్య", roman: "Ammamma" }) })).status).toBe(400);
   });
 
   it("turns a failing service into an upstream error", async () => {

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ApiError, approve, putAudio } from "../api";
-import { ClipRecorder, MicError, openMic, stopStream } from "../capture";
+import { MicError, openMic, startClip, stopStream, type ClipRecorder } from "../capture";
 import { ELDER_LIMIT_MS, ELDER_MIN_MS, ELDER_WARN_MS, elderReducer, initialElder } from "../elder-machine";
 import { tokenFromHash } from "../links";
+import { silenceAll } from "../turns";
 
 /**
  * Everything the elder's recording page does, with no markup.
@@ -20,6 +21,8 @@ export function useElderRecorder(storyId: string) {
   const recRef = useRef<ClipRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const aliveRef = useRef(true);
+  /** Blocks a second tap on send before React has caught up. */
+  const sendingRef = useRef(false);
 
   useEffect(() => setToken(tokenFromHash(window.location.hash)), []);
 
@@ -71,28 +74,54 @@ export function useElderRecorder(storyId: string) {
     try {
       const stream = await openMic("default");
       if (!aliveRef.current) return stopStream(stream);
+      silenceAll();
+      // startClip stops the stream itself if recording cannot start, so no microphone is left on behind the message.
+      recRef.current = startClip(stream);
       streamRef.current = stream;
-      const rec = new ClipRecorder(stream);
-      recRef.current = rec;
-      rec.start();
       dispatch({ type: "mic_ready" });
     } catch (error) {
       dispatch({ type: error instanceof MicError && error.kind === "denied" ? "mic_denied" : "mic_error" });
     }
   };
 
-  /** Uploads, then approves: processing starts only once she has sent it. */
+  const linkUsed = (error: unknown) =>
+    error instanceof ApiError && (error.code === "unauthorised" || error.code === "conflict" || error.code === "not_found");
+
+  const approveNow = async (family: boolean) => {
+    await approve(storyId, token!, family);
+    dispatch({ type: "sent" });
+  };
+
+  /** Uploads, then approves: processing starts only once she has sent it. Her choice is kept if the approval fails. */
   const send = async (family: boolean) => {
-    if (!clip || !token) return;
+    if (!clip || !token || sendingRef.current) return;
+    sendingRef.current = true;
     pausePlayback();
-    dispatch({ type: "send" });
+    dispatch({ type: "send", family });
     try {
-      await putAudio(storyId, token, clip.blob);
-      await approve(storyId, token, family);
-      dispatch({ type: "sent" });
+      if (!state.uploaded) {
+        await putAudio(storyId, token, clip.blob);
+        dispatch({ type: "uploaded" });
+      }
+      await approveNow(family);
     } catch (error) {
-      const used = error instanceof ApiError && (error.code === "unauthorised" || error.code === "conflict" || error.code === "not_found");
-      dispatch({ type: "send_failed", linkUsed: used });
+      dispatch({ type: "send_failed", linkUsed: linkUsed(error) });
+    } finally {
+      sendingRef.current = false;
+    }
+  };
+
+  /** After `approve_failed`: sends the recording already uploaded on again, with the choice she made. No new upload. */
+  const retrySend = async () => {
+    if (!token || sendingRef.current || state.problem !== "approve_failed" || state.family === null) return;
+    sendingRef.current = true;
+    dispatch({ type: "retry_send" });
+    try {
+      await approveNow(state.family);
+    } catch (error) {
+      dispatch({ type: "send_failed", linkUsed: linkUsed(error) });
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -119,6 +148,8 @@ export function useElderRecorder(storyId: string) {
     /** Her loudness 0 to 1 while recording; call it inside a frame. */
     level: () => recRef.current?.level() ?? 0,
     send,
+    /** Shown with `state.problem === "approve_failed"`: one button that tries the sending again. Her choice is `state.family`. */
+    retrySend: () => void retrySend(),
     togglePlay,
   };
 }

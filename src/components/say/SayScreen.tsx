@@ -11,6 +11,8 @@ import { savedElder, saveElder, type Elder } from "@/lib/client/saved-elder";
 import { sayLineSize } from "@/lib/client/text-fit";
 import { Carrier } from "../art/Carrier";
 import { LidButton, type LidHandle } from "../art/LidButton";
+import { CallNow } from "../CallNow";
+import { useStepFocus } from "../use-step-focus";
 import { ElderPick, OwnName, useElderPick } from "../ElderPick";
 import { practiceNote } from "../SayBand";
 import { Scene } from "../Scene";
@@ -27,6 +29,8 @@ export function SayScreen() {
     saveElder(e);
     setElder(e);
   });
+
+  useStepFocus(elder === undefined ? null : (elder?.te ?? "who"));
 
   if (elder === undefined) return <Scene theme="mari">{null}</Scene>;
   if (elder === null)
@@ -50,6 +54,7 @@ export function SayScreen() {
 /** The two screens of saying something of your own. `onBack` is there when it was opened from the middle of a call. */
 export function OwnWordsScreen({ elder, onChangeElder, onBack }: { elder: Elder; onChangeElder?: () => void; onBack?: () => void }) {
   const [phrase, setPhrase] = useState<OwnPhrase | null>(null);
+  useStepFocus(phrase ? "say" : "write");
   const [live, setLive] = useState(true);
   const own = useOwnWords(elder, setPhrase);
   const lid = useRef<LidHandle | null>(null);
@@ -64,7 +69,6 @@ export function OwnWordsScreen({ elder, onChangeElder, onBack }: { elder: Elder;
   return (
     <Scene
       theme={recording ? "brick" : "mari"}
-      bar={NOTICE}
       figure={
         <Carrier
           className={styles.carrier}
@@ -105,10 +109,9 @@ function SayOwn({ phrase, live, elder, onChange, onBack }: { phrase: OwnPhrase; 
   const pr = usePractice({ target: { te: phrase.te, roman: phrase.roman, en: phrase.en } });
   const slow = useSlowVoice();
   const lid = useRef<LidHandle | null>(null);
-  const heading = useRef<HTMLHeadingElement | null>(null);
   useFrame(() => lid.current?.level(pr.level()), pr.recording);
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
+    <>
     <Scene
       theme="aub"
       bar={NOTICE}
@@ -134,11 +137,11 @@ function SayOwn({ phrase, live, elder, onChange, onBack }: { phrase: OwnPhrase; 
         />
       }
     >
-      <h1 className={`big ${styles.line}`} data-size={sayLineSize(phrase.roman)} ref={heading} tabIndex={-1}>
+      <h1 className={`big ${styles.line}`} data-size={sayLineSize(phrase.roman)}>
         {phrase.roman}
       </h1>
       <p className="mid">
-        In Telugu this says: {phrase.backEn}
+        Back in English: {phrase.backEn}
         <br />
         <span className="te" lang="te">
           {phrase.te}
@@ -156,14 +159,22 @@ function SayOwn({ phrase, live, elder, onChange, onBack }: { phrase: OwnPhrase; 
             Back to the call
           </button>
         ) : (
-          <Link className="txt" href="/listen">
-            Use Tiffin on the call
-          </Link>
+          <a className="txt" href="#call-now">
+            Call {elder.roman}
+          </a>
         )}
       </div>
       <p id="own-note" className={`sm ${styles.note}`} role="status">
-        {slow.problem ?? (pr.state.phase === "idle" ? `Practise it here, then say it to ${elder.roman} yourself.` : practiceNote(pr.state, live))}
+        {pr.state.phase === "idle" ? (slow.problem ?? `Practise it here, then say it to ${elder.roman} yourself.`) : practiceNote(pr.state, live)}
       </p>
     </Scene>
+    {onBack ? null : (
+      <CallNow title={`Now call ${elder.roman}.`} remember={elder.te} line={{ roman: phrase.roman, en: phrase.backEn }}>
+        <Link className="txt" href="/listen">
+          Get help during the call
+        </Link>
+      </CallNow>
+    )}
+    </>
   );
 }

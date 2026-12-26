@@ -7,12 +7,13 @@ import { LidButton, type LidHandle } from "@/components/art/LidButton";
 import { Rays } from "@/components/art/Rays";
 import demo from "@/components/demo/DemoExperience.module.css";
 import { OwnWordsForm } from "@/components/say/OwnWordsForm";
+import { CallNow } from "@/components/CallNow";
 import bar from "@/components/VoiceBar.module.css";
 import { CALL_OPENING } from "@/content/call";
 import type { CallPhase } from "@/lib/client/call-machine";
 import { useFrame } from "@/lib/client/frame-loop";
 import { useCall } from "@/lib/client/hooks/use-call";
-import { useOwnWords } from "@/lib/client/hooks/use-own-words";
+import { useOwnWords, type OwnPhrase } from "@/lib/client/hooks/use-own-words";
 import { useHerMotion, type Mood } from "@/lib/client/hooks/use-her-motion";
 import { captionSize, sayLineSize } from "@/lib/client/text-fit";
 import styles from "./CallExperience.module.css";
@@ -34,12 +35,8 @@ export function CallExperience() {
   const recording = state.phase === "recording";
   /** Writing something of their own instead of the suggestion. */
   const [composing, setComposing] = useState(false);
-  const own = useOwnWords(AMMAMMA, (phrase) => {
-    c.sayOwn(phrase);
-    own.setText("");
-    setComposing(false);
-  });
-  const speakingOwn = own.hold.phase === "recording";
+  /** The last thing they told her in their own words: worth saying on a real call too. */
+  const [mine, setMine] = useState<OwnPhrase | null>(null);
 
   useEffect(() => {
     const m = window.matchMedia("(min-width: 761px)");
@@ -50,7 +47,7 @@ export function CallExperience() {
   }, []);
 
   useHerMotion(herRef, { mood: MOOD[screen], open: screen === "hear" || screen === "say", levelRef: c.levelRef, wide });
-  useFrame(() => lid.current?.level(speakingOwn ? own.hold.level() : c.level()), recording || speakingOwn);
+  useFrame(() => lid.current?.level(c.level()), recording);
   useEffect(() => {
     if (screen !== "say") setComposing(false);
   }, [screen]);
@@ -68,7 +65,8 @@ export function CallExperience() {
   const { line, suggestion } = state;
 
   return (
-    <div className={demo.scene} data-theme={THEME[screen]} data-s={screen}>
+    <>
+    <div className={`${demo.scene} ${screen === "next" ? styles.over : ""}`} data-theme={THEME[screen]} data-s={screen}>
       <Rays />
       <Link className="brand" href="/">
         Tiffin
@@ -85,7 +83,7 @@ export function CallExperience() {
               <h1 className="big" data-size="m" ref={heading} tabIndex={-1}>
                 How far past “Tinnava?” can you get?
               </h1>
-              <p className="mid">Call Ammamma. She is made up, but she hears what you say and answers in Telugu. Tiffin tells you what she said and what to ask next.</p>
+              <p className="mid">It means “Have you eaten?” Ammamma is made up, but she hears you and answers in Telugu. Tiffin tells you what she said and what to say next.</p>
               {c.live === false ? (
                 <p className={`mid ${styles.notice}`} role="status">
                   Live calls are resting right now. <Link href="/">Hear Ammamma&apos;s recorded story instead.</Link>
@@ -118,35 +116,16 @@ export function CallExperience() {
           ) : null}
 
           {screen === "say" && composing ? (
-            <>
-              <h2 className="big" data-size="s" ref={heading} tabIndex={-1}>
-                What do you want to tell her?
-              </h2>
-              <OwnWordsForm own={own} ideas={wide} />
-              <div className={demo.row}>
-                <LidButton
-                  ref={lid}
-                  mode="hold"
-                  label={speakingOwn ? "Let go when done" : own.working ? "One moment" : "Hold and say it in English"}
-                  active={speakingOwn}
-                  disabled={own.working}
-                  onPress={own.hold.press}
-                  onRelease={own.hold.release}
-                />
-                <div>
-                  <button
-                    type="button"
-                    className="txt"
-                    onClick={() => {
-                      own.cancel();
-                      setComposing(false);
-                    }}
-                  >
-                    Back to the suggestion
-                  </button>
-                </div>
-              </div>
-            </>
+            <Composer
+              ideas={wide}
+              heading={heading}
+              onPhrase={(phrase) => {
+                setMine(phrase);
+                setComposing(false);
+                c.sayOwn(phrase);
+              }}
+              onBack={() => setComposing(false)}
+            />
           ) : null}
 
           {screen === "say" && !composing && suggestion ? (
@@ -205,24 +184,17 @@ export function CallExperience() {
           {screen === "next" ? (
             <>
               <h1 className="big" data-size="m" ref={heading} tabIndex={-1}>
-                {state.turns === 0 ? "That one ended at “Tinnava?”" : `You got ${state.turns} ${state.turns === 1 ? "question" : "questions"} past “Tinnava?”`}
+                {state.turns === 0 ? "That one ended at “Tinnava?”" : `You got ${state.turns} ${state.turns === 1 ? "turn" : "turns"} past “Tinnava?”`}
               </h1>
-              <p className="mid">
-                {state.turns === 0 ? (
-                  `Next time, try: ${CALL_OPENING.suggestion.roman}`
-                ) : suggestion ? (
-                  <>
-                    Next time, ask her: {suggestion.roman}
-                    <br />
-                    {suggestion.en}
-                  </>
-                ) : null}
-              </p>
-              <Link className="tier go" href="/listen" style={{ ["--c" as string]: "var(--pink)" }}>
-                <b>Use it on a real call</b>
-              </Link>
+              <p className="mid">She was made up. Yours is a phone call away, and {mine ? "your news is" : "your first answer is"} ready.</p>
+              <a className="tier go" href="#call-now" style={{ ["--c" as string]: "var(--pink)" }}>
+                <b>Now call yours</b>
+              </a>
               <div className={demo.links}>
-                <button type="button" className="txt" onClick={c.start}>
+                <button type="button" className="txt" onClick={() => {
+                    setMine(null);
+                    c.start();
+                  }}>
                   Call her again
                 </button>
                 <Link className="txt" href="/ways">
@@ -242,6 +214,53 @@ export function CallExperience() {
         </span>
       </p>
     </div>
+    {screen === "next" ? (
+      <CallNow title="Now call your own." remember="mine" line={mine ? { roman: mine.roman, en: mine.backEn } : CALL_OPENING.suggestion}>
+        <p className={styles.help}>
+          On speaker, with a second screen beside you? <Link href="/listen">Tiffin can help on the call too.</Link>
+        </p>
+      </CallNow>
+    ) : null}
+    </>
+  );
+}
+
+/** Mounted only while they write or say something of their own, so leaving it always lets go of the microphone. */
+function Composer({ ideas, heading, onPhrase, onBack }: { ideas: boolean; heading: (el: HTMLElement | null) => void; onPhrase: (p: OwnPhrase) => void; onBack: () => void }) {
+  const own = useOwnWords(AMMAMMA, onPhrase);
+  const lid = useRef<LidHandle | null>(null);
+  const speaking = own.hold.phase === "recording";
+  useFrame(() => lid.current?.level(own.hold.level()), speaking);
+  return (
+    <>
+      <h2 className="big" data-size="s" ref={heading} tabIndex={-1}>
+        What do you want to tell her?
+      </h2>
+      <OwnWordsForm own={own} ideas={ideas} />
+      <div className={demo.row}>
+        <LidButton
+          ref={lid}
+          mode="hold"
+          label={speaking ? "Let go when done" : own.working ? "One moment" : "Hold and say it in English"}
+          active={speaking}
+          disabled={own.working}
+          onPress={own.hold.press}
+          onRelease={own.hold.release}
+        />
+        <div>
+          <button
+            type="button"
+            className="txt"
+            onClick={() => {
+              own.cancel();
+              onBack();
+            }}
+          >
+            Back to the suggestion
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 

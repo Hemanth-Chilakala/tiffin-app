@@ -2,10 +2,11 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FamilyStory } from "../../src/lib/contracts";
+import { chatPace } from "../../src/lib/server/sarvam/chat-pace";
 import { setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
-import {
-  closeFamilyLink, codeReasons, elderGender, familyAudio, hasFamilyWord, openFamilyLink, readFamilyStory, splitNumbered, writerPrompt,
+import { withoutExtraName,
+  closeFamilyLink, codeReasons, elderGender, familyAudio, hasFamilyWord, openFamilyLink, readFamilyStory, singleStops, splitNumbered, writerPrompt,
 } from "../../src/lib/server/story/family";
 import type { StoredQuestion } from "../../src/lib/server/story/record";
 import { approve, createStory, deleteStory, familyChoice, getAudio, putAudio, readStory } from "../../src/lib/server/story/service";
@@ -59,6 +60,11 @@ interface FakeOptions {
   /** Tamil text instead of Hindi. */
   tamil?: boolean;
   onWrite?: () => Promise<void>;
+  /** Runs as each judge call arrives; a response it returns is the answer. */
+  onJudge?: (user: string) => Promise<Response | void>;
+  prismStatus?: number;
+  /** Mayura answers numbered lines without their numbers, so they cannot be split. */
+  mayuraJoins?: boolean;
 }
 
 function fakeSarvam(options: FakeOptions = {}) {
@@ -79,6 +85,7 @@ function fakeSarvam(options: FakeOptions = {}) {
       calls.translate.push({ model: body.model, input: body.input, to: body.target_language_code, gender: body.speaker_gender });
       if (options.translateStatus) return jsonResponse({ error: { code: "internal_server_error" } }, options.translateStatus);
       const lines = String(body.input).split("\n");
+      if (options.mayuraJoins && lines.length > 1) return jsonResponse({ request_id: null, translated_text: lines.map(() => "अनुवाद").join(" "), source_language_code: "en-IN" });
       const text = lines.length === 1 ? out(lines[0]!, "mayura:v1") : lines.map((l) => /^(\d+)\. (.*)$/.exec(l)!).map((m) => `${m[1]}. ${out(m[2]!, "mayura:v1")}`).join(" ");
       return jsonResponse({ request_id: null, translated_text: text, source_language_code: "en-IN" });
     }
@@ -94,6 +101,8 @@ function fakeSarvam(options: FakeOptions = {}) {
         return chat(options.writerUnreadable ? "not json" : JSON.stringify(content));
       }
       calls.judge.push(user);
+      const answer = await options.onJudge?.(user);
+      if (answer) return answer;
       const pairs = [...user.matchAll(/^(\d+)\. ENGLISH[^:]*: .*\n {3}[A-Za-z]+: (.*)$/gmu)].map((m) => m[2]!);
       const any = pairs.some((t) => t.includes(QUIET) || t.includes(WRONG));
       const content = Object.fromEntries(pairs.flatMap((t, i) => {
@@ -104,6 +113,7 @@ function fakeSarvam(options: FakeOptions = {}) {
     }
     if (url.pathname === "/v2/systemone") {
       calls.prism.push(body.state);
+      if (options.prismStatus) return jsonResponse({ error: { code: "internal_server_error" } }, options.prismStatus);
       const pairs = [...String(body.state).matchAll(/^(\d+)\. ENGLISH: .*\n {3}[A-Z]+: (.*)$/gmu)];
       const answers = Object.fromEntries(Object.keys(body.questions).map((k) => {
         const n = Number(/^p(\d+)_/.exec(k)![1]);
@@ -264,6 +274,7 @@ describe("family link: reading in another language", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     setLedger(undefined);
+    chatPace.reset();
   });
 
   it("gives the English for nothing, with the story's own support", async () => {
@@ -379,13 +390,18 @@ describe("family link: reading in another language", () => {
     expect(fake.calls.judge.some((u) => !u.includes("\n2. ") && u.includes("40"))).toBe(true);
   });
 
-  it("still delivers the story on Prism and code alone when the judge's reply cannot be read", async () => {
-    const fake = fakeSarvam({ judgeUnreadable: true, wrong: { writer: ["One year a big flood came."] } });
+  it("shows a line as 'listen', never 'ok', when the judge could not be read twice, and pays no second translator for that", async () => {
+    const fake = fakeSarvam({ judgeUnreadable: true });
     vi.stubGlobal("fetch", fake.fetch);
     const s = await sharedStory();
     const story = await readFamilyStory(s.storyId, s.familyToken, "hi-IN", free);
-    expect(story.lines.map((l) => l.support)).toEqual(["ok", "ok", "listen"]);
+    expect(story.lines.map((l) => l.support)).toEqual(["listen", "listen", "listen"]);
+    // Still something to read along with.
     expect(story.lines[1]!.text).toBe("एक साल बड़ी बाढ़ आई।");
+    expect(story.title).toBe("The flood");
+    expect(fake.calls.translate).toHaveLength(0);
+    // Each batch was asked once more before giving up.
+    expect(fake.calls.judge.length).toBe(2 * fake.calls.prism.length);
   });
 
   it("stores nothing when the translation fails, and lets a later request try again", async () => {
@@ -417,6 +433,8 @@ describe("family link: reading in another language", () => {
   });
 
   it("answers the shared per-minute limit with 'try again shortly', never with failed lines", async () => {
+    // Without the one-a-second spacing after a 429, so the retry budget runs out in well under a second.
+    chatPace.reset({ gapMs: 0, carefulMs: 0 });
     const fake = fakeSarvam({ chatStatus: 429 });
     vi.stubGlobal("fetch", fake.fetch);
     const s = await sharedStory();
@@ -446,6 +464,118 @@ describe("family link: reading in another language", () => {
     await expect(readFamilyStory(s.storyId, s.familyToken, "hi-IN", free)).rejects.toMatchObject({ code: "unauthorised" });
     expect(await getStore().get(s.storyId)).toBeNull();
     expect(existsSync(path.join(dir, "stories", s.storyId))).toBe(false);
+    // Nothing more is paid for once it is gone.
+    expect(fake.calls.prism.length + fake.calls.judge.length + fake.calls.translate.length).toBe(0);
+  });
+
+  it("shows a line as 'listen' when Prism could not answer twice", async () => {
+    const fake = fakeSarvam({ prismStatus: 500 });
+    vi.stubGlobal("fetch", fake.fetch);
+    const s = await sharedStory();
+    const story = await readFamilyStory(s.storyId, s.familyToken, "hi-IN", free);
+    expect(story.lines.map((l) => l.support)).toEqual(["listen", "listen", "listen"]);
+    expect(story.questions.map((q) => q.text)).toEqual(QUESTIONS.map((q) => q.en));
+    expect(fake.calls.prism).toHaveLength(2);
+  });
+
+  it("keeps the newer translation when an older request outlives its lease", async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const writing = new Promise<void>((r) => (started = r));
+    let writes = 0;
+    const fake = fakeSarvam({
+      onWrite: async () => {
+        if (++writes > 1) return;
+        started();
+        await hold;
+      },
+    });
+    vi.stubGlobal("fetch", fake.fetch);
+    const s = await sharedStory();
+    const older = readFamilyStory(s.storyId, s.familyToken, "hi-IN", free);
+    await writing;
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+    const newer = await readFamilyStory(s.storyId, s.familyToken, "hi-IN", free);
+    const kept = (await getStore().get(s.storyId))!.familyTexts!["hi-IN"];
+    release();
+    // The older one may not save over it, and may not even go on to its checks.
+    await expect(older).rejects.toMatchObject({ code: "upstream" });
+    clock.mockRestore();
+    expect((await getStore().get(s.storyId))!.familyTexts!["hi-IN"]).toEqual(kept);
+    expect(newer.lines[0]!.support).toBe("ok");
+  });
+
+  it("starts no new check after one fails, and gives the lease back only when the running ones are done", async () => {
+    chatPace.reset({ gapMs: 0, carefulMs: 0 });
+    const s = await sharedStory();
+    const many = Array.from({ length: 25 }, (_, i) => ({ ...SEGMENTS[1]!, id: `m${i}`, en: `Line ${i} of the story.` }));
+    await getStore().update(s.storyId, (r) => ({ ...r, segments: many, questions: [] }));
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    const fake = fakeSarvam({
+      onJudge: async (user) => {
+        // The first batch meets Sarvam's limit to the end; the others are still running when it gives up.
+        if (user.includes("Line 0 of")) return new Response("{}", { status: 429, headers: { "retry-after": "0" } });
+        await gate;
+      },
+    });
+    vi.stubGlobal("fetch", fake.fetch);
+    let done = false;
+    const reading = readFamilyStory(s.storyId, s.familyToken, "hi-IN", free).catch((e: unknown) => e).finally(() => (done = true));
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(done).toBe(false);
+    expect((await getStore().get(s.storyId))!.familyLeases?.["hi-IN"]).toBeTruthy();
+    finish();
+    expect(await reading).toMatchObject({ code: "rate_limited" });
+    expect((await getStore().get(s.storyId))!.familyLeases).toEqual({});
+    // Six batches to check, four at a time: no new one began after the failure.
+    expect(fake.calls.prism).toHaveLength(4);
+  });
+
+  it("sends Mayura at most 1000 characters for one story and language", async () => {
+    const s = await sharedStory();
+    const long = "Once the rain stopped we walked home and then we sat down to eat.";
+    const many = Array.from({ length: 10 }, (_, i) => ({ ...SEGMENTS[1]!, id: `m${i}`, en: long }));
+    await getStore().update(s.storyId, (r) => ({ ...r, segments: many, questions: [], titleEn: "" }));
+    const fake = fakeSarvam({ writerUnreadable: true, mayuraJoins: true });
+    vi.stubGlobal("fetch", fake.fetch);
+    const story = await readFamilyStory(s.storyId, s.familyToken, "hi-IN", free);
+    const sent = fake.calls.translate.reduce((n, c) => n + [...c.input].length, 0);
+    expect(sent).toBeLessThanOrEqual(1000);
+    expect(fake.calls.translate.length).toBeLessThan(11);
+    // Lines past the budget are not shown as fine, and have nothing to read.
+    const past = story.lines.filter((l) => l.support === "listen");
+    expect(past.length).toBeGreaterThan(0);
+    expect(past.every((l) => l.text === "")).toBe(true);
+  });
+
+  it("starts nothing new once the request's minute is up", async () => {
+    let s: Awaited<ReturnType<typeof sharedStory>>;
+    const now = Date.now();
+    let clock: ReturnType<typeof vi.spyOn> | undefined;
+    const fake = fakeSarvam({
+      onWrite: async () => {
+        clock = vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+      },
+    });
+    vi.stubGlobal("fetch", fake.fetch);
+    s = await sharedStory();
+    await expect(readFamilyStory(s.storyId, s.familyToken, "hi-IN", free)).rejects.toMatchObject({ code: "upstream" });
+    clock?.mockRestore();
+    expect(fake.calls.prism.length + fake.calls.judge.length).toBe(0);
+    expect((await getStore().get(s.storyId))!.familyTexts).toBeUndefined();
+  });
+
+  it("writes one full stop where a translator wrote two", () => {
+    expect(singleStops("ਪੈਸੇ ਨਹੀਂ ਲਏ।।")).toBe("ਪੈਸੇ ਨਹੀਂ ਲਏ।");
+    expect(singleStops("ଟଙ୍କା ନେବାକୁ ମନା କରିଦେଇଥିଲେ।।")).toBe("ଟଙ୍କା ନେବାକୁ ମନା କରିଦେଇଥିଲେ।");
+    expect(singleStops("बारिश हुई।.")).toBe("बारिश हुई।");
+    expect(singleStops("बारिश हुई.।")).toBe("बारिश हुई।");
+    expect(singleStops("It rained..")).toBe("It rained.");
+    expect(singleStops("और फिर...")).toBe("और फिर...");
+    expect(singleStops("एक। दो।")).toBe("एक। दो।");
   });
 
   it("removes stored translations with the story", async () => {
@@ -504,6 +634,15 @@ describe("family checks by code", () => {
     expect(codeReasons(en, "क्या तुम बारिश में घर जाते समय डर गई थीं?", "hi-IN", ammamma, true)).toContain("informal");
     expect(codeReasons(en, "क्या आप बारिश में घर जाते समय डर गई थीं?", "hi-IN", ammamma, true)).toEqual([]);
     expect(codeReasons(en, "ಮಳೆಯಲ್ಲಿ ಮನೆಗೆ ಹೋಗುವಾಗ ನಿನಗೆ ಭಯವಾಗಿತ್ತಾ?", "kn-IN", ammamma, true)).toContain("informal");
+    expect(codeReasons("Where did you buy the ticket?", "ನೀವು ಟಿಕೆಟ್ ಎಲ್ಲಿಂದ ಖರೀದಿಸಿದಿರಿ?", "kn-IN", ammamma, true)).toEqual([]);
+  });
+
+  it("takes off a name the English question does not have, and only that", () => {
+    const ammamma = { te: "అమ్మమ్మ", roman: "Ammamma" };
+    const strip = (en: string, text: string, kind: "question" | "line" = "question") => withoutExtraName({ kind, en }, text, "hi-IN", ammamma);
+    expect(strip("Where did you buy the ticket?", "अम्मम्मा, आपने टिकट कहाँ से खरीदा था?")).toBe("आपने टिकट कहाँ से खरीदा था?");
+    for (const same of [strip("Ammamma, where did you buy it?", "अम्मम्मा, आपने कहाँ से लिया?"), strip("Where?", "अम्मम्मा, आपने कहाँ से लिया?", "line")]) expect(same).toMatch(/^अम्मम्मा/);
+    expect(strip("Where did your sister go?", "अम्मम्मा की बहन कहाँ गईं?")).toBe("अम्मम्मा की बहन कहाँ गईं?");
     expect(codeReasons("Did it rain yesterday?", "ನಿನ್ನೆ ಮಳೆ ಬಂತಾ?", "kn-IN", ammamma, true)).toEqual([]);
     expect(codeReasons("She asked me, \"Are you cold?\"", "उसने पूछा, \"तुम्हें ठंड लग रही है?\"", "hi-IN", ammamma)).toEqual([]);
   });

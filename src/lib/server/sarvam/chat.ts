@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { chatPace } from "./chat-pace";
 import { paidCall } from "./client";
 import { chatCost, tokenUpperBound } from "./pricing";
 
@@ -42,6 +43,7 @@ export async function chatJson<T>(options: ChatOptions<T>): Promise<{ value: T; 
     path: "/v2/chat/completions",
     contentType: "application/json",
     timeoutMs: options.timeoutMs ?? 20_000,
+    pace: chatPace,
     body: () => body,
     parse: (json) => ChatResponse.parse(json),
     cost: (r) => chatCost(r.usage.prompt_tokens, r.usage.completion_tokens),

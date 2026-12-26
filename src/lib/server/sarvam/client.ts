@@ -28,6 +28,17 @@ export class SarvamError extends Error {
   }
 }
 
+/**
+ * Sarvam's per-minute limit (429) or its load (503) outlasted every retry, or this instance had no turn in time.
+ * Nothing was billed. It reaches the visitor as "busy, try again", never as a failure or half an answer.
+ */
+export class BusyError extends AppError {
+  constructor(readonly sarvamStatus: number) {
+    super("rate_limited", "Tiffin is busy right now. Please try again in a moment.");
+    this.name = "BusyError";
+  }
+}
+
 /** The call may have reached Sarvam and been billed. It is never repeated automatically. */
 export class AmbiguousCallError extends Error {
   constructor(readonly kind: string) {
@@ -46,16 +57,27 @@ export interface PaidCall<T> {
   timeoutMs: number;
   parse: (json: unknown) => T;
   cost: (result: T) => number;
+  /** Shared by every call of one kind on this instance: waits its turn before each attempt and hears about each 429. */
+  pace?: Pace;
+  /** How long this call may spend waiting to try again. Defaults to its own timeout, at most RETRY_BUDGET_MS. */
+  retryBudgetMs?: number;
+}
+
+export interface Pace {
+  turn(deadline: number): Promise<boolean>;
+  slowDown(ms: number): void;
 }
 
 const RETRYABLE = new Set([429, 503]);
-const MAX_ATTEMPTS = 4;
+const MAX_ATTEMPTS = 6;
+const RETRY_BUDGET_MS = 8000;
 /** Network failures that happen before any byte is sent, so Sarvam cannot have billed. */
 const NOT_SENT = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ERR_INVALID_URL"]);
 
 /**
  * Every paid request goes through here: reserve the worst case, call, then settle to the real cost.
- * 429 and 503 are retried a bounded number of times under the same reservation, since neither is billed.
+ * 429 and 503 are retried under the same reservation, since neither is billed, for as long as the call's retry budget
+ * allows; then BusyError.
  */
 export async function paidCall<T>(call: PaidCall<T>): Promise<T> {
   return (await callWithReservation(call, true)).result;
@@ -74,8 +96,13 @@ async function callWithReservation<T>(call: PaidCall<T>, settle: boolean): Promi
   if (!cfg.sarvamKey) throw new AppError("upstream", "The speech service is not set up.");
   const book = getLedger();
   const reservation = await book.reserve(call.kind, call.worstCase);
+  const deadline = Date.now() + (call.retryBudgetMs ?? Math.min(call.timeoutMs, RETRY_BUDGET_MS));
 
   for (let attempt = 1; ; attempt++) {
+    if (call.pace && !(await call.pace.turn(deadline))) {
+      await book.release(reservation.id);
+      throw new BusyError(429);
+    }
     let response: Response;
     try {
       const headers: Record<string, string> = { "api-subscription-key": cfg.sarvamKey };
@@ -109,19 +136,31 @@ async function callWithReservation<T>(call: PaidCall<T>, settle: boolean): Promi
     }
 
     const code = await errorCode(response);
-    if (RETRYABLE.has(response.status) && attempt < MAX_ATTEMPTS) {
-      await sleep(retryDelay(response, attempt));
-      continue;
+    if (RETRYABLE.has(response.status)) {
+      const delay = retryDelay(response, attempt);
+      if (attempt < MAX_ATTEMPTS && Date.now() + delay < deadline) {
+        if (call.pace) call.pace.slowDown(delay);
+        else await sleep(delay);
+        continue;
+      }
+      await book.release(reservation.id);
+      throw new BusyError(response.status);
     }
     await book.release(reservation.id);
     throw new SarvamError(response.status, code);
   }
 }
 
-function retryDelay(response: Response, attempt: number): number {
-  const header = Number(response.headers.get("retry-after"));
-  if (Number.isFinite(header) && header > 0) return Math.min(header * 1000, 4000);
-  return 250 * 3 ** (attempt - 1) + Math.random() * 100;
+/** Retry-After when Sarvam sends it, in seconds or as a date; otherwise a doubling wait with jitter, so callers spread out. */
+export function retryDelay(response: Response, attempt: number, now = Date.now()): number {
+  const header = response.headers.get("retry-after")?.trim();
+  if (header) {
+    const seconds = Number(header);
+    const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - now;
+    if (Number.isFinite(ms) && ms >= 0) return Math.max(ms, 100);
+  }
+  const ceiling = 400 * 2 ** (attempt - 1);
+  return ceiling / 2 + Math.random() * (ceiling / 2);
 }
 
 async function errorCode(response: Response): Promise<string> {

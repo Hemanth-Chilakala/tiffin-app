@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AppError } from "../errors";
 import { paidCall } from "./client";
 import { prismCost, tokenUpperBound } from "./pricing";
 
@@ -15,6 +16,28 @@ const PrismResponse = z.object({ answers: z.record(z.string(), Answer), usage: z
 
 export type PrismAnswers = z.infer<typeof PrismResponse>["answers"];
 
+/**
+ * Prism answered, but not every question, or not in the shape asked. Thrown after the call is settled, so it is
+ * billed normally. Callers treat it like any failed check: "not sure", never "fine".
+ */
+export class IncompleteAnswers extends AppError {
+  constructor() {
+    super("upstream", "The checks did not all come back. Please try again.");
+    this.name = "IncompleteAnswers";
+  }
+}
+
+const isProbability = (p: unknown) => typeof p === "number" && p >= 0 && p <= 1;
+
+/** Every question has its answer, of the type asked, with a probability between 0 and 1 for each option. */
+export function complete(answers: PrismAnswers, questions: Record<string, PrismQuestion>): boolean {
+  return Object.entries(questions).every(([id, q]) => {
+    const a = answers[id];
+    if (q.type === "noul") return a?.type === "noul" && isProbability(a.noul);
+    return a?.type === "choice" && Object.keys(q.criteria).every((option) => isProbability(a.probabilities[option]));
+  });
+}
+
 /** Sarvam Prism decisions: typed questions about one state, answered with probabilities. */
 export async function decide(state: string | Record<string, unknown>, questions: Record<string, PrismQuestion>): Promise<PrismAnswers> {
   const stateText = typeof state === "string" ? state : JSON.stringify(state);
@@ -30,10 +53,11 @@ export async function decide(state: string | Record<string, unknown>, questions:
     parse: (json) => PrismResponse.parse(json),
     cost: (r) => prismCost(r.usage.input_tokens),
   });
+  if (!complete(response.answers, questions)) throw new IncompleteAnswers();
   return response.answers;
 }
 
-/** Probability of yes, or of one option of a choice. Missing answers count as 0. */
+/** Probability of yes, or of one option of a choice. `decide` has made sure every answer asked for is there. */
 export function probability(answers: PrismAnswers, id: string, option?: string): number {
   const a = answers[id];
   if (!a) return 0;

@@ -20,8 +20,8 @@ export function config() {
       callPerVisitorPerHour: numberOr(env.LIMIT_CALL_PER_VISITOR_HOUR, 60),
       callPerDay: numberOr(env.LIMIT_CALL_PER_DAY, 1000),
       /** Two readings of a photo cost a credit, far more than anything else a visitor can start. */
-      lettersPerVisitorPerHour: numberOr(env.LIMIT_LETTERS_PER_VISITOR_HOUR, 10),
-      lettersPerDay: numberOr(env.LIMIT_LETTERS_PER_DAY, 120),
+      lettersPerVisitorPerHour: numberOr(env.LIMIT_LETTERS_PER_VISITOR_HOUR, 6),
+      lettersPerDay: numberOr(env.LIMIT_LETTERS_PER_DAY, 40),
       /** One story is one recording of up to 3 minutes, a few credits at most. */
       storiesPerVisitorPerDay: numberOr(env.LIMIT_STORIES_PER_VISITOR_DAY, 6),
       storiesPerDay: numberOr(env.LIMIT_STORIES_PER_DAY, 40),

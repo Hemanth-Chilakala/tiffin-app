@@ -22,25 +22,32 @@ const REFUSED = {
   unkind: "Tiffin will not put those words in Telugu.",
 } as const;
 
-/** The grandchild's own words, typed or spoken in English, turned into Telugu they can say. `onPhrase` gets each one that passes. */
+/**
+ * The grandchild's own words, typed or spoken in English, turned into Telugu they can say. `onPhrase` gets each one that passes.
+ * `cancel()`, a hidden page and leaving all end everything together: the request, the time limit, a pending permission
+ * and the recording. The draft stays.
+ */
 export function useOwnWords(elder: Elder | null, onPhrase: (p: OwnPhrase) => void) {
   const [text, setText] = useState("");
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   /** Grows with every request and when the page moves on, so a late answer is dropped. */
   const turn = useRef(0);
+  const abort = useRef<AbortController | null>(null);
   const done = useRef(onPhrase);
   done.current = onPhrase;
-  useEffect(() => () => void turn.current++, []);
 
   const send = useCallback(
     async (input: { text: string } | { audio: Blob }) => {
       if (!elder) return;
       const mine = ++turn.current;
+      abort.current?.abort();
+      const controller = new AbortController();
+      abort.current = controller;
       setWorking(true);
       setProblem(null);
       try {
-        const r = await sayYourWay(input, elder);
+        const r = await sayYourWay(input, elder, controller.signal);
         if (turn.current !== mine) return;
         // What was heard goes into the box, so a slip can be corrected instead of said again.
         if (r.heardEn) setText(r.heardEn.slice(0, OWN_WORDS_MAX));
@@ -50,12 +57,36 @@ export function useOwnWords(elder: Elder | null, onPhrase: (p: OwnPhrase) => voi
         if (turn.current === mine) setProblem(describeFailure(error).message);
       } finally {
         if (turn.current === mine) setWorking(false);
+        if (abort.current === controller) abort.current = null;
       }
     },
     [elder],
   );
 
   const hold = useHoldClip({ limitMs: 14_000, onClip: (audio) => void send({ audio }), onProblem: (p) => setProblem(PROBLEM[p]) });
+  const holdCancel = hold.cancel;
+
+  /** Stops waiting for an answer and stops any recording; nothing already said is sent. */
+  const cancel = useCallback(() => {
+    turn.current++;
+    abort.current?.abort();
+    abort.current = null;
+    holdCancel();
+    setWorking(false);
+    setProblem(null);
+  }, [holdCancel]);
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+
+  useEffect(() => {
+    const onHide = () => document.visibilityState === "hidden" && cancelRef.current();
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      turn.current++;
+      abort.current?.abort();
+    };
+  }, []);
 
   return {
     text,
@@ -67,11 +98,7 @@ export function useOwnWords(elder: Elder | null, onPhrase: (p: OwnPhrase) => voi
     problem,
     submit: () => text.trim() && void send({ text: text.trim() }),
     hold,
-    /** Stops waiting for an answer, for when the page goes back to something else. */
-    cancel: () => {
-      turn.current++;
-      setWorking(false);
-      setProblem(null);
-    },
+    /** For Back, Hang up and anything else that leaves the composer: no answer, recording or clip survives it. */
+    cancel,
   };
 }

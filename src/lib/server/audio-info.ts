@@ -83,6 +83,7 @@ function ogg(b: Uint8Array): number | null {
 
 interface Box {
   type: string;
+  start: number;
   body: number;
   end: number;
 }
@@ -100,7 +101,7 @@ function boxes(b: Uint8Array, start: number, end: number): Box[] {
       header = 16;
     } else if (size === 0) size = end - off;
     if (size < header) break;
-    out.push({ type, body: off + header, end: Math.min(off + size, end) });
+    out.push({ type, start: off, body: off + header, end: Math.min(off + size, end) });
     off += size;
   }
   return out;
@@ -181,6 +182,74 @@ function mp4(b: Uint8Array): number | null {
   const fragmentMs = timescale > 0 && fragmentEnd > 0 ? (fragmentEnd / timescale) * 1000 + 60 : 0;
   const best = Math.max(headerMs, fragmentMs);
   return best > 0 ? best : null;
+}
+
+/** A phone voice note is sound only. MP4, MOV and WebM files can also carry pictures, which Tiffin never passes on. */
+export function hasVideo(b: Uint8Array): boolean {
+  const format = sniff(b);
+  try {
+    if (format === "mp4") return mp4Handlers(b).some((h) => h === "vide" || h === "pict");
+    if (format === "webm") return webmHasVideo(b);
+  } catch {
+    // A file too damaged to walk is judged by the duration readers, which refuse it if they must.
+  }
+  return false;
+}
+
+function mp4Handlers(b: Uint8Array): string[] {
+  const moov = boxes(b, 0, b.length).find((x) => x.type === "moov");
+  if (!moov) return [];
+  return boxes(b, moov.body, moov.end)
+    .filter((x) => x.type === "trak")
+    .map((t) => child(b, child(b, t, "mdia"), "hdlr"))
+    .map((h) => (h && h.body + 12 <= h.end ? String.fromCharCode(...b.subarray(h.body + 8, h.body + 12)) : ""));
+}
+
+/** Tracks, then each TrackEntry's TrackType: 1 is video. Tracks come before the first Cluster. */
+function webmHasVideo(b: Uint8Array): boolean {
+  const INSIDE = new Set([0x18538067, 0x1654ae6b, 0xae]); // Segment, Tracks, TrackEntry
+  for (let off = 0; off < b.length; ) {
+    const id = readId(b, off);
+    if (!id || id.value === 0x1f43b675) return false; // Cluster: the media has begun
+    const size = readSize(b, off + id.length);
+    if (!size) return false;
+    const body = off + id.length + size.length;
+    if (INSIDE.has(id.value)) {
+      off = body;
+      continue;
+    }
+    if (id.value === 0x83 && readUint(b, body, size.value) === 1) return true;
+    if (id.value === 0x86 && String.fromCharCode(...b.subarray(body, Math.min(body + 2, b.length))) === "V_") return true;
+    if (size.unknown) return false;
+    off = body + size.value;
+  }
+  return false;
+}
+
+/**
+ * A copy of an MP4 or M4A with its tags (user data and metadata boxes, where phones keep names, places and dates)
+ * blanked in place: each becomes a "free" box of the same size full of zeros, which players skip, so no offset moves.
+ * Other formats come back as they are.
+ */
+export function withoutTags(b: Uint8Array): Uint8Array {
+  if (sniff(b) !== "mp4") return b;
+  const out = new Uint8Array(b);
+  const blank = (box: Box) => {
+    out.set([0x66, 0x72, 0x65, 0x65], box.start + 4); // "free"
+    out.fill(0, box.body, box.end);
+  };
+  const walk = (start: number, end: number, depth: number) => {
+    for (const box of boxes(b, start, end)) {
+      if (box.type === "udta" || box.type === "meta") blank(box);
+      else if (depth < 2 && (box.type === "moov" || box.type === "trak")) walk(box.body, box.end, depth + 1);
+    }
+  };
+  try {
+    walk(0, b.length, 0);
+  } catch {
+    return b;
+  }
+  return out;
 }
 
 const MP3_KBPS_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];

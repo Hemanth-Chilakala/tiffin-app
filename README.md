@@ -25,13 +25,20 @@ Telugu, answers in her own voice, and Tiffin helps you ask her the next question
 It is for people who grew up hearing Telugu and never learned to read it. So nothing important is ever shown only in
 Telugu script.
 
-## Three ways to use it
+## Five ways to use it
 
 | | | |
 | --- | --- | --- |
-| [**Practise**](https://tiffin-516836776248.asia-south1.run.app/call) | before the call | Talk to a made-up Ammamma until asking feels easy. |
-| [**Use it on a real call**](https://tiffin-516836776248.asia-south1.run.app/listen) | during the call | Put the call on speaker and open Tiffin on a second device. Hold the button while they talk, let go, and get one question to ask back. |
-| [**Send a voice note**](https://tiffin-516836776248.asia-south1.run.app/start) | between calls | They record a story from one link, with nothing to install. You hear it in their own voice, line by line with the meaning, and get up to two questions for the next call. |
+| [**Practise a call**](https://tiffin-516836776248.asia-south1.run.app/call) | before the call | Talk to a made-up Ammamma until asking feels easy. |
+| [**Get help on a real call**](https://tiffin-516836776248.asia-south1.run.app/listen) | during the call | Put the call on speaker and open Tiffin on a second device. Hold the button while they talk, let go, and get one question to ask back. |
+| [**Say your own news**](https://tiffin-516836776248.asia-south1.run.app/say) | any time | Type "I got a new job!" and get Telugu you can say, in English letters, with what it really says underneath. |
+| [**Ask for a story**](https://tiffin-516836776248.asia-south1.run.app/start) | between calls | They record a voice note from one link, with nothing to install. You hear it in their own voice, line by line with the meaning, and get up to two questions for the next call. |
+| [**Read their handwriting**](https://tiffin-516836776248.asia-south1.run.app/letter) | when you find an old page | Photograph a recipe or letter. Tiffin reads it line by line, marks the words it is unsure of, and gives you something to ask about it. |
+
+**One story can reach the whole family.** If the elder says yes, their voice note can be shared with relatives who read
+Hindi, Marathi, Kannada, Tamil, Malayalam, Bengali, Gujarati, Punjabi, Odia or English. They hear the same voice, read it
+in their own language, and get a Telugu question for a call of their own.
+[Open a sample in ten languages](https://tiffin-516836776248.asia-south1.run.app/family/sample).
 
 ## What happens when you let go of the button
 
@@ -68,9 +75,11 @@ whether anything was added, changed or missed. When it is not sure, Tiffin says 
 | Model | Where |
 | --- | --- |
 | **Saaras v4** | Hears elders, learners and the practice call. Batch jobs with word times for voice notes. |
-| **Sarvam 105B** | Ammamma's replies, the English meaning, the questions, and voice note translation. |
-| **Sarvam Prism** | Checks every meaning and every question, and decides whether your practice attempt asked the right thing. |
+| **Sarvam 105B** | Ammamma's replies, the English meaning, the questions, your own news in Telugu, tidying a handwritten page, and stories in nine more languages. |
+| **Sarvam Prism** | Checks every meaning, question and translation, and decides whether your practice attempt asked the right thing. |
 | **Bulbul v4 Flash** | Ammamma's voice, and the slow reading of each question. |
+| **Document AI** | Reads the handwriting. Every page is read twice, and words where the two readings differ are marked. |
+| **Mayura** | Second translator, for your own news or a story line that failed its check. |
 | **Transliteration** | Backup reading in English letters when the main one fails its check. |
 
 All calls go through one place: [`src/lib/server/sarvam`](src/lib/server/sarvam). Every paid call reserves its
@@ -97,14 +106,22 @@ and every failure are in [`eval/`](eval/README.md).
 ## Privacy
 
 - On a real call, nothing is heard unless you hold the button, and Tiffin asks you to tell the other person first.
-- We do not save live clips or practice calls. A voice note is processed only after the person who recorded it presses
-  send, and you can delete it.
-- Audio is sent to Sarvam to be processed, and Sarvam may keep it for some time. Every page that records says so.
-- Tiffin never copies anyone's real voice. Elders are always heard as themselves.
+- Your audio, typed messages and page photos are sent to Sarvam to be processed, and Sarvam may keep them for some time.
+  The pages say so. Please leave out identity cards and bank papers.
+- Tiffin does not save live clips, practice calls, the news you type, or page photos and their readings. Your browser may
+  remember the name you use for your elder, your reading language and your private story links.
+- A voice note is processed only after the person who recorded it presses send. If you add a recording you already have,
+  you confirm that they agreed. The recording, its words, translations and questions stay until you delete the story.
+- Sharing with relatives needs a separate yes. Anyone with the family link can listen and read. You can turn the link
+  off, which stops it for everyone.
+- Deleting a story cannot remove copies someone saved elsewhere, or copies Sarvam may keep.
+- Tiffin never copies anyone's real voice. The practice Ammamma and the slow readings are synthetic voices.
 
 ## What it cannot do yet
 
-- Telugu and English only.
+- The person who tells the story speaks Telugu, and so do the calls. Other languages are only for reading a shared story.
+- Difficult handwriting is still misread. Marked words are guesses, and an unmarked word can be wrong too.
+- Translations into the nine other languages have not been checked by native speakers.
 - It has not been tested with real elders, or on many different phones.
 - It can still mishear. That is why their own voice is always the thing to trust.
 

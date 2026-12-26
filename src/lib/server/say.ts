@@ -2,10 +2,12 @@ import { z } from "zod";
 import type { SayResponse } from "../contracts";
 import { ticketFor } from "./call";
 import { codeReasons } from "./checks/meaning";
+import { AppError } from "./errors";
 import { isInformal, type Elder } from "./checks/question";
 import { letterReading } from "./roman";
 import { chatJson, decide, probability, transcribeClip, translate } from "./sarvam";
-import { hasTelugu, letters, roughRoman, words } from "./text/telugu";
+import { BusyError } from "./sarvam/client";
+import { hasTelugu, letters, roughRoman, similar, words } from "./text/telugu";
 
 /**
  * Say it your way: what the grandchild wants to say, in English, Telugu in English letters or a mix, becomes polite
@@ -38,18 +40,36 @@ const ADDRESS_EN = new Set([
   "mamma", "momma", "mama",
 ]);
 const GREETING = /^(hi|hello|hey)$/i;
+const GRANDMOTHER_EN = new Set(["grandma", "granny", "grandmother", "gran", "nan"]);
+const GRANDFATHER_EN = new Set(["grandpa", "grandfather", "granddad", "grandad", "tatayya", "thatayya", "thathayya", "tathayya", "thatha", "tata", "tatha"]);
+const GRANDMOTHER_TE = new Set(["అమ్మమ్మ", "నానమ్మ", "నాయనమ్మ", "నాన్నమ్మ", "బామ్మ", "అవ్వ", "జేజమ్మ"]);
+const GRANDFATHER_TE = new Set(["తాతయ్య", "తాత"]);
+/** Words after a name that make it the one spoken about: "Ammamma ki cheppandi" is "tell Ammamma". */
+const ABOUT_THEM = new Set(["ki", "ku", "ni", "nu", "tho", "to", "di", "dhi", "kosam", "valla", "gurinchi", "daggara", "intlo", "intiki", "ante", "kanna", "laga", "garini", "gariki"]);
 
 /** "Grandma, ..." or "..., Ammamma?": the address comes off, so the models only translate the message and the family's word goes back on. */
 export function splitAddress(text: string, elder: Elder): { addressed: boolean; rest: string } {
   const isAddress = (w: string) => {
     const bare = w.replace(/(garu|gaaru)$/i, "").toLowerCase();
-    return ADDRESS_EN.has(bare) || bare === elder.roman.toLowerCase() || w === elder.te || w.replace(/(ా|గారు|గారూ)$/u, "") === elder.te.replace(/ా$/u, "");
+    if (bare === elder.roman.toLowerCase() || w === elder.te || w.replace(/(ా|గారు|గారూ)$/u, "") === elder.te.replace(/ా$/u, "")) return true;
+    // Any word for a grandparent, but not a grandfather's for a grandmother: to Ammamma, "Thatayya, ..." speaks to him.
+    const own = elder.te.replace(/\s*గారు$/u, "");
+    if (GRANDMOTHER_TE.has(own) && GRANDFATHER_EN.has(bare)) return false;
+    if (GRANDFATHER_TE.has(own) && ADDRESS_EN.has(bare) && !GRANDFATHER_EN.has(bare)) return false;
+    return ADDRESS_EN.has(bare);
   };
   const lead = /^\s*(?:(hi|hello|hey)\s+)?([^\s,!.:?]+)(?:\s+(?:garu|gaaru|గారు))?(?:\s*[,!:]\s*|\s*$)(.*)$/isu.exec(text);
   if (lead && isAddress(lead[2]!) && !GREETING.test(lead[2]!)) {
     const greeting = lead[1] ? `${lead[1].charAt(0).toUpperCase()}${lead[1].slice(1).toLowerCase()}!` : "";
     const body = lead[3]!.trim();
     return { addressed: true, rest: greeting && body ? `${greeting} ${body.charAt(0).toUpperCase()}${body.slice(1)}` : greeting || body };
+  }
+  // Telugu in English letters often has no comma after the name: "Ammamma repu nenu ...". Only their own word, though:
+  // to Ammamma, "Thatayya ela unnaru?" asks about him. And not "Ammamma ki ...", which is about her.
+  const bare = /^\s*([A-Za-z]+)(?:\s+(?:garu|gaaru))?\s+([A-Za-z]+)(.*)$/su.exec(text);
+  if (bare && similar(sounded(bare[1]!), sounded(elder.roman)) >= 0.8 && !ABOUT_THEM.has(bare[2]!.toLowerCase())) {
+    const body = `${bare[2]}${bare[3]}`.trim();
+    if ((body.toLowerCase().match(/[a-z']+/g) ?? []).some((t) => TELUGU_WORDS.has(t))) return { addressed: true, rest: body };
   }
   const tail = /^(.+?)\s*,\s*([^\s,!.:?]+)(?:\s+(?:garu|gaaru))?\s*([?.!]*)\s*$/isu.exec(text);
   if (tail && isAddress(tail[2]!)) return { addressed: true, rest: `${tail[1]!.trim()}${tail[3] || ""}` };
@@ -65,7 +85,7 @@ function withAddressEn(en: string, elder: Elder, addressed: boolean, original: s
 }
 
 /** Telugu words for calling an elder. The models add one now and then; only the family's own word may go back on. */
-const ADDRESS_TE = "(అమ్మమ్మ|నానమ్మ|నాయనమ్మ|నాన్నమ్మ|బామ్మ|అవ్వ|అమ్మ|తాతయ్య|తాత|అమ్మగారు)(?:ా|గారు|గారూ)?";
+const ADDRESS_TE = "(అమ్మమ్మ|నానమ్మ|నాయనమ్మ|నాన్నమ్మ|బామ్మ|అవ్వ|అమ్మ|తాతయ్య|తాత|అమ్మగారు)(?:ా|\\s?గారు|\\s?గారూ)?";
 const LEADING_TE = new RegExp(`^${ADDRESS_TE}\\s*[,!]\\s*`, "u");
 const TRAILING_TE = new RegExp(`\\s*,\\s*${ADDRESS_TE}\\s*([?.!]*)$`, "u");
 
@@ -343,13 +363,41 @@ const HURTFUL = {
 };
 export const HURTFUL_AT = 0.5;
 
-/** Asked of Prism at the same time as the translation, so it costs no time. A failure here is not a refusal. */
-export async function hurtfulScore(text: string): Promise<number> {
+/**
+ * Asked of Prism at the same time as the translation, so it costs no time. Null when it could not be asked: then no
+ * phrase goes out, since the chat model's own opinion is not enough on its own.
+ */
+export async function hurtfulScore(text: string): Promise<number | null> {
   try {
     return probability(await decide(`TEXT (what a grandchild wants to say to an elder of their family): ${text}`, { hurtful: HURTFUL }), "hurtful");
-  } catch {
-    return 0;
+  } catch (err) {
+    if (err instanceof BusyError) throw err;
+    return null;
   }
+}
+
+// ---------------------------------------------------------------- the elder's word
+
+
+/** English letters as they sound, so that "Thatayya" and తాతయ్య (taatayya) read alike. */
+function sounded(latin: string): string {
+  return latin.toLowerCase().replace(/(garu|gaaru)$/, "").replace(/[^a-z]/g, "").replace(/([kgcjtdpb])h/g, "$1").replace(/w/g, "v")
+    .replace(/(.)\1+/g, "$1");
+}
+
+/**
+ * The family's word for the elder goes on every phrase and its reading, so the two halves must be the same word: the
+ * Telugu read aloud sounds like the English letters, or both are a grandmother or both a grandfather. "Ammamma" with
+ * తాతయ్య once gave a reading that said one and Telugu that said the other.
+ */
+export function elderMatches(elder: Elder): boolean {
+  const te = elder.te.trim().replace(/[\u200C\u200D]/g, "");
+  const roman = elder.roman.trim();
+  if (!/^[\u0C00-\u0C7F]+(?: [\u0C00-\u0C7F]+){0,2}$/u.test(te) || !/^[A-Za-z][A-Za-z' -]{0,38}$/.test(roman)) return false;
+  if (similar(sounded(roughRoman(te)), sounded(roman)) >= 0.75) return true;
+  const word = te.replace(/\s*గారు$/u, "");
+  const en = roman.toLowerCase();
+  return (GRANDMOTHER_EN.has(en) && GRANDMOTHER_TE.has(word)) || (GRANDFATHER_EN.has(en) && GRANDFATHER_TE.has(word));
 }
 
 // ---------------------------------------------------------------- putting it together
@@ -359,8 +407,13 @@ export async function heardFromAudio(audio: NonNullable<SayInput["audio"]>): Pro
   return t.text.slice(0, 300);
 }
 
+/**
+ * When Sarvam stays busy, paidCall's BusyError reaches the visitor as "busy, try again": never a refusal, and never a
+ * phrase that skipped a check.
+ */
 export async function sayYourWay(input: SayInput, trace?: SayTrace): Promise<SayResponse> {
   const { elder } = input;
+  if (!elderMatches(elder)) throw new AppError("bad_request", "The name for your elder and its Telugu do not match. Please choose the name again.");
   const started = performance.now();
   const mark = (k: string) => trace && (trace.timings[k] = Math.round(performance.now() - started));
   const said = (input.text ?? (input.audio ? await heardFromAudio(input.audio) : "")).trim();
@@ -379,8 +432,9 @@ export async function sayYourWay(input: SayInput, trace?: SayTrace): Promise<Say
   const english = tidyEnglish(meaning);
   if (letters(english).length < 2) return { heardEn: "", phrase: null, reason: "not_heard" };
   const heardEn = withAddressEn(english, elder, addressed, said);
-  if (trace) trace.hurtful = hurtful;
-  if (model.hurtful || hurtful >= HURTFUL_AT) return { heardEn, phrase: null, reason: "unkind" };
+  if (trace && hurtful !== null) trace.hurtful = hurtful;
+  if (model.hurtful || (hurtful ?? 0) >= HURTFUL_AT) return { heardEn, phrase: null, reason: "unkind" };
+  if (hurtful === null) return { heardEn, phrase: null, reason: "not_sure" };
 
   let chosen = await checkTelugu(model.te, english, elder);
   trace?.candidates.push({ source: "chat", ...chosen });
@@ -388,17 +442,29 @@ export async function sayYourWay(input: SayInput, trace?: SayTrace): Promise<Say
   if (chosen.failures.length) {
     // One more try from the chat model, told what was wrong, and Mayura, which makes other mistakes, side by side.
     const failed = chosen;
+    let limited = false;
+    const skip = (err: unknown) => {
+      if (err instanceof BusyError) limited = true;
+      return null;
+    };
+    const again = askSay(rest, elder, failed);
     const tries = await Promise.all([
-      askSay(rest, elder, failed).then((r) => checkTelugu(r.te, english, elder)).catch(() => null),
+      again.then((r) => checkTelugu(r.te, english, elder)).catch(skip),
       translate({ text: english, from: "en-IN", to: "te-IN", model: "mayura:v1", timeoutMs: 4000 })
-        .then((te) => checkTelugu(withoutAddressTe(te), english, elder)).catch(() => null),
+        .then((te) => checkTelugu(withoutAddressTe(te), english, elder)).catch(skip),
     ]);
+    // The second answer is judged like the first: if it calls the words hurtful, they are refused.
+    if (await again.then((r) => r.hurtful, () => false)) return { heardEn, phrase: null, reason: "unkind" };
     tries.forEach((t, i) => t && trace?.candidates.push({ source: i === 0 ? "chat_again" : "mayura", ...t }));
     chosen = tries.find((t) => t && t.failures.length === 0) ?? failed;
     mark("second");
+    // A second try that never ran is no reason to say "not sure".
+    if (chosen.failures.length && limited) throw new BusyError(429);
   }
   if (chosen.failures.length) return { heardEn, phrase: null, reason: "not_sure" };
   const te = withAddressTe(chosen.te, elder, addressed);
+  // The line as it will be said, with the family's word on it, passes the same code checks.
+  if (addressed && codeFailures(te, heardEn, elder).length) return { heardEn, phrase: null, reason: "not_sure" };
   return {
     heardEn,
     phrase: { te, roman: letterReading(te, elder), en: heardEn, ticket: ticketFor(te), backEn: withAddressEn(chosen.backEn, elder, addressed, said) },

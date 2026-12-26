@@ -7,7 +7,7 @@ const TEXT: Record<Demo["voice"], { main: string; more: string }> = {
 };
 
 /** The bar at the foot of every demo screen. It always says what her voice is, and never suggests she is live. */
-export function VoiceBar({ voice, practiceLive = false }: { voice: Demo["voice"]; practiceLive?: boolean }) {
+export function VoiceBar({ voice, practiceLive = false, before = false }: { voice: Demo["voice"]; practiceLive?: boolean; /** The first screen, where nothing has played yet. */ before?: boolean }) {
   return (
     <p className={[styles.voice, practiceLive ? styles.dark : ""].join(" ")} role="note">
       {practiceLive ? (
@@ -15,7 +15,7 @@ export function VoiceBar({ voice, practiceLive = false }: { voice: Demo["voice"]
       ) : (
         <span>
           {TEXT[voice].main}
-          <span className={styles.more}>{TEXT[voice].more}</span>
+          {before ? null : <span className={styles.more}>{TEXT[voice].more}</span>}
         </span>
       )}
     </p>

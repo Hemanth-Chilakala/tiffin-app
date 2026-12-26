@@ -10,7 +10,7 @@ type Elder = Story["elder"];
 export type CreatedStory = { storyId: string; ownerToken: string; recordToken: string; elder: Elder };
 
 /** Telugu here needs a fluent check. The WhatsApp message that carries her recording link. */
-export const elderMessage = (elder: Elder, link: string) => `${elder.te}, మీకు గుర్తున్న కథ ఒకటి రికార్డ్ చేసి పంపండి. ఒక్క బటన్ నొక్కితే చాలు.\n${link}`;
+export const elderMessage = (elder: Elder, link: string) => `${elder.te}, మీకు గుర్తున్న ఓ కథ చెప్తారా? ఈ లింక్ తెరిచి మీ మాటల్లో చెప్పి పంపండి.\n${link}`;
 
 /** The made-up story of the demo, for seeing the whole thing work without a recording of your own. */
 const SAMPLE = { elder: { te: "అమ్మమ్మ", roman: "Ammamma" }, audioUrl: "/demo/story.mp3" };

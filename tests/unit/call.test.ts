@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALL_OPENING } from "../../src/content/call";
 import type { CallLine } from "../../src/lib/contracts";
-import { checkTicket, flawed, say, strays, ticketed, tidy } from "../../src/lib/server/call";
+import { checkTicket, flawed, next, say, strays, ticketed, tidy, voice } from "../../src/lib/server/call";
 import { aboutThem, isKind } from "../../src/lib/server/checks/question";
 import { respond, sameQuestion } from "../../src/lib/server/listen";
 import { setLedger } from "../../src/lib/server/sarvam/client";
@@ -37,6 +37,25 @@ describe("practice call", () => {
     expect(() => checkTicket({ ...line, te: "ఇంకేదో మాట." })).toThrow();
     expect(() => checkTicket({ te: line.te, ticket: "" })).toThrow();
     expect(checkTicket({ te: CALL_OPENING.suggestion.te, ticket: "" })).toBe(CALL_OPENING.suggestion.te);
+  });
+
+  it("never voices a learner's own line as her, nor one of hers as theirs", async () => {
+    const mine = ticketed("నాకు కొత్త ఉద్యోగం వచ్చింది.");
+    const hers = ticketed("పులిహోర చేశాను.", "her");
+    expect(() => checkTicket(mine, "her")).toThrow();
+    expect(() => checkTicket(hers, "learner")).toThrow();
+    expect(() => checkTicket({ te: CALL_OPENING.suggestion.te, ticket: "" }, "her")).toThrow();
+    expect(checkTicket(hers, "her")).toBe(hers.te);
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    await expect(voice(mine, "her")).rejects.toMatchObject({ code: "bad_request" });
+    await expect(voice(hers, "slow")).rejects.toMatchObject({ code: "bad_request" });
+    await expect(next(mine, [], [])).rejects.toMatchObject({ code: "bad_request" });
+    expect(fetch).not.toHaveBeenCalled();
+    // Her reply comes back with a ticket for her voice.
+    chatReplies(["పులిహోర చేశాను."]);
+    const r = await say({ audio: null, say: ticketed("మీరు ఏం వండారు?"), history: [], suggested: null, last: false });
+    expect(checkTicket(r.reply!, "her")).toBe("పులిహోర చేశాను.");
   });
 
   it("notices a man's verb form and a line she has already said", () => {
@@ -84,12 +103,15 @@ describe("questions already asked", () => {
 
   it("never come round again, not even the ones written by hand", async () => {
     const q = "ఆ గుడి ఎలా ఉండేది?";
-    vi.stubGlobal("fetch", async (url: string) => {
-      if (String(url).includes("systemone")) return jsonResponse({ answers: {}, usage: { input_tokens: 1 } });
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (String(url).includes("systemone")) {
+        const asked = Object.keys(JSON.parse(String(init.body)).questions as Record<string, unknown>);
+        return jsonResponse({ answers: Object.fromEntries(asked.map((k) => [k, { type: "noul", noul: 0 }])), usage: { input_tokens: 1 } });
+      }
       const v = { english: "We stayed in the temple for three days.", ...Object.fromEntries([1, 2, 3].flatMap((i) => [[`q${i}_te`, q], [`q${i}_en`, "What was that temple like?"], [`q${i}_roman`, "Aa gudi ela undedi?"], [`q${i}_detail`, "గుడి"]])) };
       return jsonResponse({ choices: [{ message: { content: JSON.stringify(v) }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
     });
-    const r = await respond("మేము మూడు రోజులు గుడిలో ఉన్నాం", elder, [], { asked: [`${elder.te}, ${q}`, "అమ్మమ్మ, అప్పుడు మీకు ఎలా అనిపించింది?"] });
+    const r = await respond("చిన్నప్పుడు మేము మూడు రోజులు గుడిలో ఉన్నాం", elder, [], { asked: [`${elder.te}, ${q}`, "అమ్మమ్మ, అప్పుడు మీకు ఎలా అనిపించింది?"] });
     expect(r.question?.te).toContain("ఇంకా ఏం గుర్తుంది");
   });
 });
@@ -101,7 +123,7 @@ describe("when someone has died", () => {
     expect(isKind("ఆయన ఎప్పుడు చనిపోయారు?", heard)).toBe(false);
     expect(isKind("ఆయన ఏ పాటలు పాడేవారు?", heard)).toBe(true);
     expect(isKind("ఎందుకు పుల్లగా వచ్చింది?", "పులిహోర పుల్లగా వచ్చింది.")).toBe(true);
-    expect(aboutThem(heard, elder)?.en).toContain("what were they like");
+    expect(aboutThem(heard, elder)?.en).toContain("what was my grandfather like");
     expect(aboutThem("పులిహోర చేశాను.", elder)).toBeNull();
   });
 });
@@ -127,7 +149,7 @@ describe("when Sarvam refuses one of the two language calls", () => {
     busyFor("listen_reply");
     const r = await respond("పొద్దున్నే పులిహోర చేశాను కన్నా", elder, []);
     expect(r).toMatchObject({ heardEn: "I made pulihora this morning, dear.", support: { status: "ok" } });
-    expect(r.question?.en).toContain("how did you feel");
+    expect(r.question?.en).toContain("tell me more");
   });
 });
 

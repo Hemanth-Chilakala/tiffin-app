@@ -50,7 +50,10 @@ function isJpeg(b: Uint8Array): boolean {
 
 const ascii = (b: Uint8Array, at: number) => String.fromCharCode(b[at]!, b[at + 1]!, b[at + 2]!, b[at + 3]!);
 
-/** IHDR must come first; an animation control chunk before the image data makes it an animated PNG; IEND must be there. */
+/**
+ * IHDR must come first; an animation control chunk before the image data makes it an animated PNG. Every chunk must
+ * fit in the file, the image data must not be empty, and IEND must be there: a cut-off upload is not a photo.
+ */
 function pngSize(b: Uint8Array): { width: number; height: number } | "animated" | null {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (b.length < 33 || ascii(b, 12) !== "IHDR") return null;
@@ -60,15 +63,20 @@ function pngSize(b: Uint8Array): { width: number; height: number } | "animated" 
   for (let off = 8; off + 12 <= b.length; ) {
     const length = v.getUint32(off);
     const type = ascii(b, off + 4);
+    if (off + 12 + length > b.length) return null;
     if (type === "acTL" && !sawData) return "animated";
-    if (type === "IDAT") sawData = true;
+    if (type === "IDAT" && length > 0) sawData = true;
     if (type === "IEND") return sawData && width > 0 && height > 0 ? { width, height } : null;
     off += 12 + length;
   }
   return null;
 }
 
-/** Walks the markers to the frame header. A progressive or baseline frame is fine; one with no scan data is not a photo. */
+/**
+ * Walks the markers to the frame header. A progressive or baseline frame is fine; one with no scan data, or cut off
+ * before its end-of-image marker, is not a photo. Inside the scan a 0xFF byte is never followed by 0xD9, so that pair
+ * after the scan header is the real end (phones may add more after it).
+ */
 function jpegSize(b: Uint8Array): { width: number; height: number } | null {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let size: { width: number; height: number } | null = null;
@@ -91,8 +99,17 @@ function jpegSize(b: Uint8Array): { width: number; height: number } | null {
       size = { height: v.getUint16(off + 5), width: v.getUint16(off + 7) };
     }
     // The scan follows; the frame header has been read by then.
-    if (marker === 0xda) return size && size.width > 0 && size.height > 0 ? size : null;
+    if (marker === 0xda) {
+      const scan = off + 2 + length;
+      if (!size || size.width <= 0 || size.height <= 0 || scan >= b.length) return null;
+      return hasEnd(b, scan) ? size : null;
+    }
     off += 2 + length;
   }
   return null;
+}
+
+function hasEnd(b: Uint8Array, from: number): boolean {
+  for (let i = from + 1; i + 1 < b.length; i++) if (b[i] === 0xff && b[i + 1] === 0xd9) return true;
+  return false;
 }

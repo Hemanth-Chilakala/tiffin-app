@@ -66,6 +66,13 @@ export const Story = z.object({
   createdAt: z.string(),
   /** Whether relatives can be given a link of their own. Decided when the story is approved: by whoever told it on their own page, or by an owner who adds a voice note and confirms they said yes. */
   family: z.enum(["not_allowed", "off", "on"]).optional(),
+  /**
+   * Who added the recording: "elder" through the recording link, "owner" from the owner's page, null when there is none
+   * or the story is older than this field. Only the one who added it can send it, so the owner never sends the elder's.
+   */
+  uploadedBy: z.enum(["elder", "owner"]).nullable().optional(),
+  /** The made-up sample voice note, recognised by the server from its bytes. Every page that shows it says it is made up. */
+  sample: z.boolean().optional(),
 });
 
 /** The public demo. `voice` drives the label that is always on screen. */
@@ -189,6 +196,8 @@ export const FamilyStory = z.object({
   lines: z.array(z.object({ id: z.string(), startMs: z.number(), endMs: z.number(), text: z.string(), support: z.enum(["ok", "listen"]) })),
   /** Telugu questions to ask on a call. `say` is the Telugu in letters this reader knows, `text` its meaning in their language. */
   questions: z.array(z.object({ id: z.string(), say: z.string(), text: z.string() })).max(2),
+  /** The made-up sample voice note: the page says so. */
+  sample: z.boolean().optional(),
 });
 
 /**
@@ -208,6 +217,11 @@ export const LetterResponse = z.object({
   lines: z.array(LetterLine).max(60),
   /** Something to ask the writer about this page. Can be voiced with /api/call/voice. */
   question: Phrase.extend({ ticket: z.string() }).nullable(),
+  /**
+   * True when only one of the two readings of the photo worked. Hard-to-read words are found by comparing the two,
+   * so then any word may be misread, marked or not, and the page should say so.
+   */
+  readOnce: z.boolean().optional(),
 });
 
 /** GET /api/status  tells the interface whether live features can run right now */
