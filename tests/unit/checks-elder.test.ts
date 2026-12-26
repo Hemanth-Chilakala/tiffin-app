@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { letterReading } from "../../src/lib/server/roman";
 import { aboutThem, guardQuestion, isKind, kindly, moreQuestion, ownRelative } from "../../src/lib/server/checks/question";
 import { situationFromWords } from "../../src/lib/server/checks/situation";
 import { restoreAddressEn } from "../../src/lib/server/roman";
@@ -119,5 +120,17 @@ describe("whose relative, and when", () => {
     expect(new Set(now).size).toBe(3);
     for (const en of now) expect(en).toMatch(/tell me more|what else is new|what else did you do today/);
     expect(moreQuestion("చిన్నప్పుడు కాలవలో ఈత కొట్టేవాళ్లం.", elder, 0).en).toContain("how did you feel then");
+  });
+});
+
+describe("English words in a reading", () => {
+  const me = { te: "అమ్మమ్మ", roman: "Ammamma" };
+  it("spells borrowed words the English way and keeps the Telugu ending", () => {
+    expect(letterReading("నాకు కొత్త జాబ్ వచ్చింది! నేను సోమవారం స్టార్ట్ చేస్తున్నాను.", me)).toBe("Naaku kotta job vachchindi! Nenu somavaaram start chestunnaanu.");
+    expect(letterReading("స్కూల్లో టీచర్‌గా పని మొదలుపెట్టాను.", me)).toBe("School-lo teacher-gaa pani modalupettaanu.");
+    expect(letterReading("ఆఫీసుకి బస్సులో వెళ్తాను.", me)).toBe("Office-ki bus-lo veltaanu.");
+  });
+  it("leaves Telugu words that only start alike", () => {
+    for (const te of ["ఆ కాలం బాగుండేది", "కారం ఎక్కువైంది", "కాలు నొప్పిగా ఉంది", "పాలు తాగు", "బసవ వచ్చాడు"]) expect(letterReading(te, me)).not.toMatch(/call|car\b|car-|bus|pass/);
   });
 });

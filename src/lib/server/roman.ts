@@ -244,7 +244,7 @@ function forSaying(reading: string, te: string, elder: Elder): string {
     return NUMBER_WORDS[n] ?? (n > 20 && n < 100 ? `${NUMBER_WORDS[n - (n % 10)]} ${n % 10 === 1 ? "okati" : NUMBER_WORDS[n % 10]}` : d);
   });
   const eased = easyVowels(spelled, te);
-  return sayWhich(tellOldFromSong(eased, te), te);
+  return borrowedWords(sayWhich(tellOldFromSong(eased, te), te), te);
 }
 
 /** పాత ("old") and పాట ("song") both come out as "paata"; the first is written "paatha". */
@@ -253,6 +253,42 @@ function tellOldFromSong(roman: string, te: string): string {
   const tokens = roman.split(/\s+/);
   if (tokens.length !== teWords.length) return roman;
   return tokens.map((t, i) => (teWords[i]!.startsWith("పాత") ? t.replace(/^(p)a+t(?!h)/i, "$1aath") : t)).join(" ");
+}
+
+/** English words people use in Telugu, without the last sign: "స్కూల" for స్కూల్ and స్కూలు. */
+const BORROWED: Record<string, string> = {
+  జాబ: "job", స్టార్ట: "start", ఆఫీస: "office", స్కూల: "school", కాలేజ: "college", బస్స: "bus", బస: "bus", ట్రైన: "train", కార: "car", బైక: "bike",
+  ఫ్లైట: "flight", టికెట: "ticket", ఫోన: "phone", కాల: "call", మెసేజ: "message", ల్యాప్‌టాప: "laptop", ల్యాప్టాప: "laptop", కంప్యూటర: "computer", టీచర: "teacher",
+  డాక్టర: "doctor", హాస్పిటల: "hospital", ఆపరేషన: "operation", ఇంటర్వ్యూ: "interview", ప్రమోషన: "promotion", ప్రాజెక్ట: "project", ఎగ్జామ: "exam", క్లాస: "class",
+  ఇంగ్లీష: "English", సండే: "Sunday", మండే: "Monday", హ్యాపీ: "happy", బర్త్‌డే: "birthday", పార్టీ: "party", ఫ్రెండ: "friend", హోటల: "hotel", రూమ: "room", టీమ: "team",
+  మేనేజర: "manager", కంపెనీ: "company", ఇంజనీర: "engineer", వీసా: "visa", పాస: "pass", ఫీజ: "fees", కేక: "cake", వీడియో: "video", రేడియో: "radio", టీవీ: "TV",
+};
+/** కాల and కార start Telugu words too (కాలం, కారం), so those need the English ending ్. */
+const NEEDS_VIRAMA = new Set(["కాల", "కార", "బస", "పాస", "కేక", "రూమ"]);
+const TAKES = "(లో|లోకి|కి|కు|ని|తో|గా|లు|లకి|లకు|లో?నే|లోనూ|లోంచి)?";
+
+/** "Naaku kotta jaab": an English word is easier to read, and to say, in its own spelling: "job", "school-lo". */
+export function borrowedWords(roman: string, te: string): string {
+  const teWords = words(te);
+  const tokens = roman.split(/(\s+)/);
+  const spots = tokens.flatMap((t, i) => (/[A-Za-z0-9]/.test(t) ? [i] : []));
+  if (spots.length !== teWords.length) return roman;
+  spots.forEach((at, n) => {
+    const word = teWords[n]!.replace(/[\u200B-\u200D]/gu, "");
+    for (const [stem, english] of Object.entries(BORROWED)) {
+      const bare = stem.replace(/[\u200B-\u200D]/gu, "");
+      const sign = /[\u0C15-\u0C39]$/u.test(bare) ? (NEEDS_VIRAMA.has(stem) ? "్" : "[్ుి]?") : "";
+      const found = new RegExp(`^${bare}${sign}${TAKES}$`, "u").exec(word);
+      if (!found) continue;
+      const token = tokens[at]!;
+      const lead = /^[^A-Za-z0-9]*/.exec(token)![0];
+      const tail = /[^A-Za-z0-9]*$/.exec(token)![0];
+      const said = /^[A-Z]/.test(token.slice(lead.length)) ? english.charAt(0).toUpperCase() + english.slice(1) : english;
+      tokens[at] = lead + said + (found[1] ? `-${roughRoman(found[1]).replace(/oo/g, "o")}` : "") + tail;
+      return;
+    }
+  });
+  return tokens.join("");
 }
 
 function sayWhich(eased: string, te: string): string {

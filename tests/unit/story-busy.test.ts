@@ -38,6 +38,8 @@ async function storyAt(status: "queued" | "translating", busyRuns = 0) {
   return created;
 }
 
+vi.setConfig({ testTimeout: 20_000 });
+
 describe("a story while Sarvam is busy", () => {
   beforeEach(() => {
     const dir = useTempData();

@@ -179,7 +179,7 @@
 }
 
 /* Short laptop screens: the say screen holds the question, the lid, two text buttons and the data notice. */
-@media (min-width: 761px) and (max-height: 700px) {
+@media (min-width: 761px) and (max-height: 820px) {
   .main {
     padding-top: 60px;
     padding-bottom: 12px;
