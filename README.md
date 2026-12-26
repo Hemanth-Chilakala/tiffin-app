@@ -99,6 +99,20 @@ phone call heard on speaker.
 
 We also planted 24 mistakes in translations. The check caught all 24, and flagged none of the 12 correct ones.
 
+On 26 December we tested the newer parts on inputs we made up:
+
+| | |
+| --- | --- |
+| Your news in Telugu: facts kept, over 16 messages | 40 of 40 |
+| Hurtful or meaningless messages it declined to put in Telugu | 5 of 5 |
+| Mistakes we planted in that Telugu, caught by the check | 27 of 28, with none of the 12 correct ones flagged |
+| Lines of family stories that arrived in the reader's language | 54 of 54, across nine languages |
+| Mistakes we planted in those, caught by the check | 9 of 9, with none of the 9 correct ones flagged |
+| Words read correctly from five printed pages, blurred and tilted | 167 of 186 |
+| Wrong words on those pages shown without a warning mark | 6 of the 179 shown |
+
+Those pages use a handwriting-style font. Real handwriting is harder.
+
 **What these numbers are not.** The voice is synthetic, the set is small, and we tuned Tiffin on these sentences. No
 real grandparent has been recorded or tested yet, and a real, older voice will be harder. The method, the raw results
 and every failure are in [`eval/`](eval/README.md).

@@ -87,7 +87,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
   const recording = phase === "recording";
   /** It reached Tiffin, her choice is kept, and only the last step has to be tried again. */
   const unsent = problem === "approve_failed";
-  const intro = !!r.token && (phase === "intro" || phase === "asking");
+  const intro = !!r.token && !r.closed && (phase === "intro" || phase === "asking");
 
   return (
     <div className={styles.page} data-theme={recording ? "brick" : "mari"} lang="te">
@@ -96,6 +96,13 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
       <main className={styles.main}>
         {!r.token ? (
           <h1 className={styles.say}>{T.badLink}</h1>
+        ) : r.closed ? (
+          <>
+            <h1 className={styles.say} role="status">
+              {T.linkUsed}
+            </h1>
+            <Carrier className={styles.carrier} tiers={[...painted]} />
+          </>
         ) : phase === "sent" ? (
           <>
             <div>

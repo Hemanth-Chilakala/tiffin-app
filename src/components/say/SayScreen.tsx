@@ -95,7 +95,16 @@ export function OwnWordsScreen({ elder, onChangeElder, onBack }: { elder: Elder;
       <h1 className="big" data-size="m">
         {recording ? "Say it in English." : `What do you want to tell ${elder.roman}?`}
       </h1>
-      {live ? <OwnWordsForm own={own} /> : <p className="mid">This part is resting right now. Please try again later.</p>}
+      {live ? (
+        <OwnWordsForm own={own} />
+      ) : (
+        <>
+          <p className="mid">This part is resting right now. Please try again later.</p>
+          <Link className="txt" href="/">
+            Hear Ammamma&apos;s recorded story instead
+          </Link>
+        </>
+      )}
       {onBack ? (
         <button type="button" className="txt" onClick={onBack}>
           Back to the call

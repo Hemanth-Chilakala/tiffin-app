@@ -166,6 +166,18 @@
   }
 }
 
+/* Very short phones, or very large text: the words and buttons need the room, so she steps out while you answer. */
+@media (max-width: 760px) and (max-height: 41rem) {
+  [data-s="pick"] .her,
+  [data-s="say"] .her {
+    display: none;
+  }
+  /* Words that scroll fade out below the name instead of running through it. */
+  .main {
+    mask-image: linear-gradient(transparent 42px, #000 54px);
+  }
+}
+
 /* Short laptop screens: the say screen holds the question, the lid, two text buttons and the data notice. */
 @media (min-width: 761px) and (max-height: 700px) {
   .main {

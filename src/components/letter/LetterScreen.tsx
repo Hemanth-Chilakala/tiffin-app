@@ -122,7 +122,12 @@ export function LetterScreen() {
           </button>
         </>
       ) : (
-        <p className="mid">Reading is resting right now. Please try again later.</p>
+        <>
+          <p className="mid">Reading is resting right now. Please try again later.</p>
+          <Link className="txt" href="/">
+            Hear Ammamma&apos;s recorded story instead
+          </Link>
+        </>
       )}
       {stage.problem ? (
         <p className="mid" role="alert">

@@ -175,7 +175,7 @@ export function CallExperience() {
                   </button>
                 </div>
               </div>
-              <p id="call-note" className={`sm ${demo.result}`} role="status">
+              <p id="call-note" className={`sm ${demo.result}`} role="status" ref={(el) => void (state.problem && el?.scrollIntoView({ block: "nearest" }))}>
                 {state.problem ?? (state.phase === "sending" ? "She is thinking about it." : "Hold the lid and say it, or anything else you like, in Telugu.")}
               </p>
             </>

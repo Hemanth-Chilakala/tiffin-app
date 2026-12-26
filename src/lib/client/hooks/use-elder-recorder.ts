@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { ApiError, approve, putAudio } from "../api";
+import { ApiError, approve, checkRecordLink, putAudio } from "../api";
 import { MicError, openMic, startClip, stopStream, type ClipRecorder } from "../capture";
 import { ELDER_LIMIT_MS, ELDER_MIN_MS, ELDER_WARN_MS, elderReducer, initialElder } from "../elder-machine";
 import { tokenFromHash } from "../links";
 import { silenceAll } from "../turns";
+
+const linkUsed = (error: unknown) =>
+  error instanceof ApiError && (error.code === "unauthorised" || error.code === "conflict" || error.code === "not_found");
 
 /**
  * Everything the elder's recording page does, with no markup.
@@ -17,6 +20,7 @@ export function useElderRecorder(storyId: string) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [closed, setClosed] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<ClipRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -25,6 +29,14 @@ export function useElderRecorder(storyId: string) {
   const sendingRef = useRef(false);
 
   useEffect(() => setToken(tokenFromHash(window.location.hash)), []);
+
+  // Asked before she records, so she never tells a whole story to a link that no longer works. No answer changes nothing.
+  useEffect(() => {
+    if (!token) return;
+    let current = true;
+    checkRecordLink(storyId, token).catch((error: unknown) => current && linkUsed(error) && setClosed(true));
+    return () => void (current = false);
+  }, [storyId, token]);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -84,9 +96,6 @@ export function useElderRecorder(storyId: string) {
     }
   };
 
-  const linkUsed = (error: unknown) =>
-    error instanceof ApiError && (error.code === "unauthorised" || error.code === "conflict" || error.code === "not_found");
-
   const approveNow = async (family: boolean) => {
     await approve(storyId, token!, family);
     dispatch({ type: "sent" });
@@ -135,6 +144,8 @@ export function useElderRecorder(storyId: string) {
   return {
     state,
     token,
+    /** The link stopped working before she recorded anything. */
+    closed: closed && (state.phase === "intro" || state.phase === "asking"),
     elapsedMs,
     /** Seconds left once the 15 second warning starts, otherwise null. */
     secondsLeft: elapsedMs >= ELDER_WARN_MS ? Math.max(0, Math.ceil((ELDER_LIMIT_MS - elapsedMs) / 1000)) : null,

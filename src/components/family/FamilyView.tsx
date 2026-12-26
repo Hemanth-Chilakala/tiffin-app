@@ -74,6 +74,9 @@ export function FamilyView({ storyId }: { storyId: string }) {
       <Scene theme="pea">
         <h1 className="big">This link is incomplete</h1>
         <p className="mid">Ask whoever sent it to send the whole link again.</p>
+        <Link className="txt" href="/ways">
+          What is Tiffin?
+        </Link>
       </Scene>
     );
 
@@ -102,6 +105,13 @@ export function FamilyView({ storyId }: { storyId: string }) {
           <button type="button" className="txt" onClick={() => setLang(null)}>
             Another language
           </button>
+        ) : null}
+        {error && !error.retryable ? (
+          <p>
+            <Link className="txt" href="/ways">
+              What is Tiffin?
+            </Link>
+          </p>
         ) : null}
       </Scene>
     );

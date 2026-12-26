@@ -25,6 +25,16 @@ const STEPS: { status: Story["status"]; text: string }[] = [
 ];
 const COLOURS = ["var(--pink)", "var(--pea)"];
 
+function Another() {
+  return (
+    <p>
+      <Link className="txt" href="/start">
+        Ask for another story
+      </Link>
+    </p>
+  );
+}
+
 /** A family's own story: a first screen like the demo's, then the whole story, the questions, saying one, and the call. */
 export function StoryView({ storyId }: { storyId: string }) {
   const s = useStory(storyId);
@@ -45,6 +55,7 @@ export function StoryView({ storyId }: { storyId: string }) {
       <Scene theme="pea">
         <h1 className="big">This link is incomplete</h1>
         <p className="mid">Open the full story link you saved when you made it. The part after # is the key, and Tiffin does not keep a copy you can recover.</p>
+        <Another />
       </Scene>
     );
   if (!s.story)
@@ -53,6 +64,12 @@ export function StoryView({ storyId }: { storyId: string }) {
         <h1 className="big" role="status" data-size={s.error ? "s" : undefined}>
           {s.error ?? "Opening the story"}
         </h1>
+        {s.error ? (
+          <button type="button" className="tier go" onClick={() => void s.reload()}>
+            <b>Try again</b>
+          </button>
+        ) : null}
+        {s.error ? <Another /> : null}
       </Scene>
     );
 

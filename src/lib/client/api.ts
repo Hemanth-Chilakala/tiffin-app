@@ -198,6 +198,11 @@ export async function putAudio(id: string, token: string, audio: Blob): Promise<
 }
 
 /** `family`: whoever told the story said the rest of the family may hear it too. */
+/** Resolves while the elder's recording link still works. */
+export async function checkRecordLink(id: string, token: string): Promise<void> {
+  return request(`${story(id)}/record`, { headers: auth(token) }, "status", nothing);
+}
+
 export async function approve(id: string, token: string, family: boolean): Promise<void> {
   const init = post({ family });
   return request(`${story(id)}/approve`, { ...init, headers: { ...init.headers, ...auth(token) } }, "story", nothing);
