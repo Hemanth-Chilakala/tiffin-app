@@ -190,7 +190,50 @@ describe("a turn", () => {
     }));
     const r = await respond("నేను ఈరోజు పప్పు చేశాను.", elder, []);
     expect(r.support.status).toBe("listen");
+    expect(chatJson.mock.calls.filter(([req]) => req.schemaName === "listen_reply")).toHaveLength(1);
+  });
+
+  it("tries a failed translation once more, on her words alone, and keeps the turn", async () => {
+    const te = "నేను ఈరోజు పప్పు చేశాను.";
+    const meanings = ["I made dal today. I have been going there every day lately.", "I made dal today."];
+    chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
+      ? { value: { english: meanings.shift() } }
+      : reply("ఆ పప్పు ఎలా చేశారు?", "How did you make that dal?", "పప్పు"));
+    decide.mockImplementation(async (state: string, questions: Record<string, unknown>) => {
+      const all = await answer(said())(state, questions);
+      return "added" in questions && state.includes("lately") ? { ...all, added: { type: "noul", noul: 1 } } : all;
+    });
+    const r = await respond(te, elder, ["Hello, dear!"]);
+    expect(r.heardEn).toBe("I made dal today.");
+    expect(r.support.status).toBe("ok");
+    expect(r.question?.te).toBe("ఆ పప్పు ఎలా చేశారు?");
+  });
+
+  it("drops a last sentence she never said without asking for another translation", async () => {
+    chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
+      ? { value: { english: "I made dal today. The cat ate it. They aren't there." } }
+      : reply("ఆ పప్పు ఎలా చేశారు?", "How did you make that dal?", "పప్పు"));
+    decide.mockImplementation(async (state: string, questions: Record<string, unknown>) => {
+      const all = await answer(said())(state, questions);
+      return "added" in questions && state.includes("aren't") ? { ...all, added: { type: "noul", noul: 1 } } : all;
+    });
+    const r = await respond("నేను ఈరోజు పప్పు చేశాను. పిల్లి తినేసింది.", elder, []);
+    expect(r).toMatchObject({ heardEn: "I made dal today. The cat ate it.", support: { status: "ok" } });
     expect(chatJson).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask why when what she said makes the reason plain", async () => {
+    const te = "కోతి టమాటా ఎత్తుకుపోయింది, పక్కింటి రాజు కర్ర పట్టుకుని పరిగెత్తాడు.";
+    chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
+      ? { value: { english: "A monkey took the tomato, and Raju next door ran after it with a stick." } }
+      : { value: {
+        q1_te: "రాజు కర్ర ఎందుకు పట్టుకున్నాడు?", q1_en: "Why did Raju hold a stick?", q1_roman: "", q1_detail: "కర్ర",
+        q2_te: "రాజుకి ఆ కోతి దొరికిందా?", q2_en: "Did Raju catch that monkey?", q2_roman: "", q2_detail: "కోతి",
+        q3_te: "", q3_en: "", q3_roman: "", q3_detail: "",
+      } });
+    decide.mockImplementation(async (state: string, questions: Record<string, unknown>) =>
+      ({ ...await answer(said())(state, questions), ...("q1_plain" in questions ? { q1_plain: { type: "noul", noul: 0.9 } } : {}) }));
+    expect((await respond(te, elder, [])).question?.en).toBe("Did Raju catch that monkey?");
   });
 
   it("still asks the model, and shows its question when something else was said", async () => {

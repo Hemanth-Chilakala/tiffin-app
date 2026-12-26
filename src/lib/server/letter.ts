@@ -925,7 +925,9 @@ const PLAIN_WORD =
 export function askWriter(lines: AssembledLine[], meant: Map<string, string>, kind: Kind, elder: Elder): LetterResponse["question"] {
   const unclear = importantUnclear(lines, kind).find((u) => {
     const guess = meant.get(letters(u.word));
-    return guess && !PLAIN_WORD.test(guess.trim());
+    if (!guess || PLAIN_WORD.test(guess.trim())) return false;
+    // In a recipe a "meaning" that only spells the word again ("did you write pachchini?", 26 Dec) says nobody knows it.
+    return kind !== "recipe" || !guess.toLowerCase().split(/\s+/).some((g) => similar(g, roughRoman(u.word)) >= 0.7);
   });
   const page = lines.map((l) => l.te).join(" ");
   const [te, en] = unclear

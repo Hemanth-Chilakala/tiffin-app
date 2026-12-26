@@ -452,6 +452,16 @@ const saidLine = (said: string | undefined) => (said?.trim() ? [`WHAT THE GRANDC
 /** "What did you buy with that salary?" takes nothing for granted; "what did you do after getting out?" does. */
 const asksWhatTheyDid = (te: string) => /ఏం\s+(చేశారు|కొన్నారు)/u.test(te) && !/(ాక|తర్వాత|తరువాత)(\s|$)/u.test(te);
 
+/**
+ * "Raju grabbed a stick and ran after the monkey." "Why did Raju hold a stick?" (26 Dec). Asked of "why" questions in place of
+ * "answered", which also threw away the best ones ("Everyone laughed." "Why did everyone laugh?"). On 20 hand-written
+ * questions the pointless ones scored 0.62 or more, the open ones 0.19 or less.
+ */
+const PRISM_PLAIN = {
+  key: "plain", rejectAt: 0.4,
+  ask: (q: string) => `Would a listener who heard WHAT THE ELDER SAID already know the answer to ${q}, because one event told there plainly caused the other?`,
+} as const;
+
 /** Never a reason to reject on its own (good questions reach 0.84); only used to choose between questions that passed. */
 const PRISM_STRANGE = {
   key: "strange",
@@ -475,7 +485,7 @@ const PRISM_REQUIRED = [
 function prismQuestionsFor(n: number, theirs: boolean): Record<string, PrismQuestion> {
   const q = `QUESTION ${n}`;
   const out: Record<string, PrismQuestion> = {};
-  for (const rule of [...PRISM_RULES, PRISM_OUTCOME, PRISM_STRANGE, ...PRISM_REQUIRED]) {
+  for (const rule of [...PRISM_RULES, PRISM_PLAIN, PRISM_OUTCOME, PRISM_STRANGE, ...PRISM_REQUIRED]) {
     out[`q${n}_${rule.key}`] = { type: "noul", instructions: rule.ask(q) };
   }
   if (theirs) out[`q${n}_${PRISM_THEIRS.key}`] = { type: "noul", instructions: PRISM_THEIRS.ask(q) };
@@ -530,6 +540,8 @@ export async function judgeCandidates(
     }
     v.scores.strange = probability(answers, `q${n}_strange`);
     v.scores.after = probability(answers, `q${n}_after`);
+    v.scores.plain = probability(answers, `q${n}_plain`);
+    if (words(v.candidate.te).includes("ఎందుకు") && v.scores.plain >= PRISM_PLAIN.rejectAt && !v.failures.includes("answered")) v.failures.push("answered");
     if (said?.trim() && (v.scores.theirs = probability(answers, `q${n}_theirs`)) >= PRISM_THEIRS.rejectAt) v.failures.push("wrong_person");
     if ((v.scores.presupposes ?? 0) + v.scores.after >= OUTCOME_REJECT_AT && !asksWhatTheyDid(v.candidate.te)) v.failures.push("assumes_outcome");
   }

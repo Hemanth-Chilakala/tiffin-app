@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
 import { asksAgainAboutFood, eatenSoFar } from "./checks/eating";
 import { checkMeaning } from "./checks/meaning";
-import { ownership, speakerNamed } from "./checks/possessive";
+import { ownership, plainUncle, speakerNamed } from "./checks/possessive";
 import {
   aboutThem, againQuestion, atMyAge, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
   rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line, toldNews,
@@ -41,13 +41,13 @@ The grandchild calls this elder ${name}, written ${elder.te}. Refer to the elder
 
 Reply in JSON with these keys:
 - q1_te, q2_te, q3_te: three different questions the grandchild could ask ${name} next, in natural spoken Telugu script.
-- q1_en, q2_en, q3_en: the English meaning of each question. What ${name} did is "you did", never "they". One respected person is "he" or "she". A dish keeps its Telugu name (junnu, atukulu).
+- q1_en, q2_en, q3_en: the English meaning of each question. What ${name} did is "you did", never "they". One respected person is "he" or "she". A dish keeps its Telugu name (junnu, garelu).
 - q1_roman, q2_roman, q3_roman: each question in easy English letters, as it is pronounced.
 - q1_detail, q2_detail, q3_detail: the words from what ${name} just said that each question follows up on, copied exactly in Telugu script.
 
 Rules for every question:
 - In the elder's words నీ, మీ and నువ్వు refer to the grandchild. Ask about the elder's part in that news. In the question నీ చదువు becomes నా చదువు (my studies). Never ask the elder to explain the grandchild's plans as if they were the elder's.
-- Ask about one concrete detail ${name} just mentioned and left open: why it was so, who else was there, how they knew or managed, where, when, what they did with it, what happened next. "Why" is often the best question. Never ask what they have already told you.
+- Ask about one concrete detail ${name} just mentioned and left open: why it was so, who else was there, how they knew or managed, where, when, what they did with it, what happened next. "Why" is good only when the reason is a real mystery. After "a monkey took the tomato and Raju ran after it with a stick", "why did Raju run?" is pointless; "రాజుకి ఆ కోతి దొరికిందా?" (did Raju catch that monkey?) is what everyone wants to know. Never ask what they have already told you.
 - First find what makes this line worth telling, and make q1 about it: a person ${name} names (what that person said or did: "మీ నాన్న ఏమన్నారు?"), the funny, surprising or odd bit (why it happened), or, when ${name} says "we", who was with them ("ఎవరితో కలిసి వెళ్ళేవారు?").
 - The three questions ask three different kinds of thing. None is a question that would fit after almost anything, such as "ఎలా ఉంది?", "ఎలా ఉండేది?", "వేడిగా ఉందా?", "తర్వాత ఏం జరిగింది?" or "మీకు ఎలా అనిపించింది?". Ask how ${name} felt only when what they said is itself about a feeling. Ask what ${name} would enjoy answering: after a first salary, "ఆ మొదటి జీతంతో ఏం కొన్నారు?"; after a letter kept secret, "ఆ ఉత్తరంలో ఏం రాశారు?".
 - Three to six words. Simple everyday Telugu, the way a grandchild speaks. Name the thing you ask about: "ఆ సైకిల్ ఎక్కడ కొన్నారు?", never just "ఎక్కడ కొన్నారు?".
@@ -64,8 +64,9 @@ Rules for every question:
 export type ListenCandidate = Candidate & { roman: string };
 
 const MEANING_PROMPT = `You translate one thing a Telugu elder just said on the phone into English, for a grandchild who understands only a little Telugu.
-- Faithful and complete, in natural everyday English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing and leave nothing out.
-- Telugu often leaves out who did it; the verb ending says so. -ాను, -ేదాన్ని and -ేవాడిని are "I". -ాం and -ేవాళ్ళం are "we". -ారు and -ేవారు are "he", "she" or "they" with respect, or "you". -ాడు is "he". -ింది and -ేది are "she" or "it". Never turn he, she or they into I. -తున్నాను is going on now: "I am" or "I have been", never "I was". ఈ మధ్య means "lately": ఈ మధ్య రోజూ నడుస్తున్నాను is "Lately I have been walking every day".
+- Faithful and complete, in natural everyday English, in the first person as it was said. Keep every number, name, person and place, and keep what did not happen as not happening. Add nothing and leave nothing out.
+- Translate the sentences in order. After the last Telugu sentence, stop: never write a sentence of your own at the end.
+- Telugu often leaves out who did it; the verb ending says so. -ాను, -ేదాన్ని and -ేవాడిని are "I". -ాం and -ేవాళ్ళం are "we". -ారు and -ేవారు are "he", "she" or "they" with respect, or "you". -ాడు is "he". -ింది and -ేది are "she" or "it". Never turn he, she or they into I. -తున్నాను is going on now: "I am" or "I have been", never "I was". ఈ మధ్య means "lately".
 - మీ and నీ before relatives or belongings mean "your": మీ నాన్నగారు is "your father". మా and నా mean "my" or "our": మా నాన్న is "my father".
 - కన్నా, నాన్నా, బంగారం or బుజ్జీ said to the grandchild is only "dear". బంగారం is gold only when it is bought, sold or worn.
 - A dish, sweet or custom with no exact English word keeps its Telugu name in English letters: జున్ను is junnu, not cheese; ముగ్గు is muggu.
@@ -90,6 +91,13 @@ export async function askMeaning(heardTe: string, recentLines: string[], said?: 
   });
   // Now and then the model adds a lone "Not." or "[END]" after a finished sentence.
   return value.english.trim().replace(/([.!?])\s*(Not\.|\[[A-Z]+\])$/, "$1");
+}
+
+/** The English without its extra sentences, when it has more of them than her Telugu: from the end, then from the start. */
+export function withoutExtra(te: string, en: string): string[] {
+  const split = (s: string) => s.match(/[^.!?।]+[.!?।]+["”'}\])]*/gu)?.map((x) => x.trim()) ?? [];
+  const [hers, ours] = [split(te).length, split(en)];
+  return hers > 0 && ours.length > hers ? [ours.slice(0, hers).join(" "), ours.slice(-hers).join(" ")] : [];
 }
 
 /** sarvam-105b-conversations: three candidate questions, each with the model's own roman reading. */
@@ -121,7 +129,7 @@ export async function askLanguage(
     ...ownRelative({
       ...nameToEnd(addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder), elder),
       // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
-      en: restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder),
+      en: plainUncle(`${heardTe} ${value[`q${i + 1}_te`] ?? ""}`, restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder)),
     }, heardTe),
     detail: (value[`q${i + 1}_detail`] ?? "").trim(),
   })).filter((c) => c.te && c.en && !asked.some((q) => sameQuestion(q, c.te)));
@@ -193,16 +201,41 @@ export async function respond(
   const eaten = eatenSoFar(heardTe, recent, asked);
   const care = kindly(heardTe, elder, situation, eaten);
   const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
-  const heardEn = meant.status === "fulfilled" ? ownership(heardTe, speakerNamed(heardTe, meant.value, elder).english).english : "";
+  const inHerWords = (en: string) => ownership(heardTe, speakerNamed(heardTe, en, elder).english).english;
+  let heardEn = meant.status === "fulfilled" ? inHerWords(meant.value) : "";
   // Bad news with nothing else in it: the caring line is the question, so the model's need no checks.
   const first = heardEn && wondered.status === "fulfilled" && !caring?.first ? wondered.value : { candidates: [] };
   const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation) && !asksAgainAboutFood(c.te, eaten);
-  const [meaning, verdicts] = await timed("checks", Promise.all([
-    heardEn ? checkMeaning(heardTe, heardEn, [elder.roman]) : UNSURE,
-    judgeCandidates(first.candidates.filter(kind), heardTe, heardEn, elder, situation, said),
-  ]));
-  const wrong = hasStrayScript(heardEn, "latin") || speakerNamed(heardTe, heardEn, elder).mismatch;
-  const support: Support = wrong && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
+  const check = async (en: string): Promise<{ support: Support; verdicts: CandidateVerdict[] }> => {
+    const [meaning, verdicts] = await timed("checks", Promise.all([
+      en ? checkMeaning(heardTe, en, [elder.roman]) : UNSURE,
+      judgeCandidates(first.candidates.filter(kind), heardTe, en, elder, situation, said),
+    ]));
+    const wrong = hasStrayScript(en, "latin") || speakerNamed(heardTe, en, elder).mismatch;
+    return { support: wrong && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning, verdicts };
+  };
+  let { support, verdicts } = await check(heardEn);
+  // A translation that fails its check is tried without a sentence of its own, then once more on her words alone. Before
+  // this one turn in five was lost to "say that once more" over a last "They aren't there." nobody said (26 Dec).
+  // Whatever is tried passes the same check, and the first one stays, marked, if nothing does.
+  const doubtful = () => support.status !== "ok";
+  const instead = async (en: string) => {
+    if (!doubtful() || !en || en === heardEn) return;
+    const other = await check(en);
+    if (other.support.status !== "ok") return;
+    heardEn = en;
+    ({ support, verdicts } = other);
+  };
+  if (doubtful() && heardEn && performance.now() - start < RETRY_IF_BEFORE_MS) {
+    try {
+      for (const en of withoutExtra(heardTe, heardEn)) await instead(en);
+      if (doubtful() && performance.now() - start < RETRY_IF_BEFORE_MS) {
+        await instead(inHerWords(await timed("language", askMeaning(heardTe, []))));
+      }
+    } catch {
+      // Slow or refused: the first translation stays, marked as it was.
+    }
+  }
   let all: CandidateVerdict[] = verdicts;
   let chosen = pickQuestion(verdicts, heardTe, asked.at(-1));
   // Nothing of the model's passed: the questions written by hand are judged now, beside its second attempt, so a turn

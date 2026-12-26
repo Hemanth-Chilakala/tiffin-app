@@ -85,5 +85,7 @@ describe("the elder is the one speaking", () => {
   });
   it("an uncle is an uncle", () => {
     expect(speakerNamed("మీ మావయ్య తినేశాడు.", "Your uncle-in-law ate them.", ammamma).english).toBe("Your uncle ate them.");
+    expect(speakerNamed("మీ మావయ్య తినేశాడు.", "Your brother-in-law ate them.", ammamma).english).toBe("Your uncle ate them.");
+    expect(speakerNamed("మీ మావయ్య, మా బావ తినేశారు.", "Your uncle and my brother-in-law ate them.", ammamma).english).toBe("Your uncle and my brother-in-law ate them.");
   });
 });

@@ -95,6 +95,9 @@ describe("which words are unsure", () => {
     const line = { te: "50 గ్రాముల పల్లీలు", unsure: [false, true, true] };
     const meant = new Map([["గ్రాముల", "grams"], ["పల్లీలు", "peanuts"]]);
     expect(askWriter([line], meant, "recipe", { te: "అమ్మమ్మ", roman: "Ammamma" })?.en).toBe("Ammamma, did you write “peanuts” in the recipe?");
+    // Seen while filming: no meaning was known, so the word was only spelled again.
+    const raw = { te: "2 కప్పుల పచ్చిని కొబ్బరి", unsure: [false, false, true, false] };
+    expect(askWriter([raw], new Map([["పచ్చిని", "pachchini"]]), "recipe", { te: "అమ్మమ్మ", roman: "Ammamma" })?.en).toBe("Ammamma, who taught you to make this dish?");
   });
 
   it("hears spellings that sound the same as the same word, but not a changed letter or number", () => {
