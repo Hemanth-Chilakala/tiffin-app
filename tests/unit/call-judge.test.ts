@@ -99,7 +99,8 @@ describe("English heard in Telugu letters", () => {
   it("tells her it is English, so she answers what was said", async () => {
     const prompts: string[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
-      prompts.push(String(init.body));
+      // Only her own prompts: a speech request left over from a slow test before this one may still arrive here.
+      if (typeof init.body === "string") prompts.push(init.body);
       return jsonResponse({ choices: [{ message: { content: JSON.stringify({ te: "పులిహోర చేశాను కన్నా." }) }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
     });
     await reply("వాట్ డిడ్ యు కుక్ టుడే?", base);
