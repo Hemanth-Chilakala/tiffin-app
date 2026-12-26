@@ -4,7 +4,7 @@ import { CALL_OPENING } from "../../src/content/call";
 import { CallSayResponse, type CallLine } from "../../src/lib/contracts";
 import { reply, say, strays, ticketed, withoutStray } from "../../src/lib/server/call";
 import { asksAgainAboutFood, eatenSoFar, saysAte } from "../../src/lib/server/checks/eating";
-import { guardQuestion, isBrokenTelugu, judgeCandidates, kindly, personQuestion, pickQuestion, toldNews, weQuestion, type CandidateVerdict } from "../../src/lib/server/checks/question";
+import { followsTheEnd, guardQuestion, isBrokenTelugu, judgeCandidates, kindly, personQuestion, pickQuestion, toldNews, weQuestion, type CandidateVerdict } from "../../src/lib/server/checks/question";
 import { situationFromWords } from "../../src/lib/server/checks/situation";
 import { toErrorResponse } from "../../src/lib/server/http";
 import { respond } from "../../src/lib/server/listen";
@@ -367,5 +367,17 @@ describe("the grandchild's own news stays the grandchild's", () => {
   it("knows news from a question or a plain answer", () => {
     expect([news, "నేను జనవరిలో వస్తాను."].map(toldNews)).toEqual([true, true]);
     expect(["ఆ కోతి ఎందుకు వచ్చింది?", "తిన్నాను, అమ్మమ్మా.", ""].map(toldNews)).toEqual([false, false, false]);
+  });
+});
+
+describe("the point of a story comes last", () => {
+  it("knows a question about the end from one about the start", () => {
+    const heard = "టమాటా పప్పు చేశాను. కోతి వచ్చి అన్నిటికంటే పెద్ద టమాటా ఎత్తుకుపోయింది.";
+    const q = (te: string) => followsTheEnd({ te, en: "", detail: "" }, heard);
+    expect(q("ఆ కోతి ఎక్కడికి పారిపోయింది?")).toBe(true);
+    expect(q("ఆ టమాటా పప్పు రుచిగా ఉందా?")).toBe(false);
+    const where = { te: "ఆ కోతి టమాటాను ఎక్కడికి తీసుకెళ్ళింది?", en: "Where did that monkey take the tomato?", detail: "కోతి" };
+    expect(guardQuestion(where, heard, { te: "అమ్మమ్మ", roman: "Ammamma" })).not.toContain("first_person");
+    expect(followsTheEnd({ te: "ఆ కోతి ఎక్కడికి పారిపోయింది?", en: "", detail: "" }, "కోతి వచ్చింది.")).toBe(false);
   });
 });

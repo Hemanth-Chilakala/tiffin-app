@@ -76,7 +76,9 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   if (!isAnchored(c, heardTe)) failures.push("not_anchored");
   // The elder's "I fell" copied into the grandchild's mouth: "how did I fall?".
   // Plural too: her "మేమంతా ... ఉన్నాం" copied as "ఏం చేశాం?" ("what did we do?").
-  if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || /(ాను|ాం|ాళ్ళం|ాళ్లం|ేదాన్ని|ేవాడిని|గ్గురం|లుగురం|ద్దరం)$/u.test(t))) failures.push("first_person");
+  // "టమాటాను" is the tomato she named, not a verb (26 Dec).
+  const named = (t: string) => t.endsWith("ను") && words(heardTe).includes(t.slice(0, -"ను".length));
+  if (tokens.some((t) => ["నేను", "మేము", "మేం", "మనం"].includes(t) || !named(t) && /(ాను|ాం|ాళ్ళం|ాళ్లం|ేదాన్ని|ేవాడిని|గ్గురం|లుగురం|ద్దరం)$/u.test(t))) failures.push("first_person");
   if (mirrorsPossessive(tokens, words(heardTe)) || ownership(c.te, c.en).mismatch) failures.push("mirrored");
   if (asksAboutLearnersTrip(tokens, c.en, heardTe)) failures.push("wrong_person");
   const now = isAboutNow(heardTe, situation);
@@ -891,12 +893,25 @@ export function isFlat(c: Candidate, heardTe: string): boolean {
 }
 
 /**
+ * She saves the point of a story for the end: after "I made tomato dal. A monkey stole the biggest tomato." the question
+ * was "Was the dal tasty?" (26 Dec). True when the question names something only her last sentence has.
+ */
+export function followsTheEnd(c: Candidate, heardTe: string): boolean {
+  const parts = heardTe.split(/[.!?।]+/u).map((s) => words(s)).filter((s) => s.length > 0);
+  if (parts.length < 2) return false;
+  const stem = (t: string) => [...t].slice(0, 4).join("");
+  const before = new Set(parts.slice(0, -1).flat().map(stem));
+  const last = parts.at(-1)!.filter((t) => [...t].length >= 4).map(stem).filter((t) => !before.has(t));
+  return words(c.te).some((t) => [...t].length >= 4 && last.includes(stem(t)));
+}
+
+/**
  * Lower is better: how odd it sounds, whether it names what it asks about, how general Prism thinks it is, and
  * whether it picks up her line or would fit any line. Chosen 26 Dec on 16 dev lines; passing questions only.
  */
 export const questionRank = (v: CandidateVerdict, heardTe?: string) =>
   strangeness(v) + (namesDetail(v.candidate) ? 0 : VAGUE) + 0.8 * (v.scores.generic ?? 0) +
-  (heardTe === undefined ? 0 : (isFlat(v.candidate, heardTe) ? 0.4 : 0) - (hooksLine(v.candidate, heardTe) ? 0.3 : 0) - (words(v.candidate.te).includes("ఎందుకు") ? 0.15 : 0));
+  (heardTe === undefined ? 0 : (isFlat(v.candidate, heardTe) ? 0.4 : 0) - (hooksLine(v.candidate, heardTe) ? 0.3 : 0) - (followsTheEnd(v.candidate, heardTe) ? 0.25 : 0) - (words(v.candidate.te).includes("ఎందుకు") ? 0.15 : 0));
 
 /** The most natural-sounding candidate that passed, preferring one that names its subject, in 3 to 6 spoken words (2 if they name it). */
 export function pickQuestion(verdicts: CandidateVerdict[], heardTe?: string, last = ""): Candidate | null {
