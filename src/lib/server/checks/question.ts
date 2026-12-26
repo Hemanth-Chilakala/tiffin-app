@@ -62,6 +62,7 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   // "ఏం పని చేస్తాడమ్మ?" and "ఎప్పుడు జరుగుతుందమ్మమ్మ?": a word for her glued to the verb, which is another word
   // for her or cannot be read back in English letters. Seen in testing (26 Dec).
   if (own !== "అమ్మ" && tokens.some((t) => /(ార|ాడ|ింద|ంద|ేద|ాయ)మ్మ(మ్మ)?ా?$/u.test(t))) failures.push("address");
+  if (saysSheForYou(tokens, words(heardTe), elder)) failures.push("broken");
   // "Does Ammamma know?", said to Ammamma.
   if (tokens.some((t) => letters(t).startsWith(own) && /(కి|కు|తో|ని|కే)$/u.test(t))) failures.push("address");
   if (PRAISE_TE.some((p) => c.te.includes(p)) || PRAISE_EN.test(c.en)) failures.push("praise");
@@ -97,6 +98,19 @@ const ASKING = /^(ఎలా|ఏం|ఏమి|ఏమిటి|ఎవరు|ఎవ
 const YES_NO_VERB = /(ారా|ేరా|ందా|ాయా|ేదా|ాడా|లేదా|ాళ్ళా|ాళ్లా)$/u;
 /** A verb left hanging, as in "ఏం జరిగి?". */
 const UNFINISHED_VERB = /^(జరిగి|వెళ్ళి|వెళ్లి|వచ్చి|చేసి|చూసి|తిని|తీసి|ఇచ్చి|ఉండి|అని)$|(ుకుని|ుకొని)$/u;
+
+/**
+ * "ఆ పులిహోర ఎలా చేసింది?" after "పులిహోర చేశాను": she did it herself, so it is చేశారు, not "she did". Seen live (26 Dec).
+ * Someone else doing the same thing is possible only when the question names them.
+ */
+function saysSheForYou(tokens: string[], heard: string[], elder: Elder): boolean {
+  const own = letters(elder.te).replace(/ా$/u, "");
+  if (tokens.some((t) => kinOf(t) && !letters(t).startsWith(own))) return false;
+  const plain = (t: string) => t.replace(/శ/gu, "స");
+  const hers = heard.map(plain).flatMap((t) => (/^(.{2,})ాను$/u.exec(t)?.[1] ? [`${t.slice(0, -3)}ింది`] : []));
+  const said = heard.map(plain);
+  return tokens.map(plain).some((t) => hers.includes(t) && !said.includes(t));
+}
 
 /**
  * Telugu that no one would say, whatever it is about. Seen in testing and called wrong by a Telugu listener:

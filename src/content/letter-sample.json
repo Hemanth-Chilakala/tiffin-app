@@ -1,6 +1,6 @@
 {
  "kind": "recipe",
- "titleEn": "Ammamma's Coconut Ladoo",
+ "titleEn": "Ammamma's Coconut Laddu",
  "lines": [
   {
    "te": "అమ్మమ్మ కొబ్బరి లడ్డు",
@@ -47,25 +47,25 @@
   {
    "te": "బాణలిలో నెయ్యి వేసి కొబ్బరి తురుము దోరగా వేయించాలి.",
    "roman": "Baanalilo neyyi vesi kobbari turumu doragaa veyinchaali.",
-   "en": "Heat ghee in a pan and roast the coconut gratings until light brown.",
+   "en": "Heat ghee in a pan and lightly roast the coconut gratings.",
    "unsure": []
   },
   {
    "te": "బెల్లం వేసి సన్నని మంట మీద కలుపుతూ ఉండాలి.",
    "roman": "Bellam vesi sannani manta meeda kaluputoo undaali.",
-   "en": "Add the jaggery and keep stirring on low heat.",
+   "en": "Add the jaggery and keep stirring on a low flame.",
    "unsure": []
   },
   {
-   "te": "యాలకుల పొడి చల్లి, కొంచెం చల్లారక ఉండలు చుట్టాలి.",
-   "roman": "Yaalakula podi challi, konchem challaaraka undalu chuttaali.",
-   "en": "Sprinkle cardamom powder, and once it cools down a little, roll into balls.",
+   "te": "యాలకుల పొడి చల్లి, కొంచెం చల్లారాక ఉండలు చుట్టాలి.",
+   "roman": "Yaalakula podi challi, konchem challaaraaka undalu chuttaali.",
+   "en": "Sprinkle cardamom powder, and once it cools down a bit, roll into balls.",
    "unsure": []
   },
   {
    "te": "పండగ రోజు దేవుడికి పెట్టి అందరికీ పంచాలి.",
    "roman": "Pandaga roju devudiki petti andarikee panchaali.",
-   "en": "On festival day, offer to God and distribute to everyone.",
+   "en": "Offer to God on the festival day and distribute to everyone.",
    "unsure": []
   }
  ],
@@ -73,6 +73,6 @@
   "te": "అమ్మమ్మ, ఈ వంట మీకు ఎవరు నేర్పించారు?",
   "roman": "Ammamma, ee vanta meeku evaru nerpinchaaru?",
   "en": "Ammamma, who taught you to make this dish?",
-  "ticket": "O1I_9ankp4Hl1nzjvFizo7VAITOF8OayRFicZRbhUuA"
+  "ticket": "81Q1v6MvQFauR1ZfhEPlhDc-2w-pcU8qz2hJ56W3n70"
  }
 }

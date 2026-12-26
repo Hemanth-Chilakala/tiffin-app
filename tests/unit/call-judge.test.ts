@@ -299,3 +299,16 @@ describe("I miss you", () => {
     for (const line of ["మీరు చాలా గుర్తొస్తున్నారు.", "మీ వంట చాలా గుర్తొస్తోంది.", "మిమ్మల్ని మిస్ అవుతున్నాను."]) expect(missYouRight(line)).toBe(line);
   });
 });
+
+describe("what she did herself", () => {
+  const elder = { te: "అమ్మమ్మ", roman: "Ammamma" };
+  const heard = "ఈరోజు పులిహోర చేశాను.";
+  it("is asked with చేశారు, never with చేసింది", () => {
+    expect(guardQuestion({ te: "ఆ పులిహోర ఎలా చేసింది, అమ్మమ్మా?", en: "How did you make that pulihora?", detail: "పులిహోర" }, heard, elder)).toContain("broken");
+    expect(guardQuestion({ te: "ఆ పులిహోర ఎలా చేశారు, అమ్మమ్మా?", en: "How did you make that pulihora?", detail: "పులిహోర" }, heard, elder)).not.toContain("broken");
+  });
+  it("leaves a question about someone else, or about what she said of them", () => {
+    expect(guardQuestion({ te: "అత్తయ్య ఏం చేసింది?", en: "What did aunt make?", detail: "అత్తయ్య" }, `${heard} అత్తయ్య కూడా వచ్చింది.`, elder)).not.toContain("broken");
+    expect(guardQuestion({ te: "సుజాత గారెలు ఎప్పుడు చేసింది?", en: "When did Sujatha make vadas?", detail: "గారెలు" }, `${heard} సుజాత గారెలు చేసింది.`, elder)).not.toContain("broken");
+  });
+});
