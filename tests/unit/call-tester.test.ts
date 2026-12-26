@@ -103,7 +103,7 @@ describe("questions written by hand pass the 'already answered' check too (P2, P
   it("never gives 'who was with you?' after she named Lakshmi, when Prism says it is answered", async () => {
     fake(
       {
-        listen_meaning: [{ english: feelingEn }],
+        listen_meaning: [{ s1: feelingEn }],
         listen_reply: [three([
           { te: "ఆ లక్ష్మి ఏం చెప్పారు?", en: "What did that Lakshmi say?", detail: "లక్ష్మి" },
           { te: "ఆ ఇద్దరం ఎప్పుడు వెళ్ళారు?", en: "When did you both go?", detail: "ఇద్దరం" },
@@ -141,7 +141,7 @@ describe("questions written by hand pass the 'already answered' check too (P2, P
     const heard = "అబ్బా, జనవరిలో వస్తావా కన్నా! అప్పుడు నీకోసం వేడి వేడి అప్పడాలు చేస్తాను.";
     const seen = fake(
       {
-        listen_meaning: [{ english: "You're coming in January! Then I'll make you hot appadalu." }],
+        listen_meaning: [{ s1: "You're coming in January! Then I'll make you hot appadalu." }],
         listen_reply: [three([
           { te: "ఆ అప్పడాలు అమ్మమ్మ ఎప్పుడు చేస్తారు?", en: "When will you make those appadalu, Ammamma?", detail: "వేడి వేడి అప్పడాలు" },
           { te: "ఆ జనవరిలో అమ్మమ్మ ఎప్పుడు వస్తారు?", en: "When will you come in that January?", detail: "జనవరిలో" },
@@ -176,7 +176,7 @@ describe("a line whose meaning failed its check gets only 'say it again' (P6)", 
   it("offers no question that assumes the doubtful part", async () => {
     fake(
       {
-        listen_meaning: [{ english: "Oh no, did you take the bus, dear! I used to get anxious just learning to drive." }],
+        listen_meaning: [{ s1: "Oh no, did you take the bus, dear! I used to get anxious just learning to drive." }],
         listen_reply: [three([
           { te: "ఆ కంగారు ఎందుకు వచ్చేది?", en: "Why did you get anxious?", detail: "కంగారు" },
           { te: "డ్రైవింగ్ ఎవరు నేర్పించారు?", en: "Who taught you driving?", detail: "డ్రైవింగ్" },

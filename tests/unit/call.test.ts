@@ -117,7 +117,7 @@ describe("questions already asked", () => {
         // "past" is the situation check's: a childhood memory.
         return jsonResponse({ answers: Object.fromEntries(asked.map((k) => [k, { type: "noul", noul: k === "past" ? 1 : 0 }])), usage: { input_tokens: 1 } });
       }
-      const v = { english: "We stayed in the temple for three days.", ...Object.fromEntries([1, 2, 3].flatMap((i) => [[`q${i}_te`, q], [`q${i}_en`, "What was that temple like?"], [`q${i}_roman`, "Aa gudi ela undedi?"], [`q${i}_detail`, "గుడి"]])) };
+      const v = { s1: "We stayed in the temple for three days.", ...Object.fromEntries([1, 2, 3].flatMap((i) => [[`q${i}_te`, q], [`q${i}_en`, "What was that temple like?"], [`q${i}_roman`, "Aa gudi ela undedi?"], [`q${i}_detail`, "గుడి"]])) };
       return jsonResponse({ choices: [{ message: { content: JSON.stringify(v) }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
     });
     const r = await respond("చిన్నప్పుడు మేము మూడు రోజులు గుడిలో ఉన్నాం", elder, [], { asked: [`${elder.te}, ${q}`, "అమ్మమ్మ, అప్పుడు మీకు ఎలా అనిపించింది?"] });
@@ -154,7 +154,7 @@ describe("when Sarvam refuses one of the two language calls", () => {
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       if (String(url).includes("systemone")) return jsonResponse({ answers: { added: { type: "noul", noul: 0 }, changed: { type: "noul", noul: 0 }, missing: { type: "noul", noul: 0 } }, usage: { input_tokens: 1 } });
       if (String(init.body).includes(`"name":"${refused}"`)) return jsonResponse({ error: { code: "x" } }, 400);
-      return jsonResponse({ choices: [{ message: { content: JSON.stringify({ english: "I made pulihora this morning, dear." }) }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
+      return jsonResponse({ choices: [{ message: { content: JSON.stringify({ s1: "I made pulihora this morning, dear." }) }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
     });
 
   it("still gives the meaning, with a question written by hand", async () => {

@@ -66,37 +66,47 @@ export type ListenCandidate = Candidate & { roman: string };
 const MEANING_PROMPT = `You translate one thing a Telugu elder just said on the phone into English, for a grandchild who understands only a little Telugu.
 - Faithful and complete, in natural everyday English, in the first person as it was said. Keep every number, name, person and place, and keep what did not happen as not happening. Add nothing and leave nothing out.
 - Translate the sentences in order. After the last Telugu sentence, stop: never write a sentence of your own at the end.
-- Telugu often leaves out who did it; the verb ending says so. -ాను, -ేదాన్ని and -ేవాడిని are "I". -ాం and -ేవాళ్ళం are "we". -ారు and -ేవారు are "he", "she" or "they" with respect, or "you". -ాడు is "he". -ింది and -ేది are "she" or "it". Never turn he, she or they into I. -తున్నాను is going on now: "I am" or "I have been", never "I was". ఈ మధ్య means "lately".
+- Telugu often leaves out who did it; the verb ending says so. -ాను, -ేదాన్ని and -ేవాడిని are "I". -ాం and -ేవాళ్ళం are "we". -ారు and -ేవారు are "he", "she" or "they" with respect, or "you". -ాడు is "he". -ింది and -ేది are "she" or "it". Never turn he, she or they into I. -తున్నాను is going on now: "I am" or "I have been", never "I was".
 - మీ and నీ before relatives or belongings mean "your": మీ నాన్నగారు is "your father". మా and నా mean "my" or "our": మా నాన్న is "my father".
 - కన్నా, నాన్నా, బంగారం or బుజ్జీ said to the grandchild is only "dear". బంగారం is gold only when it is bought, sold or worn.
 - A dish, sweet or custom with no exact English word keeps its Telugu name in English letters: జున్ను is junnu, not cheese; ముగ్గు is muggu.
-- లేరు about a person can mean they have passed away.
 - It comes from speech recognition: if a word makes no sense, translate what was most likely said. Write in English letters only.`;
-const MEANING_SCHEMA = { type: "object", additionalProperties: false, required: ["english"], properties: { english: { type: "string" } } };
-const MeaningReply = z.object({ english: z.string() });
+/**
+ * Rules for one word are given only when she says it. With the rule for లేరు always there, the model ended other lines
+ * with "They aren't here." (seen live, three turns running, 26 Dec).
+ */
+const WORD_RULES: [RegExp, string][] = [
+  [/(^|\s)లేరు/u, "- లేరు about a person can mean they have passed away."],
+  [/ఈ మధ్య/u, `- ఈ మధ్య means "lately".`],
+];
+const meaningPrompt = (heardTe: string) => [MEANING_PROMPT, ...WORD_RULES.filter(([said]) => said.test(heardTe)).map(([, rule]) => rule)].join("\n");
+const sentences = (text: string) => text.match(/[^.!?।]+[.!?।]*["”'}\])]*/gu)?.map((s) => s.trim()).filter((s) => /\p{L}/u.test(s)) ?? [];
 
 /** The English meaning, as its own small call: asked for together with the questions, it mixed up who did what. */
 export async function askMeaning(heardTe: string, recentLines: string[], said?: string): Promise<string> {
   const recent = recentLines.length ? `Earlier in the call, in English, for context only:\n${recentLines.join("\n")}\n\n` : "";
+  // One place for each of her sentences: with a single free field, one turn in five ended with a sentence she never said.
+  const hers = sentences(heardTe);
+  const keys = hers.map((_, i) => `s${i + 1}`);
   const { value } = await chatJson({
     messages: [
-      { role: "system", content: MEANING_PROMPT },
-      { role: "user", content: `${recent}${said ? `The grandchild just said, for context only: ${said}\n\n` : ""}Translate only this, which was said to the grandchild ("you"):\n${heardTe}` },
+      { role: "system", content: meaningPrompt(heardTe) },
+      { role: "user", content: `${recent}${said ? `The grandchild just said, for context only: ${said}\n\n` : ""}Translate only this, which was said to the grandchild ("you"), each sentence under its own key:\n${hers.map((s, i) => `${keys[i]}: ${s}`).join("\n")}` },
     ],
-    jsonSchema: MEANING_SCHEMA,
+    jsonSchema: { type: "object", additionalProperties: false, required: keys, properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])) },
     schemaName: "listen_meaning",
-    schema: MeaningReply,
+    schema: z.record(z.string(), z.string()),
     maxTokens: 260,
     temperature: 0.1,
   });
   // Now and then the model adds a lone "Not." or "[END]" after a finished sentence.
-  return value.english.trim().replace(/([.!?])\s*(Not\.|\[[A-Z]+\])$/, "$1");
+  const english = keys.map((k) => (value[k] ?? "").trim()).filter(Boolean).join(" ");
+  return english.replace(/([.!?])\s*(Not\.|\[[A-Z]+\])$/, "$1");
 }
 
 /** The English without its extra sentences, when it has more of them than her Telugu: from the end, then from the start. */
 export function withoutExtra(te: string, en: string): string[] {
-  const split = (s: string) => s.match(/[^.!?।]+[.!?।]+["”'}\])]*/gu)?.map((x) => x.trim()) ?? [];
-  const [hers, ours] = [split(te).length, split(en)];
+  const [hers, ours] = [sentences(te).length, sentences(en)];
   return hers > 0 && ours.length > hers ? [ours.slice(0, hers).join(" "), ours.slice(-hers).join(" ")] : [];
 }
 

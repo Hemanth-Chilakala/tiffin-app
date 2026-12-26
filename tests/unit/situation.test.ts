@@ -155,11 +155,11 @@ describe("a turn", () => {
     return Object.fromEntries(Object.keys(questions).map((k) => [k, { type: "noul", noul: /gloss/.test(k) ? 0.95 : 0.02 }]));
   };
   const chat = (q: ReturnType<typeof reply>) => async (req: { schemaName: string }) =>
-    req.schemaName === "listen_meaning" ? { value: { english: "I watered the jasmine; my knee hurts on the stairs." } } : q;
+    req.schemaName === "listen_meaning" ? { value: { s1: "I watered the jasmine; my knee hurts on the stairs." } } : q;
 
   it("corrects the owner before judging a meaning, in the shared call and listen path", async () => {
     chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
-      ? { value: { english: "My father also started a new job." } }
+      ? { value: { s1: "My father also started a new job." } }
       : reply("నాన్న ఏమన్నారు?", "What did my father say?", "నాన్నగారు"));
     decide.mockImplementation(answer(said()));
     const r = await respond("మీ నాన్నగారు కూడా కొత్త పనికి వెళ్ళారు.", elder, []);
@@ -197,7 +197,7 @@ describe("a turn", () => {
     const te = "నేను ఈరోజు పప్పు చేశాను.";
     const meanings = ["I made dal today. I have been going there every day lately.", "I made dal today."];
     chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
-      ? { value: { english: meanings.shift() } }
+      ? { value: { s1: meanings.shift() } }
       : reply("ఆ పప్పు ఎలా చేశారు?", "How did you make that dal?", "పప్పు"));
     decide.mockImplementation(async (state: string, questions: Record<string, unknown>) => {
       const all = await answer(said())(state, questions);
@@ -211,7 +211,7 @@ describe("a turn", () => {
 
   it("drops a last sentence she never said without asking for another translation", async () => {
     chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
-      ? { value: { english: "I made dal today. The cat ate it. They aren't there." } }
+      ? { value: { s1: "I made dal today. The cat ate it. They aren't there." } }
       : reply("ఆ పప్పు ఎలా చేశారు?", "How did you make that dal?", "పప్పు"));
     decide.mockImplementation(async (state: string, questions: Record<string, unknown>) => {
       const all = await answer(said())(state, questions);
@@ -225,7 +225,7 @@ describe("a turn", () => {
   it("does not ask why when what she said makes the reason plain", async () => {
     const te = "కోతి టమాటా ఎత్తుకుపోయింది, పక్కింటి రాజు కర్ర పట్టుకుని పరిగెత్తాడు.";
     chatJson.mockImplementation(async (req: { schemaName: string }) => req.schemaName === "listen_meaning"
-      ? { value: { english: "A monkey took the tomato, and Raju next door ran after it with a stick." } }
+      ? { value: { s1: "A monkey took the tomato, and Raju next door ran after it with a stick." } }
       : { value: {
         q1_te: "రాజు కర్ర ఎందుకు పట్టుకున్నాడు?", q1_en: "Why did Raju hold a stick?", q1_roman: "", q1_detail: "కర్ర",
         q2_te: "రాజుకి ఆ కోతి దొరికిందా?", q2_en: "Did Raju catch that monkey?", q2_roman: "", q2_detail: "కోతి",

@@ -177,7 +177,7 @@ describe("never asking again what has been said about eating", () => {
       }
       if (String(url).includes("transliterate")) return jsonResponse({ transliterated_text: "x", request_id: null, source_language_code: "te-IN" });
       const qs = [["మీరు తిన్నారా?", "Have you eaten?", "అన్నం"], ["మీరు ఏం తిన్నారు?", "What did you eat?", "అన్నం"], ["పొద్దున్నే ఎందుకు తిన్నారు?", "Why did you eat early in the morning?", "పొద్దున్నే"]];
-      const v = { english: "I also ate rice early this morning.", ...Object.fromEntries(qs.flatMap(([te, en, d], i) => [[`q${i + 1}_te`, te], [`q${i + 1}_en`, en], [`q${i + 1}_roman`, ""], [`q${i + 1}_detail`, d]])) };
+      const v = { s1: "I also ate rice early this morning.", ...Object.fromEntries(qs.flatMap(([te, en, d], i) => [[`q${i + 1}_te`, te], [`q${i + 1}_en`, en], [`q${i + 1}_roman`, ""], [`q${i + 1}_detail`, d]])) };
       return jsonResponse({ choices: [{ message: { content: JSON.stringify(v) }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
     });
     const r = await respond("నేను కూడా పొద్దున్నే అన్నం తిన్నాను.", elder, ["Hello, dear! Have you eaten?"], { asked: ["హాయ్ గ్రామా. యెస్, ఐ ఎట్."] });
