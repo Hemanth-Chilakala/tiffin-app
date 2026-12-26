@@ -3,6 +3,7 @@ import { AMMAMMA, flawed, persona } from "../../src/lib/server/call";
 import { codeReasons } from "../../src/lib/server/checks/meaning";
 import { guardQuestion, isKind, kindly, ownRelative, pickQuestion } from "../../src/lib/server/checks/question";
 import { ownership, speakerNamed } from "../../src/lib/server/checks/possessive";
+import { nameAsSaid } from "../../src/lib/server/listen";
 import { situationFromWords } from "../../src/lib/server/checks/situation";
 
 describe("the speaker changes between a meaning and a suggestion", () => {
@@ -82,6 +83,13 @@ describe("the elder is the one speaking", () => {
     expect(speakerNamed("ఇంటికి నడిచాను.", "Ammamma walked home.", ammamma).mismatch).toBe(true);
     expect(speakerNamed("మా అమ్మమ్మ చెప్పింది.", "My Ammamma told me.", ammamma).mismatch).toBe(false);
     expect(speakerNamed("అమ్మ పాలు ఇచ్చింది.", "Mother gave me milk.", ammamma)).toEqual({ english: "Mother gave me milk.", mismatch: false });
+  });
+  it("a name in a question is the one she said", () => {
+    const q = (te: string, en: string) => nameAsSaid({ te, en, roman: "x" }, "మా చెల్లెలు సుశీల పట్నంలో పనిచేసింది. మా అమ్మ కూడా.");
+    expect(q("ఆ సుశీలమ్మకు ఆ ఉద్యోగం నచ్చిందా?", "Did that Susheela like that job?")).toEqual({ te: "సుశీలకు ఆ ఉద్యోగం నచ్చిందా?", en: "Did Susheela like that job?", roman: "" });
+    const same = { te: "అమ్మమ్మ, ఆ ఆదివారం ఏం చేశారు?", en: "Ammamma, what did you do that Sunday?", roman: "x" };
+    expect(q(same.te, same.en)).toEqual(same);
+    expect(nameAsSaid({ te: "లక్ష్మమ్మ ఏమన్నారు?", en: "What did Lakshmamma say?", roman: "x" }, "లక్ష్మమ్మ వచ్చింది.").te).toBe("లక్ష్మమ్మ ఏమన్నారు?");
   });
   it("an uncle is an uncle", () => {
     expect(speakerNamed("మీ మావయ్య తినేశాడు.", "Your uncle-in-law ate them.", ammamma).english).toBe("Your uncle ate them.");

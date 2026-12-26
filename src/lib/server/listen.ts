@@ -7,11 +7,11 @@ import {
   aboutThem, againQuestion, atMyAge, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
   rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line, toldNews,
 } from "./checks/question";
-import { situationOf, situationWithin, type Situation } from "./checks/situation";
+import { kinOf, situationOf, situationWithin, type Situation } from "./checks/situation";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "./roman";
 import { chatJson, transcribeClip } from "./sarvam";
 import { hasStrayScript } from "./text/one-script";
-import { hasTelugu, letters, similar, words } from "./text/telugu";
+import { hasTelugu, letters, roughRoman, similar, words } from "./text/telugu";
 
 const CANDIDATES = 3;
 const UNSURE: Support = { status: "listen", reasons: ["missing"] };
@@ -136,14 +136,33 @@ export async function askLanguage(
     timeoutMs,
   });
   const candidates = Array.from({ length: CANDIDATES }, (_, i) => ({
-    ...ownRelative({
+    ...ownRelative(nameAsSaid({
       ...nameToEnd(addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder), elder),
       // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
       en: plainUncle(`${heardTe} ${value[`q${i + 1}_te`] ?? ""}`, restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder)),
-    }, heardTe),
+    }, heardTe), heardTe),
     detail: (value[`q${i + 1}_detail`] ?? "").trim(),
   })).filter((c) => c.te && c.en && !asked.some((q) => sameQuestion(q, c.te)));
   return { candidates };
+}
+
+/**
+ * She said సుశీల; the model asked about "ఆ సుశీలమ్మ" ("that Susheela"), and the guards against another "అమ్మ" and against
+ * pointing at a person refused all six questions (26 Dec). The name goes back to the way she said it, without "that".
+ * A changed question loses its reading, which is written afresh.
+ */
+export function nameAsSaid<T extends { te: string; roman: string; en: string }>(q: T, heardTe: string): T {
+  const heard = words(heardTe).filter((w) => [...w].length >= 3 && !kinOf(w));
+  const written = q.te.split(/\s+/);
+  const te = written.map((t) => {
+    const name = kinOf(t) ? undefined : heard.find((h) => t.startsWith(`${h}మ్మ`) && !heard.some((w) => w.startsWith(`${h}మ్మ`)));
+    return name ? name + t.slice(name.length + "మ్మ".length) : t;
+  });
+  const named = /\bthat ([A-Z][a-z]{2,})/.exec(q.en)?.[1]!.toLowerCase();
+  const isName = (t: string | undefined) => !!named && !!t && similar(roughRoman(t).slice(0, named.length), named) >= 0.6;
+  const plain = te.filter((t, i) => t !== "ఆ" || !isName(te[i + 1])).join(" ");
+  const en = te.some(isName) ? q.en.replace(/\bthat (?=[A-Z][a-z]{2,})/, "") : q.en;
+  return { ...q, te: plain, en, roman: plain === written.join(" ") ? q.roman : "" };
 }
 
 /** The same words again, in any order, whatever name or small ending is added. */
