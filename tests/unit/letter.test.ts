@@ -468,6 +468,9 @@ describe("familyWords", () => {
   it("keeps the family's own word in the title", () => {
     expect(familyWords("Grandma's Coconut Laddu", [{ te: "అమ్మమ్మ కొబ్బరి లడ్డు" }])).toBe("Ammamma's Coconut Laddu");
     expect(familyWords("Grandma's Coconut Laddu", [{ te: "కొబ్బరి లడ్డు" }])).toBe("Grandma's Coconut Laddu");
+    for (const slip of ["Amma Mma", "Ammama", "Amma", "Ammamma"]) {
+      expect(familyWords(`${slip} Coconut Laddu`, [{ te: "అమ్మమ్మ కొబ్బరి లడ్డు" }])).toBe("Ammamma Coconut Laddu");
+    }
     expect(familyWords("A letter to Grandfather", [{ te: "ప్రియమైన తాతయ్యకి" }])).toBe("A letter to Taatayya");
   });
 });

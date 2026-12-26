@@ -904,7 +904,9 @@ export function familyWords(title: string, lines: { te: string }[]): string {
   };
   const her = say(["అమ్మమ్మ", "నానమ్మ", "నాన్నమ్మ", "నాయనమ్మ", "బామ్మ"]);
   const him = say(["తాతయ్య", "తాత"]);
-  return title
+  // "Amma Mma" and "Ammama" are slips for Ammamma; "Amma" is too, unless the page also speaks of a mother.
+  const slip = kin.includes("అమ్మమ్మ") ? (kin.includes("అమ్మ") ? /\bamma[\s-]?mm?a\b/gi : /\bamma([\s-]?mm?a)?\b/gi) : null;
+  return (slip ? title.replace(slip, her!) : title)
     .replace(/\b(grandma|grandmother|granny)\b/gi, (w) => her ?? w)
     .replace(/\b(grandpa|grandfather|granddad)\b/gi, (w) => him ?? w);
 }
