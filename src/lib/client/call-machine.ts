@@ -31,6 +31,8 @@ export type CallState = {
   spoken: boolean;
   /** The last thing you said, as it was heard, in English letters. */
   heard: string | null;
+  /** What you said was mostly English: the screen says so instead of showing English spelt out by a Telugu recogniser. */
+  english: boolean;
   problem: string | null;
   /** This is her goodbye. */
   closing: boolean;
@@ -45,7 +47,7 @@ export type CallEvent =
   /** The microphone was allowed only after the button was let go, so nothing was recorded yet. */
   | { type: "mic_allowed" }
   | { type: "failed"; message: string }
-  | { type: "reply"; heard: string; reply: Ticketed & { roman: string }; closing: boolean }
+  | { type: "reply"; heard: string; english?: boolean; reply: Ticketed & { roman: string }; closing: boolean }
   | { type: "next"; for: string; en: string | null; support: Support; suggestion: Suggestion | null }
   /** They would rather say something of their own. */
   | { type: "own"; suggestion: Suggestion }
@@ -54,7 +56,7 @@ export type CallEvent =
 const OK: Support = { status: "ok", reasons: [] };
 
 export const initialCall: CallState = {
-  phase: "ready", turns: 0, line: { te: "", roman: "", en: null, support: OK }, suggestion: null, settled: false, spoken: false, heard: null, problem: null, closing: false,
+  phase: "ready", turns: 0, line: { te: "", roman: "", en: null, support: OK }, suggestion: null, settled: false, spoken: false, heard: null, english: false, problem: null, closing: false,
 };
 
 /** Your turn comes once she has finished and the next suggestion has arrived. After her goodbye, the call is over. */
@@ -81,7 +83,7 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       return s.phase === "sending" || s.phase === "recording" ? { ...s, phase: "you", problem: e.message } : s;
     case "reply":
       return s.phase === "sending"
-        ? { ...s, phase: "her", turns: s.turns + 1, heard: e.heard, line: { te: e.reply.te, roman: e.reply.roman, en: null, support: OK }, settled: false, spoken: false, closing: e.closing }
+        ? { ...s, phase: "her", turns: s.turns + 1, heard: e.heard, english: e.english ?? false, line: { te: e.reply.te, roman: e.reply.roman, en: null, support: OK }, settled: false, spoken: false, closing: e.closing }
         : s;
     case "next":
       // A late answer about an older line is ignored.

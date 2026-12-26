@@ -42,9 +42,12 @@ export function OwnWordsForm({ own, ideas = true }: { own: ReturnType<typeof use
           ))}
         </div>
       ) : null}
-      <button type="submit" className={`tier go ${styles.go}`} disabled={own.working || !own.text.trim()}>
-        <b>{own.working ? "Finding the Telugu" : "Put it in Telugu"}</b>
-      </button>
+      {/* The lid is the thing to press until something is written. */}
+      {own.text.trim() || own.working ? (
+        <button type="submit" className={`tier go ${styles.go}`} disabled={own.working}>
+          <b>{own.working ? "Finding the Telugu" : "Put it in Telugu"}</b>
+        </button>
+      ) : null}
       <p className={`sm ${styles.note}`} role="status">
         {own.problem ?? "What you type or say goes to Sarvam, a speech company, which may keep it for some time."}
       </p>

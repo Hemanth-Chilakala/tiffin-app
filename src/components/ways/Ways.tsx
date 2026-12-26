@@ -43,6 +43,9 @@ export function Ways() {
       <Link className="txt" href={`/family/${SAMPLE_ID}`}>
         See a story shared in ten languages
       </Link>
+      <Link className="txt" href="/checks">
+        See how Tiffin checks itself
+      </Link>
     </Scene>
   );
 }

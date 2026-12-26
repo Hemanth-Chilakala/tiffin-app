@@ -67,6 +67,7 @@ export function ListenScreen() {
         ) : (
           <>
             <h1 className="big">Who are you calling?</h1>
+            <p className="mid">Tiffin uses their name in the questions it gives you. Next, call them on speaker.</p>
             <button type="button" className="txt" onClick={pick.openOwn}>
               Someone else
             </button>

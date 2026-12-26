@@ -14,12 +14,14 @@ export type LetterStage =
   | { at: "choose"; problem: string | null }
   | { at: "getting"; source: LetterSource }
   | { at: "reading"; source: LetterSource; photo: string; elder: Elder }
-  | { at: "read"; source: LetterSource; photo: string; elder: Elder; page: LetterResponse };
+  | { at: "read"; source: LetterSource; photo: string; elder: Elder; page: LetterResponse; /** An earlier reading of the sample, shown because the live one failed. */ saved?: boolean };
 
 export type LetterDeps = {
   fetchSample: (url: string, signal: AbortSignal) => Promise<Blob>;
   prepare: (file: Blob) => Promise<Blob>;
   read: (photo: Blob, who: Elder, signal: AbortSignal) => Promise<LetterResponse>;
+  /** What the sample said when it was read before. The screen says that it is not live. */
+  savedSample?: () => Promise<LetterResponse>;
   createUrl: (blob: Blob) => string;
   revokeUrl: (url: string) => void;
 };
@@ -92,10 +94,18 @@ export class LetterReader {
       const url = this.deps.createUrl(photo);
       this.url = url;
       this.onStage({ at: "reading", source, photo: url, elder: who });
-      const page = await this.deps.read(photo, who, abort.signal);
+      let page: LetterResponse;
+      let saved = false;
+      try {
+        page = await this.deps.read(photo, who, abort.signal);
+        if (page.kind === "none" || page.lines.length === 0) throw new LetterFailure(LETTER_WORDS.nothingRead);
+      } catch (error) {
+        if (source !== "sample" || !this.deps.savedSample || !mine()) throw error;
+        page = await this.deps.savedSample();
+        saved = true;
+      }
       if (!mine()) return;
-      if (page.kind === "none" || page.lines.length === 0) throw new LetterFailure(LETTER_WORDS.nothingRead);
-      this.onStage({ at: "read", source, photo: url, elder: who, page });
+      this.onStage({ at: "read", source, photo: url, elder: who, page, ...(saved ? { saved } : {}) });
     } catch (error) {
       if (!mine()) return;
       this.release();

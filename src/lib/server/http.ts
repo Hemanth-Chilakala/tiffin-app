@@ -9,15 +9,17 @@ export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-export function errorBody(code: ErrorCode, message: string, status: number): Response {
-  return json({ error: { code, message } }, status);
+export function errorBody(code: ErrorCode, message: string, status: number, retryAfterS?: number): Response {
+  const res = json({ error: { code, message } }, status);
+  if (retryAfterS !== undefined) res.headers.set("retry-after", String(Math.max(1, Math.ceil(retryAfterS))));
+  return res;
 }
 
 /** Turns any failure into an ErrorResponse. Only codes reach the log, never the content of the request. */
 export function toErrorResponse(err: unknown, route: string): Response {
   if (err instanceof AppError) {
     log("request_refused", { route, code: err.code });
-    return errorBody(err.code, err.message, err.status);
+    return errorBody(err.code, err.message, err.status, err.retryAfterS);
   }
   if (err instanceof ZodError || err instanceof SyntaxError) {
     log("request_refused", { route, code: "bad_request" });

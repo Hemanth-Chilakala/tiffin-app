@@ -63,7 +63,7 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
                 Every call home starts with “Tinnava?” <span className={styles.turn}>Too many end there.</span>
               </h1>
               <p className="mid">That is “Have you eaten?” in Telugu. Tiffin helps you ask the next thing, in your own voice.</p>
-              <Link className="tier go" style={{ ["--c" as string]: "var(--pink)" }} href="/call">
+              <Link className="tier go" style={{ ["--c" as string]: "var(--pink)" }} href="/call?ring">
                 <b>Call {name} live</b>
               </Link>
               <div className={styles.links}>
@@ -117,7 +117,7 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
                 <br />
                 {d.next.en}
               </p>
-              <Link className="tier go" href="/call" style={{ ["--c" as string]: "var(--pink)" }}>
+              <Link className="tier go" href="/call?ring" style={{ ["--c" as string]: "var(--pink)" }}>
                 <b>Call her yourself</b>
               </Link>
               <div className={styles.links}>

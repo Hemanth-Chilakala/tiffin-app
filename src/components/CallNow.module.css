@@ -19,3 +19,21 @@
   font-size: clamp(1.5rem, min(2.8vw, 5vh), 2.5rem);
   line-height: 1.2;
 }
+
+/* The call after this one. */
+.remind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  margin-top: 30px;
+}
+
+.remind button {
+  margin-top: 0;
+}
+
+.remind span {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}

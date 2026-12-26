@@ -24,7 +24,7 @@ const THEME: Record<Screen, string> = { open: "mari", hear: "pea", say: "aub", n
 const MOOD: Record<Screen, Mood> = { open: "rest", hear: "talk", say: "listen", next: "rest" };
 
 /** A live call with a made-up grandmother, for anyone without a Telugu speaker to ring right now. */
-export function CallExperience() {
+export function CallExperience({ ringing = false }: { /** They pressed "Call" on the page before: no second screen to press through. */ ringing?: boolean }) {
   const c = useCall();
   const { state } = c;
   const screen = SCREEN[state.phase];
@@ -61,6 +61,16 @@ export function CallExperience() {
     headingRef.current?.focus({ preventScroll: true });
   }, [screen, state.turns, composing]);
 
+  const { start, live } = c;
+  const [ring, setRing] = useState(ringing);
+  useEffect(() => {
+    if (!ring || live === null) return;
+    setRing(false);
+    // A reload or a shared link shows the front page of the call instead of ringing by itself.
+    window.history.replaceState(window.history.state, "", "/call");
+    if (live) start();
+  }, [ring, live, start]);
+
   const heading = (el: HTMLElement | null) => void (headingRef.current = el);
   const { line, suggestion } = state;
 
@@ -78,7 +88,12 @@ export function CallExperience() {
       ) : null}
       <main className={demo.main}>
         <section key={`${screen}-${state.turns}`} className={demo.st}>
-          {screen === "open" ? (
+          {screen === "open" && ring ? (
+            <h1 className="big" data-size="m" role="status">
+              Calling Ammamma.
+            </h1>
+          ) : null}
+          {screen === "open" && !ring ? (
             <>
               <h1 className="big" data-size="m" ref={heading} tabIndex={-1}>
                 How far past “Tinnava?” can you get?
@@ -105,11 +120,20 @@ export function CallExperience() {
               <p className={`mid ${styles.waiting}`}>
                 {line.en ? line.roman : state.settled ? "The meaning did not come through this time." : "Working out what she means"}
               </p>
-              {state.heard ? <p className={`sm ${styles.heard}`}>You said: {state.heard}</p> : null}
+              {state.spoken && !state.settled ? (
+                <p className={`sm ${styles.heard}`} role="status">
+                  Finding something for you to say back
+                </p>
+              ) : null}
+              {state.english ? (
+                <p className={`sm ${styles.heard}`}>She heard English: “{state.heard}” She still answered. Next time, try the Telugu.</p>
+              ) : state.heard ? (
+                <p className={`sm ${styles.heard}`}>You said: {state.heard}</p>
+              ) : null}
               {line.en && line.support.status === "listen" ? <p className={`sm ${styles.doubt}`}>This meaning may be wrong. Trust her voice over these words.</p> : null}
               {c.voiceBlocked ? (
-                <button type="button" className="txt" onClick={c.resumeVoice}>
-                  Play her voice
+                <button type="button" className={state.turns === 0 ? "tier go" : "txt"} onClick={c.resumeVoice}>
+                  {state.turns === 0 ? <b>Hear her</b> : "Play her voice"}
                 </button>
               ) : null}
             </>
@@ -176,7 +200,8 @@ export function CallExperience() {
                 </div>
               </div>
               <p id="call-note" className={`sm ${demo.result}`} role="status" ref={(el) => void (state.problem && el?.scrollIntoView({ block: "nearest" }))}>
-                {state.problem ?? (state.phase === "sending" ? "She is thinking about it." : "Hold the lid and say it, or anything else you like, in Telugu.")}
+                {state.problem ?? (state.phase === "sending" ? "She is thinking about it." : state.turns === 0 || state.english ? "Hold the lid and say it in Telugu. Not ready? Tap “Say it for me”." : "Hold the lid and say it, or anything else you like, in Telugu.")}
+                {state.turns === 0 && !state.problem ? <span className={styles.first}>What you say goes to Sarvam, a speech company, which may keep it for some time.</span> : null}
               </p>
             </>
           ) : null}
@@ -218,6 +243,8 @@ export function CallExperience() {
       <CallNow title="Now call your own." remember="mine" line={mine ? { roman: mine.roman, en: mine.backEn } : CALL_OPENING.suggestion}>
         <p className={styles.help}>
           On speaker, with a second screen beside you? <Link href="/listen">Tiffin can help on the call too.</Link>
+          <br />
+          Can you trust it? <Link href="/checks">See how Tiffin checks itself.</Link>
         </p>
       </CallNow>
     ) : null}
@@ -238,15 +265,18 @@ function Composer({ ideas, heading, onPhrase, onBack }: { ideas: boolean; headin
       </h2>
       <OwnWordsForm own={own} ideas={ideas} />
       <div className={demo.row}>
-        <LidButton
-          ref={lid}
-          mode="hold"
-          label={speaking ? "Let go when done" : own.working ? "One moment" : "Hold and say it in English"}
-          active={speaking}
-          disabled={own.working}
-          onPress={own.hold.press}
-          onRelease={own.hold.release}
-        />
+        {/* One thing to press at a time: once something is written, the button in the form is it. */}
+        {own.text.trim() && !speaking ? null : (
+          <LidButton
+            ref={lid}
+            mode="hold"
+            label={speaking ? "Let go when done" : own.working ? "One moment" : "Or say it in English"}
+            active={speaking}
+            disabled={own.working}
+            onPress={own.hold.press}
+            onRelease={own.hold.release}
+          />
+        )}
         <div>
           <button
             type="button"

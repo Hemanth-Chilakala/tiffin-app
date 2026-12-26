@@ -131,7 +131,7 @@
       {
         "id": "owner",
         "te": "ఆ సైకిల్ ఇంతకు ముందు ఎవరిది, అమ్మమ్మా?",
-        "roman": "Aa cycle intaku mundu evaridi, Ammamma?",
+        "roman": "Aa saikil intaku mundu evaridi, Ammamma?",
         "en": "Whose was the bicycle before it was yours, Ammamma?",
         "segmentId": "s1",
         "whyEn": "She said the bicycle was old, but not whose it was.",
@@ -236,7 +236,7 @@
   "next": {
     "id": "next",
     "te": "ఆ సైకిల్ ఇప్పుడు ఎక్కడ ఉంది, అమ్మమ్మా?",
-    "roman": "Aa cycle ippudu ekkada undi, Ammamma?",
+    "roman": "Aa saikil ippudu ekkada undi, Ammamma?",
     "en": "Where is that bicycle now, Ammamma?",
     "segmentId": "s1",
     "whyEn": "Nobody has said what became of it.",

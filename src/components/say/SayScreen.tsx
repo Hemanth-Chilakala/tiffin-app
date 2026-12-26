@@ -19,7 +19,7 @@ import { Scene } from "../Scene";
 import { OwnWordsForm } from "./OwnWordsForm";
 import styles from "./SayScreen.module.css";
 
-const NOTICE = "What you type or say is sent to Sarvam, a speech and language company. Sarvam may keep it for some time.";
+const NOTICE = "What you type or say is sent to Sarvam, a speech company. Sarvam may keep it for some time.";
 
 /** Say it your way, on a page of its own: who, what, then the Telugu to say. */
 export function SayScreen() {
@@ -41,6 +41,7 @@ export function SayScreen() {
         ) : (
           <>
             <h1 className="big">Who do you want to tell?</h1>
+            <p className="mid">Then say your news in English. Tiffin gives you Telugu you can say yourself.</p>
             <button type="button" className="txt" onClick={pick.openOwn}>
               Someone else
             </button>
@@ -178,7 +179,7 @@ function SayOwn({ phrase, live, elder, onChange, onBack }: { phrase: OwnPhrase; 
       </p>
     </Scene>
     {onBack ? null : (
-      <CallNow title={`Now call ${elder.roman}.`} remember={elder.te} line={{ roman: phrase.roman, en: phrase.backEn }}>
+      <CallNow title={`Now call ${elder.roman}.`} remember={elder.te} who={elder.roman} line={{ roman: phrase.roman, en: phrase.backEn }}>
         <Link className="txt" href="/listen">
           Get help during the call
         </Link>

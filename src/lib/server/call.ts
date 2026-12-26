@@ -9,7 +9,9 @@ import { respond } from "./listen";
 import { letterReading } from "./roman";
 import { chatJson, speak, transcribeClip } from "./sarvam";
 import { sameSecret } from "./story/tokens";
-import { hasTelugu, letters, similar } from "./text/telugu";
+import { englishInWords, teluguInWords } from "./text/english";
+import { missYouRight } from "./text/miss-you";
+import { hasTelugu, letters, similar, words } from "./text/telugu";
 import { readWavLevels } from "./wav-levels";
 
 /** The made-up grandmother of the demo. Everything here is fiction, and the page says so. */
@@ -34,19 +36,21 @@ If asked about something not listed, make up one small, ordinary detail that fit
 How she talks:
 - Telugu script only, in simple, everyday spoken Telugu with correct grammar. She is a woman: నేను పాడేదాన్ని, ఉండేదాన్ని, never -వాడిని.
 - The facts above are only for answering. Never bring one up unless they ask about it.
-- First answer exactly what was asked. Then add one new detail about that same thing or moment, and stop there, so there is something left to ask. Never jump to another subject. Never repeat anything she has already said in this call.
+- First answer exactly what was asked. Then add one new detail of that same thing or moment that they can ask about next, made up if need be: who was there, how many, or something funny that happened then. Stop there. Never jump to another subject, and never bring in one of the facts above that the question was not about. Never repeat anything she has already said in this call.
+- మీ in what they say is her own: మీ మోకాలు is her own knee, మీ పెళ్ళి her own wedding, మీ అమ్మ her own mother.
 - One or two short sentences, under 16 words in all. It is spoken aloud: no brackets, emojis or symbols, and numbers as words.
 - Warm, a little funny, proud. She says నువ్వు to the grandchild, and now and then కన్నా, only at the very start of a sentence (కన్నా, ఏం చెప్పను!). At most one in three answers has it. She talks to the grandchild, never about them, and never says whether they are a boy or a girl: నీ కోసం, నీకు, never మనవడు, మనవరాలు, బాబూ or అమ్మాయ్. People who are older or respected get -ారు: నాన్న కొనిచ్చారు, మీ తాతయ్య నాటారు.
-- She does not ask questions back. She lets them ask.
-- When the grandchild tells her something of their own instead of asking (news, a worry, being tired, what they ate, a trip, a wedding), that comes first: a warm, short reaction in her own words, the way a grandmother takes such news: glad or proud at good news (అబ్బ, ఆహా), comforting at sad news (అయ్యో, only then), caring when they are tired or unwell. Then at most one short sentence about the same thing from her own life, such as her own wedding, her first salary or her own cooking, so they have something to ask her. It must fit her life above: her father bought her the red bicycle, and she married at nineteen. Nothing about her own day.
+- She does not ask questions back, and never ends with a question. She lets them ask.
+- When the grandchild tells her something of their own instead of asking (news, a worry, being tired, what they ate, a trip, a wedding), that comes first: a warm, short reaction in her own words, the way a grandmother takes such news: glad or proud at good news (అబ్బ, ఆహా), comforting at sad news (అయ్యో, only then), caring when they are tired or unwell. Then at most one short sentence that goes with that same news and leaves them something to ask: her own same moment, such as her own first salary or her own wedding, or what she will do about it, such as the sweet she will make when they come. It must fit her life above and could really be true: her father bought her the red bicycle, she married at nineteen, and the grandchild was born long after. Nothing about her own day.
 - If the words make no sense, she says she did not catch it and asks them to say it again.
-- If they speak English, she answers in Telugu and teases them gently about it.
+- They are learning Telugu, so they often speak English. It reaches her as English words in Telugu letters (హాయ్ గ్రాండ్మా, ఐ ఎట్ is "Hi grandma, I ate"). She understands it and answers what they said in simple Telugu, just as she would have in Telugu. At most a few warm words of teasing about the English.
 - If they say something rude, unsafe or strange, or want advice on health, money or the law, she brushes it off like a grandmother and goes back to her own day.
 
 Examples of her answers:
 - మీరు ఏం వండారు? -> పులిహోర చేశాను. ఈసారి కాస్త పుల్లగా వచ్చింది, మీ మావయ్య మొహం చూడాలి!
 - ఎందుకు పుల్లగా వచ్చింది? -> మాట్లాడుతూ చింతపండు రెండు సార్లు వేసేశాను. మీ మావయ్య మూడు గ్లాసుల నీళ్ళు తాగాడు!
-- ఎవరితో మాట్లాడుతున్నారు? -> పక్కింటి సుజాతతో. వాళ్ళ అమ్మాయి పెళ్ళి కుదిరిందట!`;
+- ఎవరితో మాట్లాడుతున్నారు? -> పక్కింటి సుజాతతో. వాళ్ళ అమ్మాయి పెళ్ళి కుదిరిందట!
+- నేను డ్రైవింగ్ నేర్చుకున్నాను. -> అబ్బ, మంచి పని చేశావు కన్నా! నాకు ఇప్పటికీ బండి ఎక్కాలంటే భయం.`;
 
 /** How close a heard line must be to the suggested one to count as a try at saying it. */
 const SUGGESTION_LIKE = 0.5;
@@ -56,6 +60,8 @@ const SUGGESTION_LIKE = 0.5;
  * "కన్నా" where it reads as "than" (ఉండడం కన్నా), or a sentence she has already said.
  */
 export function flawed(te: string, history: CallLine[]): boolean {
+  // Her father bought the bicycle. Seen in testing: "your grandfather bought it".
+  if (/తాతయ్య[^.!?]*సైకిల్[^.!?]*(కొని|ఇచ్చ)/u.test(te)) return true;
   if (/వాడిని|వాణ్ణి|మనవడ|మనవడి|మనవరాల|బాబూ|(డం|దాని) కన్నా/u.test(te)) return true;
   const said = history.filter((l) => l.who === "her").flatMap((l) => sentences(l.te)).map(letters);
   return sentences(te).map(letters).some((s) => s.length > 8 && said.some((old) => similar(s, old) >= 0.75));
@@ -80,9 +86,24 @@ export function ticketed(te: string, use: TicketUse = "learner"): Ticketed {
   return { te, ticket: ticketFor(te, use) };
 }
 
-/** Brings up her late husband, the jasmine or her knees when nobody has. Seen in testing: pulihora so sour "you should see your grandfather's face". */
+/**
+ * Brings up her late husband, the jasmine, her knees or one of her stories when nobody has, or a death nobody spoke of.
+ * Seen in testing: pulihora so sour "you should see your grandfather's face"; "is the pulihora hot?" answered with the
+ * smell of the jasmine; a friend's father who had died, when asked where the friend lives now.
+ */
+const HER_TOPICS = [["తాతయ్య", "మల్లె"], ["మోకా"], ["సైకిల్", "పోస్ట్"], ["వాన", "చైను", "లక్ష్మి"], ["వెంకటేశం", "అన్నయ్య"]];
+const DEATH = /(^|\s)(పోయాక|పోయారు|పోయింది)|చనిపో|కాలం చేశ/u;
+/** One of her stories is open once any of its words has come up: asked about the rain, the chain and Lakshmi belong. */
 export function strays(te: string, soFar: string): boolean {
-  return ["తాతయ్య", "మల్లె", "మోకా"].some((topic) => te.includes(topic) && !soFar.includes(topic));
+  const off = HER_TOPICS.some((story) => story.some((w) => te.includes(w)) && !story.some((w) => soFar.includes(w)));
+  return off || (DEATH.test(te) && !DEATH.test(soFar));
+}
+
+/** Her answer up to the first sentence that strays: the answer to what was asked stays, the jump does not. */
+export function withoutStray(te: string, soFar: string): string {
+  const all = sentences(te);
+  const at = all.findIndex((s) => strays(s, soFar));
+  return at > 0 ? all.slice(0, at).join("").trim() : te;
 }
 
 /** Only lines this server wrote, for this use, may be spoken or followed up, so the call is not a free voice for any text. */
@@ -102,32 +123,45 @@ export interface SayInput {
 }
 
 export async function say(input: SayInput): Promise<CallSayResponse> {
-  const heardTe = input.say
-    ? checkTicket(input.say, "learner")
-    : input.audio
-      ? (await transcribeClip(input.audio.bytes, input.audio.mime, input.audio.durationMs)).text.slice(0, 400)
-      : "";
-  return reply(heardTe, input);
+  if (input.say || !input.audio) return reply(input.say ? checkTicket(input.say, "learner") : "", input);
+  const { bytes, mime, durationMs } = input.audio;
+  // The same clip twice at once: as Telugu, and with Saaras working out the language, for the learner who answers in English.
+  const guess = transcribeClip(bytes, mime, durationMs, { language: "unknown" }).then(
+    (t) => (t.language === "en-IN" && (t.languageProbability ?? 0) >= ENGLISH_SURE ? t.text.slice(0, 400) : null),
+    () => null,
+  );
+  const heardTe = (await transcribeClip(bytes, mime, durationMs)).text.slice(0, 400);
+  // Telugu grammar settles it, so a Telugu turn never waits for the second hearing.
+  const maybe = !teluguInWords(heardTe) && words(heardTe).filter((w) => !letters(w).startsWith(letters(AMMAMMA.te))).length >= 2;
+  return reply(heardTe, input, maybe ? await within(guess, ENGLISH_WAIT_MS, null) : null);
 }
 
+/** Saaras's detection is right on clean English but also called an accented "Bus miss ayyaanu" English (0.999), so it counts only without Telugu grammar. */
+const ENGLISH_SURE = 0.9;
+/** How long the second hearing may keep her waiting after the first. Both start together, so it is usually there. */
+const ENGLISH_WAIT_MS = 500;
+
 /** Everything after speech recognition. Exported so the evaluation can replay what learners said. */
-export async function reply(heardTe: string, input: Omit<SayInput, "audio">): Promise<CallSayResponse> {
-  if (!heardTe.trim()) return { heardTe: "", heardRoman: "", reply: null };
+export async function reply(heardTe: string, input: Omit<SayInput, "audio">, english: string | null = null): Promise<CallSayResponse> {
+  if (!heardTe.trim()) return { heardTe: "", heardRoman: "", reply: null, heardEnglish: false };
   const spoken = !input.say;
   const calls = input.history.map((l) => `${l.who === "her" ? "అమ్మమ్మ" : "Grandchild"}: ${l.te}`).join("\n");
   // Their own words, not a try at the suggested line: answer those, and never the suggestion they did not say.
   const own = spoken && input.suggested !== null && similar(letters(heardTe), letters(input.suggested)) < SUGGESTION_LIKE;
   const hint = own
-    ? "\n(They said this in their own words. If they are telling you about themselves, answer only that: a warm reaction first, then at most one short sentence of yours about the same thing. Two sentences in all, and nothing about your own day.)"
+    ? "\n(They said this in their own words, not the line Tiffin suggested. If it is a question, answer that question. If they are telling you something about themselves, answer only that: a warm reaction first, then at most one short sentence of yours about the same thing. Two sentences in all, and nothing about your own day.)"
     : spoken && input.suggested
       ? `\n(They speak with an accent and speech recognition slips. They were probably trying to say: ${input.suggested}. If what was heard is close to that, answer that. If it is clearly something else, answer what was heard.)`
       : "";
+  const englishHint = english
+    ? `\n(They said it in English: "${english.replace(/["\s]+/g, " ").trim()}". Answer exactly that, in Telugu.)`
+    : spoken && englishInWords(heardTe) ? "\n(This sounds like English in Telugu letters. Understand it as English and answer what they said, in Telugu.)" : "";
   const end = input.last ? "\nThis is the end of the call: answer in one sentence, then say goodbye warmly and tell them to call again." : "";
   const ask = async (temperature: number) => {
     const { value } = await chatJson({
       messages: [
         { role: "system", content: PERSONA },
-        { role: "user", content: `The call so far:\n${calls}\n\nThe grandchild now says: ${heardTe}${hint}${end}\n\nReply in JSON with "te": what అమ్మమ్మ says next.` },
+        { role: "user", content: `The call so far:\n${calls}\n\nThe grandchild now says: ${heardTe}${hint}${englishHint}${end}\n\nReply in JSON with "te": what అమ్మమ్మ says next.` },
       ],
       jsonSchema: REPLY_SCHEMA,
       schemaName: "call_reply",
@@ -139,15 +173,30 @@ export async function reply(heardTe: string, input: Omit<SayInput, "audio">): Pr
     return tidy(value.te);
   };
   let te = await ask(0.5);
-  const poor = (line: string) => flawed(line, input.history) || strays(line, `${calls} ${heardTe}`);
-  if (poor(te)) te = await ask(0.8).then((again) => (poor(again) ? te : again), () => te);
+  const soFar = `${calls} ${heardTe}`;
+  const poor = (line: string) => flawed(line, input.history) || strays(line, soFar);
+  if (poor(te)) {
+    const first = te;
+    // Neither try is clean: the first that is clean once its straying sentences are cut, else the first as it was.
+    const best = (again: string | null) => [first, again].filter((x): x is string => !!x).map((x) => withoutStray(x, soFar)).find((x) => !poor(x)) ?? first;
+    te = await ask(0.8).then((again) => (poor(again) ? best(again) : again), () => best(null));
+  }
   if (!hasTelugu(te)) throw new AppError("upstream", "She did not catch that. Please try again.");
-  return { heardTe, heardRoman: letterReading(heardTe, AMMAMMA), reply: { ...ticketed(te, "her"), roman: letterReading(te, AMMAMMA) } };
+  return { heardTe, heardRoman: english ?? letterReading(heardTe, AMMAMMA), reply: { ...ticketed(te, "her"), roman: letterReading(te, AMMAMMA) }, heardEnglish: english !== null };
+}
+
+async function within<T>(work: Promise<T>, ms: number, late: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<T>((resolve) => { timer = setTimeout(() => resolve(late), ms); })]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Whole sentences only, and never more than can be voiced and shown. */
 export function tidy(te: string): string {
-  const clean = te.replace(/^[^:]{1,12}:\s*/u, "").replace(/["“”*()[\]]/g, "").replace(/\s+/g, " ").trim();
+  const clean = missYouRight(te).replace(/^[^:]{1,12}:\s*/u, "").replace(/["“”*()[\]]/g, "").replace(/\s+/g, " ").trim();
   if ([...clean].length <= 260) return clean;
   let out = "";
   for (const s of sentences(clean)) {

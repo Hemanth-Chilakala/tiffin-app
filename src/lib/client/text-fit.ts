@@ -19,7 +19,8 @@ export function sayLineSize(roman: string): CaptionSize {
   const n = [...roman.trim()].length;
   if (n <= 30) return "l";
   if (n <= 46) return "m";
-  return "s";
+  if (n <= 64) return "s";
+  return "xs";
 }
 
 /** Grandmother names, as families write them. Only these get Ammamma drawn; anyone else gets the tiffin alone. */

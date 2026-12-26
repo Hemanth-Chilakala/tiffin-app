@@ -6,6 +6,8 @@ export class AppError extends Error {
     readonly code: ErrorCode,
     message: string,
     readonly status: number = statusFor(code),
+    /** Seconds until trying again can work, sent as Retry-After. */
+    readonly retryAfterS?: number,
   ) {
     super(message);
     this.name = "AppError";

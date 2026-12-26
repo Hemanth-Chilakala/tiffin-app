@@ -4,7 +4,7 @@ import styles from "./checks.module.css";
 
 export const metadata = {
   title: "How Tiffin checks translations - Tiffin",
-  description: "Change a number in the English and watch the line get flagged. And what the check cannot catch.",
+  description: "Change a number in the English and watch the line get flagged. What we measured, and what the check cannot catch.",
 };
 
 export default function ChecksPage() {
@@ -16,6 +16,28 @@ export default function ChecksPage() {
           Every line of her story is translated, then compared with her Telugu words. Where the two disagree, Tiffin says so and offers her own voice instead.
         </p>
       </Scene>
+
+      <section className={styles.proof} data-theme="pea" aria-labelledby="proof-title">
+        <h2 id="proof-title">We planted mistakes to see what gets through.</h2>
+        <dl>
+          <div>
+            <dt>24 of 24</dt>
+            <dd>wrong English meanings caught, and none of the 12 right ones flagged</dd>
+          </div>
+          <div>
+            <dt>27 of 28</dt>
+            <dd>wrong Telugu versions of your news caught, and none of the 12 right ones flagged</dd>
+          </div>
+          <div>
+            <dt>40 of 42</dt>
+            <dd>lines about ordinary days, losses and illness met with the right kind of answer</dd>
+          </div>
+        </dl>
+        <p>
+          We wrote these small sets ourselves, and no real grandparent has tested Tiffin yet. Real speech will be harder.{" "}
+          <a href="https://github.com/Hemanth-Chilakala/tiffin-app/tree/main/eval">Every result and failure is public.</a>
+        </p>
+      </section>
 
       <div className={styles.rest} data-theme="milk">
         <section>

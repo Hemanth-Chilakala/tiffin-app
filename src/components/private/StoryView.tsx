@@ -253,7 +253,7 @@ function Ready({ story, token, error, share, remove }: { story: Story; token: st
 
       {share}
 
-      <CallNow title={`Now call ${name}.`} remember={story.id} line={chosen}>
+      <CallNow title={`Now call ${name}.`} remember={story.id} who={name} line={chosen ?? story.questions[0] ?? null}>
         <div className={styles.remove}>{remove}</div>
       </CallNow>
     </>

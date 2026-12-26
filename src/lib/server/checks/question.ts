@@ -3,7 +3,10 @@ import { englishNumbers, missingNumbers } from "../text/numbers";
 import { spokenNumbers } from "./meaning";
 import { wordAgrees } from "../roman";
 import { letters, roughRoman, skeleton, words } from "../text/telugu";
+import { asksAgainAboutFood, type EatenSoFar } from "./eating";
 import { kinOf, longAgoInWords, lossInWords, situationFromWords, type Situation } from "./situation";
+
+const NOTHING_EATEN: EatenSoFar = { learnerAte: false, sheAte: false, foodTold: false, askedIfEaten: false, askedFood: false };
 
 export interface Elder {
   te: string;
@@ -55,8 +58,11 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   if (tokens.some(isInformal)) failures.push("informal");
   if (isBrokenTelugu(c.te, elder)) failures.push("broken");
   if (!addressIsRight(c.te, words(heardTe), elder)) failures.push("address");
-  // "Does Ammamma know?", said to Ammamma.
   const own = letters(oneWord).replace(/ా$/u, "");
+  // "ఏం పని చేస్తాడమ్మ?" and "ఎప్పుడు జరుగుతుందమ్మమ్మ?": a word for her glued to the verb, which is another word
+  // for her or cannot be read back in English letters. Seen in testing (26 Dec).
+  if (own !== "అమ్మ" && tokens.some((t) => /(ార|ాడ|ింద|ంద|ేద|ాయ)మ్మ(మ్మ)?ా?$/u.test(t))) failures.push("address");
+  // "Does Ammamma know?", said to Ammamma.
   if (tokens.some((t) => letters(t).startsWith(own) && /(కి|కు|తో|ని|కే)$/u.test(t))) failures.push("address");
   if (PRAISE_TE.some((p) => c.te.includes(p)) || PRAISE_EN.test(c.en)) failures.push("praise");
   const qNumbers = spokenNumbers(c.te);
@@ -107,7 +113,8 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   if (at > 0 && at < all.length - 1 && (at > 1 || ASKING.test(all[0]!))) return true;
   const last = tokens.at(-1) ?? "";
   // "ఎలా ఉండేవారో గుర్తుందా?" is right: the -ో clause sits inside a yes/no question.
-  const holdsClause = tokens.slice(0, -1).some((t) => t.endsWith("ో"));
+  // Not the place ending -లో: "ఆ పెరట్లో ఎక్కడ ఆరేశారా?" is still broken. Seen in testing (26 Dec).
+  const holdsClause = tokens.slice(0, -1).some((t) => t.endsWith("ో") && !t.endsWith("లో"));
   if (YES_NO_VERB.test(last) && !holdsClause && tokens.some((t) => ASKING.test(t))) return true;
   if (tokens.some((t, i) => t === "ఏ" && (i === tokens.length - 1 || /(ుకుని|ుకొని|ేవారు|ేవాళ్ళు|ేవాళ్లు|ారు|ింది)$/u.test(tokens[i + 1]!)))) return true;
   // "ఆ గంజి ఎలా రుచి ఉండేది?": the thing comes before ఎలా ("రుచి ఎలా ఉండేది?").
@@ -173,7 +180,8 @@ function pointsAtPerson(tokens: string[], given: string, heard: string[]): boole
 }
 
 /** Words with which an elder gives a reason. Without one, "why" is still open, whatever Prism says about it. */
-const REASON = /(ఎందుకంటే|అందుకే|అందుకని|కాబట్టి|కనుక|వల్ల|వలన|కోసం|ందని|ారని|లేదని|లేక)$/u;
+// "మాట్లాడుతూ ... వేసేశాను" ("I added it while talking") says why too. Seen in testing: "why did you add it twice?" right after.
+const REASON = /(ఎందుకంటే|అందుకే|అందుకని|కాబట్టి|కనుక|వల్ల|వలన|కోసం|ందని|ారని|లేదని|లేక|తూ)$/u;
 function asksOpenWhy(c: Candidate, heardTe: string): boolean {
   return words(c.te).includes("ఎందుకు") && !words(heardTe).some((t) => REASON.test(t));
 }
@@ -418,19 +426,33 @@ const RECENT = /(ఇవాళ|ఈరోజు|ఈ రోజు|నిన్న|�
  * Bad news calls for care, not curiosity. Seen in testing: "why did that fever come?", and "how did you feel then?" to
  * someone who cannot buy medicine. These are written by hand.
  */
-export function kindly(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe)): Care | null {
+export function kindly(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe), eaten: EatenSoFar = NOTHING_EATEN): Care | null {
   const line = (te: string, roman: string, en: string): Line => ({ te: `${elder.te}, ${te}`, roman: `${elder.roman}, ${roman}`, en: `${elder.roman}, ${en}` });
   const care = (question: Line): Care => ({ question, first: !s.is.more });
   // A death comes before anything else in the line: "since he passed I live alone" is not a complaint about calls.
   if (s.is.loss) return RECENT.test(heardTe) ? care(line("మీరు ఎలా ఉన్నారు?", "meeru elaa unnaaru?", "how are you?")) : null;
   // "You never call": asking "why don't you call?" back would blame her. Seen in testing.
   if (s.is.noCall) return care(line("నేను మళ్ళీ ఎప్పుడు ఫోన్ చేయాలి?", "nenu mallee eppudu phone cheyaali?", "when should I call you next?"));
-  // "Tinnava?" is where every call starts, and the natural answer asks it back.
+  // "Tinnava?" is where every call starts, and the natural answer asks it back, once. Never again after anyone has
+  // said they ate, and never "what did you cook?" once she has told.
+  const askFood = !eaten.foodTold && !eaten.askedFood;
   if (/(తిన్నావా|తిన్నారా|భోజనం (చేశావా|చేసావా|అయిందా|అయ్యిందా))/u.test(heardTe)) {
-    return care({ te: `తిన్నాను ${elder.te}. మీరు తిన్నారా?`, roman: `Tinnaanu ${elder.roman}. Meeru tinnaaraa?`, en: `I have eaten, ${elder.roman}. Have you?` });
+    if (!eaten.learnerAte && !eaten.sheAte && !eaten.foodTold && !eaten.askedIfEaten) {
+      return care({ te: `తిన్నాను ${elder.te}. మీరు తిన్నారా?`, roman: `Tinnaanu ${elder.roman}. Meeru tinnaaraa?`, en: `I have eaten, ${elder.roman}. Have you?` });
+    }
+    if (!eaten.learnerAte && askFood) {
+      return care({ te: `తిన్నాను ${elder.te}. మీరు ఏం వండారు?`, roman: `Tinnaanu ${elder.roman}. Meeru em vandaaru?`, en: `I have eaten, ${elder.roman}. What did you cook?` });
+    }
+    if (!eaten.learnerAte) return care({ te: `తిన్నాను ${elder.te}.`, roman: `Tinnaanu ${elder.roman}.`, en: `I have eaten, ${elder.roman}.` });
+    if (askFood) return care(line("మీరు ఏం వండారు?", "meeru em vandaaru?", "what did you cook?"));
   }
   if (s.is.eat) {
-    return care({ te: `సరే ${elder.te}, తప్పకుండా తింటాను. మీరు తిన్నారా?`, roman: `Sare ${elder.roman}, tappakundaa tintaanu. meeru tinnaaraa?`, en: `Okay ${elder.roman}, I will eat for sure. Have you eaten?` });
+    if (!asksAgainAboutFood("మీరు తిన్నారా?", eaten)) {
+      return care({ te: `సరే ${elder.te}, తప్పకుండా తింటాను. మీరు తిన్నారా?`, roman: `Sare ${elder.roman}, tappakundaa tintaanu. meeru tinnaaraa?`, en: `Okay ${elder.roman}, I will eat for sure. Have you eaten?` });
+    }
+    return askFood
+      ? care({ te: `సరే ${elder.te}, తప్పకుండా తింటాను. మీరు ఏం వండారు?`, roman: `Sare ${elder.roman}, tappakundaa tintaanu. meeru em vandaaru?`, en: `Okay ${elder.roman}, I will eat for sure. What did you cook?` })
+      : care({ te: `సరే ${elder.te}, తప్పకుండా తింటాను.`, roman: `Sare ${elder.roman}, tappakundaa tintaanu.`, en: `Okay ${elder.roman}, I will eat for sure.` });
   }
   // "How many times must I tell you!" wants a yes, not "how many times did you?".
   if (/ఎన్ని\s*సార్లు చెప్పాలి/u.test(heardTe)) {
@@ -505,6 +527,41 @@ export function aboutThem(heardTe: string, elder: Elder, s: Situation = situatio
 }
 
 /**
+ * "What did your brother say?", for a turn where no suggestion was good enough and she named one relative of hers or
+ * of the grandchild. It picks up her own line, where "will you tell me more?" fits anything. Never after illness or a death.
+ */
+export function personQuestion(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe)): Line | null {
+  if (s.is.loss || s.lossInDoubt || s.is.unwell || s.is.otherUnwell) return null;
+  const heard = words(heardTe);
+  const named = heard
+    .map((t, i) => ({ kin: kinOf(t), whose: heard[i - 1] }))
+    .filter((k) => k.kin && KIN_READING[k.kin] && letters(k.kin) !== letters(elder.te));
+  const kinds = new Set(named.map((k) => k.kin));
+  const one = named[0];
+  if (kinds.size !== 1 || !one || !["మీ", "నీ", "మా"].includes(one.whose ?? "")) return null;
+  const [roman, en] = KIN_READING[one.kin!]!;
+  const hers = one.whose === "మా";
+  return {
+    te: `${elder.te}, ${hers ? "మీ " : ""}${one.kin} ఏమన్నారు?`,
+    roman: `${elder.roman}, ${hers ? "mee " : ""}${roman} emannaaru?`,
+    en: `${elder.roman}, what did ${hers ? "your" : "my"} ${en} say?`,
+  };
+}
+
+/** "Who all were with you then?", when she said "we" and nothing better passed: the people of her story, not her feelings. */
+export function weQuestion(heardTe: string, elder: Elder, s: Situation = situationFromWords(heardTe)): Line | null {
+  if (s.is.loss || s.lossInDoubt || s.is.unwell || s.is.otherUnwell) return null;
+  const heard = words(heardTe);
+  if (heard.some((t) => /(ేవాళ్ళం|ేవాళ్లం)$/u.test(t))) {
+    return { te: `${elder.te}, అప్పుడు మీతో ఎవరెవరు ఉండేవారు?`, roman: `${elder.roman}, appudu meetho evarevaru undevaaru?`, en: `${elder.roman}, who all used to be with you then?` };
+  }
+  if (heard.some((t) => /(ాం|ాము)$/u.test(t) && !/^(మేం|మనం|కాం|ఉన్నాం)$/u.test(t))) {
+    return { te: `${elder.te}, అప్పుడు మీతో ఎవరెవరు ఉన్నారు?`, roman: `${elder.roman}, appudu meetho evarevaru unnaaru?`, en: `${elder.roman}, who all were with you then?` };
+  }
+  return null;
+}
+
+/**
  * Written by hand for the turns where no suggestion is good enough: true after anything an elder remembers, and
  * better than asking what they just said. Three of them, so such turns in a row do not repeat.
  */
@@ -570,15 +627,48 @@ export function namesDetail(c: Candidate): boolean {
   return words(c.detail).map(letters).some((w) => [...w].length >= 3 && question.includes([...w].slice(0, Math.max(3, [...w].length - 2)).join("")));
 }
 const VAGUE = 0.35;
-/** Lower is better: how odd it sounds, and whether it names what it asks about. */
-export const questionRank = (v: CandidateVerdict) => strangeness(v) + (namesDetail(v.candidate) ? 0 : VAGUE);
 
-/** The most natural-sounding candidate that passed, preferring one that names its subject, in 3 to 6 spoken words. */
-export function pickQuestion(verdicts: CandidateVerdict[]): Candidate | null {
-  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => questionRank(a) - questionRank(b));
+/** Questions that fit after almost anything: "how was it?", "is it hot?", "how did you feel?", "what happened?". */
+const FLAT = /(ఎలా ఉంది|ఎలా ఉండేది|ఎలా ఉండేవి|ఎలా ఉన్నాయి|ఎలా జరిగింది|ఏం జరిగింది|వేడిగా ఉందా|బాగుందా|బాగుండేదా|నచ్చిందా|ఎలా అనిపించింది|ఎలా అనిపించేది)\s*[,]?\s*(అమ్మమ్మ|నానమ్మ|తాతయ్య)?\s*\?*$/u;
+/** A line about a feeling, where asking about that feeling is the specific question. */
+const FEELING = /(భయ|ఏడ్చ|ఏడుపు|సంతోష|బాధ|బోర్|ఒంటరి|దిగులు|బెంగ|గర్వ|ఆనంద|కోపం|సిగ్గు)/u;
+/** "We" in what she said, so "who was with you?" asks after real people. */
+const WE = /(ాం|ాము|ేవాళ్ళం|ేవాళ్లం|ద్దరం|గ్గురం)$/u;
+const WHO = /^(ఎవరు|ఎవరితో|ఎవరికి|ఎవరిని|ఎవరెవరు)$/u;
+const SAID = /^(ఏమన్నారు|ఏమంది|ఏమన్నాడు|ఏమన్నారో)$/u;
+
+/**
+ * Picks up what makes her line hers: a person she named ("మావయ్య ఏమన్నారు?"), who was with her when she said
+ * "we", or why the odd thing happened. Seen in testing: "is the pulihora still hot?" chosen over the uncle's face.
+ */
+export function hooksLine(c: Candidate, heardTe: string): boolean {
+  const q = words(c.te);
+  const heard = words(heardTe);
+  const kin = new Set(heard.map(kinOf).filter(Boolean));
+  if (q.some((t) => kin.has(kinOf(t)))) return true;
+  if (q.some((t) => SAID.test(t))) return true;
+  return q.some((t) => WHO.test(t)) && heard.some((t) => WE.test(t));
+}
+
+export function isFlat(c: Candidate, heardTe: string): boolean {
+  return FLAT.test(c.te.trim()) && !FEELING.test(heardTe);
+}
+
+/**
+ * Lower is better: how odd it sounds, whether it names what it asks about, how general Prism thinks it is, and
+ * whether it picks up her line or would fit any line. Chosen 26 Dec on 16 dev lines; passing questions only.
+ */
+export const questionRank = (v: CandidateVerdict, heardTe?: string) =>
+  strangeness(v) + (namesDetail(v.candidate) ? 0 : VAGUE) + 0.8 * (v.scores.generic ?? 0) +
+  (heardTe === undefined ? 0 : (isFlat(v.candidate, heardTe) ? 0.4 : 0) - (hooksLine(v.candidate, heardTe) ? 0.3 : 0) - (words(v.candidate.te).includes("ఎందుకు") ? 0.15 : 0));
+
+/** The most natural-sounding candidate that passed, preferring one that names its subject, in 3 to 6 spoken words (2 if they name it). */
+export function pickQuestion(verdicts: CandidateVerdict[], heardTe?: string): Candidate | null {
+  const passing = verdicts.filter((v) => v.failures.length === 0).sort((a, b) => questionRank(a, heardTe) - questionRank(b, heardTe));
+  // Two words are enough when they name what she said: "మావయ్య ఏమన్నారు?".
   const ideal = passing.find((v) => {
     const n = words(v.candidate.te).length;
-    return n >= 3 && n <= 6;
+    return (n >= 3 || namesDetail(v.candidate)) && n <= 6;
   });
   return (ideal ?? passing[0])?.candidate ?? null;
 }

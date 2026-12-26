@@ -72,9 +72,11 @@ export function useCall() {
   // Her voice failed or the browser refused to start it: leave time to read, then go on.
   useEffect(() => {
     if (state.phase !== "her" || state.spoken || (audio.status !== "error" && audio.status !== "blocked")) return;
+    // Her very first words wait for a tap: that tap is also what lets a phone play the rest of the call.
+    if (audio.status === "blocked" && state.turns === 0) return;
     const t = window.setTimeout(() => dispatch({ type: "spoken" }), 3500);
     return () => window.clearTimeout(t);
-  }, [state.phase, state.spoken, audio.status]);
+  }, [state.phase, state.spoken, state.turns, audio.status]);
 
   const speakHer = useCallback(
     (url: string, env: Envelope | null) => {
@@ -119,7 +121,7 @@ export function useCall() {
         const reply = r.reply;
         history.current.push({ who: "you", te: r.heardTe }, { who: "her", te: reply.te });
         asked.current.push(r.heardTe.slice(0, 300));
-        dispatch({ type: "reply", heard: "say" in input ? (state.suggestion?.roman ?? r.heardRoman) : r.heardRoman, reply, closing: last });
+        dispatch({ type: "reply", heard: "say" in input ? (state.suggestion?.roman ?? r.heardRoman) : r.heardRoman, english: r.heardEnglish, reply, closing: last });
 
         void callNext(reply, recent.current, asked.current).then(
           (n) => {

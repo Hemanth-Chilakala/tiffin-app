@@ -131,7 +131,7 @@ Change a setting without a new image, for example the spending cap:
 gcloud run services update $SERVICE --region=$REGION --update-env-vars=SPEND_CAP_CREDITS=300
 ```
 
-Anyone can make a private story. The limits (6 a day for one visitor, 40 a day in all, 3 minutes each) and the spending
+Anyone can make a private story. The limits (20 a day for one visitor, 100 a day in all, 3 minutes each) and the spending
 cap keep the cost bounded; `LIMIT_STORIES_PER_DAY=0` closes it.
 
 Rotate the Sarvam key (new version, then a new revision picks it up):

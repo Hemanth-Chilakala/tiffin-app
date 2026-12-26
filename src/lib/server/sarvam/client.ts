@@ -34,7 +34,7 @@ export class SarvamError extends Error {
  */
 export class BusyError extends AppError {
   constructor(readonly sarvamStatus: number) {
-    super("rate_limited", "Tiffin is busy right now. Please try again in a moment.");
+    super("rate_limited", "Tiffin is busy right now. Please try again in a moment.", undefined, 10);
     this.name = "BusyError";
   }
 }

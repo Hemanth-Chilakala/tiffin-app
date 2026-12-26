@@ -20,7 +20,7 @@ import { SayBand } from "../SayBand";
 import { Scene } from "../Scene";
 import styles from "./LetterScreen.module.css";
 
-const NOTICE = "The photo is sent to Sarvam, a speech and language company, to be read. Sarvam may keep it for some time. Tiffin keeps no copy.";
+const NOTICE = "The photo is sent to Sarvam, a speech company, to be read. Sarvam may keep it for some time. Tiffin keeps no copy.";
 const SAMPLE = { url: "/demo/recipe.jpg", elder: { te: "అమ్మమ్మ", roman: "Ammamma" } };
 
 type ReadStage = Extract<LetterStage, { at: "read" }>;
@@ -73,7 +73,7 @@ export function LetterScreen() {
             <button type="button" className="txt" onClick={pick.openOwn}>
               Someone else
             </button>
-            <button type="button" className="txt" onClick={sample} disabled={!live || busy}>
+            <button type="button" className="txt" onClick={sample} disabled={busy}>
               Try a sample recipe
             </button>
             {stage.problem ? (
@@ -124,9 +124,9 @@ export function LetterScreen() {
       ) : (
         <>
           <p className="mid">Reading is resting right now. Please try again later.</p>
-          <Link className="txt" href="/">
-            Hear Ammamma&apos;s recorded story instead
-          </Link>
+          <button type="button" className="txt" onClick={sample}>
+            See a sample recipe instead
+          </button>
         </>
       )}
       {stage.problem ? (
@@ -156,7 +156,7 @@ function Read({ stage, live, onAnother }: { stage: ReadStage; live: boolean; onA
   const question = page.question;
   return (
     <>
-      <Scene theme="pea" bar={isSample ? "This sample recipe is made up. The reading is live" : NOTICE} figure={<Photo src={photo} />}>
+      <Scene theme="pea" bar={isSample ? stage.saved ? "Tiffin is busy, so this is a reading it made on 26 December. The sample recipe is made up" : "This sample recipe is made up. The reading is live" : NOTICE} figure={<Photo src={photo} />}>
         <h1 className="big" data-size={captionSize(title)}>
           {title}
         </h1>
@@ -199,7 +199,7 @@ function Read({ stage, live, onAnother }: { stage: ReadStage; live: boolean; onA
           intro={unsure > 0 ? `Only ${elder.roman} knows for sure. Ask on your next call.` : `Ask ${elder.roman} about it on your next call.`}
         />
       ) : null}
-      <CallNow title={isSample ? "Got a page of your own? Call whoever wrote it." : `Now call ${elder.roman}.`} remember={isSample ? "mine" : elder.te} line={isSample ? null : question}>
+      <CallNow title={isSample ? "Got a page of your own? Call whoever wrote it." : `Now call ${elder.roman}.`} remember={isSample ? "mine" : elder.te} who={isSample ? null : elder.roman} line={isSample ? null : question}>
         <div className={styles.links}>
           <Link className="txt" href="/say">
             Say something of your own

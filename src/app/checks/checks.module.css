@@ -34,3 +34,49 @@
 .list dd {
   margin: 0 0 16px;
 }
+
+.proof {
+  position: relative;
+  z-index: 2;
+  padding: clamp(48px, 9vh, 96px) var(--edge);
+}
+
+.proof h2 {
+  max-width: 20em;
+  font-weight: 800;
+  font-stretch: 108%;
+  font-size: clamp(2rem, min(4.4vw, 8vh), 4rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.proof dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 34px 5vw;
+  margin-top: 40px;
+}
+
+.proof dt {
+  color: var(--mari);
+  font-weight: 800;
+  font-stretch: 108%;
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.proof dd {
+  margin: 10px 0 0;
+  max-width: 22rem;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+}
+
+.proof p {
+  margin-top: 38px;
+  max-width: 44rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}

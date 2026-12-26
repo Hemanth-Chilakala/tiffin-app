@@ -28,7 +28,7 @@
         {
           "id": "o2",
           "te": "చైను జారిపోయింది, సైకిల్ తోసుకుంటూ ఇంటి దాకా నడిచాను.",
-          "roman": "Chainu jaaripoyindi, cycle tosukuntu inti daaka nadichaanu.",
+          "roman": "Chainu jaaripoyindi, saikil tosukuntu inti daaka nadichaanu.",
           "en": "The chain slipped off, and I pushed the bicycle all the way home.",
           "estimatedMs": 4300,
           "note": "A small pause after the comma."
@@ -52,7 +52,7 @@
         {
           "id": "s1",
           "te": "నాకు పన్నెండేళ్ళప్పుడు, మా నాన్న నాకు ఒక పాత సైకిల్ కొనిచ్చారు.",
-          "roman": "Naaku pannendellappudu, maa naanna naaku oka paata cycle konichchaaru.",
+          "roman": "Naaku pannendellappudu, maa naanna naaku oka paata saikil konichchaaru.",
           "en": "When I was twelve, my father bought me an old bicycle.",
           "estimatedMs": 4800
         },
@@ -80,7 +80,7 @@
         {
           "id": "s5",
           "te": "నేను సైకిల్ తోసుకుంటూ ఇంటికి నడిచాను. పుస్తకాలన్నీ తడిసిపోయాయి.",
-          "roman": "Nenu cycle tosukuntu intiki nadichaanu. Pustakaalannee tadisipoyaayi.",
+          "roman": "Nenu saikil tosukuntu intiki nadichaanu. Pustakaalannee tadisipoyaayi.",
           "en": "I pushed the bicycle and walked home. All my books were soaked.",
           "estimatedMs": 5000
         },
@@ -163,7 +163,7 @@
         {
           "id": "q1",
           "te": "ఆ సైకిల్ ఇంతకు ముందు ఎవరిది, అమ్మమ్మా?",
-          "roman": "Aa cycle intaku mundu evaridi, Ammamma?",
+          "roman": "Aa saikil intaku mundu evaridi, Ammamma?",
           "en": "Whose was the bicycle before it was yours, Ammamma?",
           "estimatedMs": 3200
         }
@@ -193,7 +193,7 @@
         {
           "id": "q3",
           "te": "ఆ సైకిల్ ఇప్పుడు ఎక్కడ ఉంది, అమ్మమ్మా?",
-          "roman": "Aa cycle ippudu ekkada undi, Ammamma?",
+          "roman": "Aa saikil ippudu ekkada undi, Ammamma?",
           "en": "Where is that bicycle now, Ammamma?",
           "estimatedMs": 3000
         }

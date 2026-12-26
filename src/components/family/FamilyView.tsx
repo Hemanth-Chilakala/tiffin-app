@@ -220,8 +220,11 @@ function Ready({ page, token, onLanguage }: { page: FamilyStory; token: string; 
         <p className={band.lead} lang="en">
           Tiffin helps families ask the next thing, in their own voice.
         </p>
-        <Link className="tier go" href="/" lang="en">
+        <Link className="tier go" href="/ways" lang="en">
           <b>See how it works</b>
+        </Link>
+        <Link className="txt" href="/checks" lang="en">
+          How a translation is checked
         </Link>
       </Band>
     </div>

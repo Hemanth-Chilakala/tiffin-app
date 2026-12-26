@@ -19,12 +19,15 @@ export function config() {
       practicePerDay: numberOr(env.LIMIT_PRACTICE_PER_DAY, 1500),
       callPerVisitorPerHour: numberOr(env.LIMIT_CALL_PER_VISITOR_HOUR, 60),
       callPerDay: numberOr(env.LIMIT_CALL_PER_DAY, 1000),
-      /** Two readings of a photo cost a credit, far more than anything else a visitor can start. */
-      lettersPerVisitorPerHour: numberOr(env.LIMIT_LETTERS_PER_VISITOR_HOUR, 6),
-      lettersPerDay: numberOr(env.LIMIT_LETTERS_PER_DAY, 40),
+      /**
+       * Two readings of a photo cost a credit, far more than anything else a visitor can start. Judges in one office
+       * share one address, so one visitor gets room for several people; the spending cap still bounds the total.
+       */
+      lettersPerVisitorPerHour: numberOr(env.LIMIT_LETTERS_PER_VISITOR_HOUR, 20),
+      lettersPerDay: numberOr(env.LIMIT_LETTERS_PER_DAY, 100),
       /** One story is one recording of up to 3 minutes, a few credits at most. */
-      storiesPerVisitorPerDay: numberOr(env.LIMIT_STORIES_PER_VISITOR_DAY, 6),
-      storiesPerDay: numberOr(env.LIMIT_STORIES_PER_DAY, 40),
+      storiesPerVisitorPerDay: numberOr(env.LIMIT_STORIES_PER_VISITOR_DAY, 20),
+      storiesPerDay: numberOr(env.LIMIT_STORIES_PER_DAY, 100),
       liveConcurrent: numberOr(env.LIMIT_LIVE_CONCURRENT, 6),
     },
     cloud: {

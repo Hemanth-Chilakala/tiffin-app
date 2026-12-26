@@ -10,14 +10,16 @@ export type Word = z.infer<typeof Word>;
 const RestResponse = z.object({
   transcript: z.string(),
   language_code: z.string().nullable().optional(),
+  language_probability: z.number().nullable().optional(),
   words: z.array(Word).optional(),
 });
 
 export interface Transcript {
   text: string;
   words: Word[];
-  /** The language Saaras heard, when it was asked to detect it. */
+  /** The language Saaras heard, when it was asked to detect it, and how sure it was (0 to 1). */
   language: string | null;
+  languageProbability: number | null;
 }
 
 export interface ClipOptions {
@@ -53,7 +55,9 @@ export async function transcribeClip(
     parse: (json) => RestResponse.parse(json),
     cost: () => sttCost(seconds),
   });
-  return { text: result.transcript.trim(), words: result.words ?? [], language: result.language_code ?? null };
+  return {
+    text: result.transcript.trim(), words: result.words ?? [], language: result.language_code ?? null, languageProbability: result.language_probability ?? null,
+  };
 }
 
 export function extension(mime: string): string {

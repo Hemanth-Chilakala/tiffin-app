@@ -11,38 +11,68 @@ export interface Limit {
 
 const memory = new Map<string, { windowStart: number; count: number }>();
 
-/** Counts one use against every limit; refuses, without counting, if any limit is already full. */
+/**
+ * Counts one use against every limit; refuses, without counting, if any limit is already full. The refusal says
+ * which window was full (this hour, or today) and when it opens again, and carries that as Retry-After.
+ */
 export async function takeLimits(limits: Limit[]): Promise<void> {
-  const ok = config().store === "cloud" ? await takeCloud(limits) : takeMemory(limits);
-  if (!ok) throw new AppError("rate_limited", "That was a lot at once. Please wait a little and try again.");
+  const now = Date.now();
+  const full = config().store === "cloud" ? await takeCloud(limits, now) : takeMemory(limits, now);
+  if (full.length === 0) return;
+  // The last of the full windows to open again is the one that decides.
+  const worst = full.reduce((a, b) => (opensIn(b, now) > opensIn(a, now) ? b : a));
+  const waitMs = opensIn(worst, now);
+  throw new AppError("rate_limited", refusal(worst, waitMs), undefined, Math.ceil(waitMs / 1000));
 }
 
 function windowStart(now: number, windowMs: number): number {
   return Math.floor(now / windowMs) * windowMs;
 }
 
-function takeMemory(limits: Limit[]): boolean {
-  const now = Date.now();
+function opensIn(l: Limit, now: number): number {
+  return windowStart(now, l.windowMs) + l.windowMs - now;
+}
+
+/** Plain words for a full limit. A visitor is an address, and judges in one office share one. Days end at midnight UTC. */
+export function refusal(l: Limit, waitMs: number): string {
+  const mine = l.key.includes(":v:");
+  const day = l.windowMs >= DAY;
+  const what = mine
+    ? `This has been tried many times from your network ${day ? "today" : "this hour"}.`
+    : `So many people have tried this ${day ? "today" : "this hour"} that it has reached its limit.`;
+  return `${what} Please come back in ${inWords(waitMs)}.`;
+}
+
+/** "about 40 minutes", "about an hour", "about 7 hours". */
+export function inWords(ms: number): string {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  if (minutes < 55) return minutes === 1 ? "about a minute" : `about ${minutes} minutes`;
+  const hours = Math.round(minutes / 60);
+  return hours <= 1 ? "about an hour" : `about ${hours} hours`;
+}
+
+function takeMemory(limits: Limit[], now: number): Limit[] {
   const slots = limits.map((l) => {
     const start = windowStart(now, l.windowMs);
     const slot = memory.get(l.key);
     return { l, start, count: slot && slot.windowStart === start ? slot.count : 0 };
   });
-  if (slots.some((s) => s.count >= s.l.max)) return false;
+  const full = slots.filter((s) => s.count >= s.l.max).map((s) => s.l);
+  if (full.length) return full;
   for (const s of slots) memory.set(s.l.key, { windowStart: s.start, count: s.count + 1 });
-  return true;
+  return [];
 }
 
-async function takeCloud(limits: Limit[]): Promise<boolean> {
+async function takeCloud(limits: Limit[], now: number): Promise<Limit[]> {
   const db = await getFirestore();
-  const now = Date.now();
   return db.runTransaction(async (tx) => {
     const refs = limits.map((l) => db.collection("limits").doc(`${l.key}:${windowStart(now, l.windowMs)}`));
     const snaps = await Promise.all(refs.map((r) => tx.get(r)));
     const counts = snaps.map((s) => (s.exists ? Number(s.data()?.count ?? 0) : 0));
-    if (counts.some((c, i) => c >= limits[i]!.max)) return false;
+    const full = limits.filter((l, i) => counts[i]! >= l.max);
+    if (full.length) return full;
     refs.forEach((r, i) => tx.set(r, { count: counts[i]! + 1, expiresAt: new Date(now + 2 * limits[i]!.windowMs) }));
-    return true;
+    return [];
   });
 }
 
@@ -105,7 +135,7 @@ export function liveBusy(): boolean {
 }
 
 export async function withLiveSlot<T>(fn: () => Promise<T>): Promise<T> {
-  if (liveBusy()) throw new AppError("rate_limited", "Tiffin is busy right now. Please try again in a moment.");
+  if (liveBusy()) throw new AppError("rate_limited", "Tiffin is busy right now. Please try again in a moment.", undefined, 5);
   inFlight++;
   try {
     return await fn();

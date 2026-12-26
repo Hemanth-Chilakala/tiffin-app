@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LetterResponse } from "../../contracts";
 import { readLetter } from "../api";
 import { LetterReader, type LetterStage } from "../letter-reader";
 import { preparePhoto } from "../photo";
@@ -12,6 +13,8 @@ async function fetchSample(url: string, signal: AbortSignal): Promise<Blob> {
   return res.blob();
 }
 
+const savedSample = async () => LetterResponse.parse((await import("../../../content/letter-sample.json")).default);
+
 /**
  * /letter without markup: pick a photo or the sample, see "getting the page" from the tap, then the reading.
  * The newest choice wins, double taps are ignored, and old photo URLs are released.
@@ -21,7 +24,7 @@ export function useLetter() {
   const reader = useRef<LetterReader | null>(null);
   if (!reader.current) {
     reader.current = new LetterReader(
-      { fetchSample, prepare: preparePhoto, read: readLetter, createUrl: (b) => URL.createObjectURL(b), revokeUrl: (u) => URL.revokeObjectURL(u) },
+      { fetchSample, prepare: preparePhoto, read: readLetter, savedSample, createUrl: (b) => URL.createObjectURL(b), revokeUrl: (u) => URL.revokeObjectURL(u) },
       setStage,
     );
   }

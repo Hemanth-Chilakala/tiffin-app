@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
+import { asksAgainAboutFood, eatenSoFar } from "./checks/eating";
 import { checkMeaning } from "./checks/meaning";
 import {
-  aboutThem, isKind, judgeCandidates, kindly, moreQuestion, ownRelative, pickPlainer, pickQuestion, rejectionNotes, type Candidate, type CandidateVerdict, type Elder,
+  aboutThem, isKind, judgeCandidates, kindly, moreQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion, rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder,
 } from "./checks/question";
 import { situationOf, situationWithin, type Situation } from "./checks/situation";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "./roman";
@@ -43,8 +44,9 @@ Reply in JSON with these keys:
 
 Rules for every question:
 - Ask about one concrete detail ${name} just mentioned and left open: why it was so, who else was there, how they knew or managed, where, when, what they did with it, what happened next. "Why" is often the best question. Never ask what they have already told you.
-- The three questions ask three different kinds of thing, and at most one of them is "ఎలా ఉండేది?" or "ఎలా ఉంది?". Ask what ${name} would enjoy answering: after a first salary, "ఆ మొదటి జీతంతో ఏం కొన్నారు?"; after a letter kept secret, "ఆ ఉత్తరంలో ఏం రాశారు?".
-- Three to six words. Simple everyday Telugu, the way a grandchild speaks. Name the thing you ask about: "ఆ పులిహోర ఎలా ఉండేది?", never just "ఎలా ఉండేది?".
+- First find what makes this line worth telling, and make q1 about it: a person ${name} names (what that person said or did: "మీ నాన్న ఏమన్నారు?"), the funny, surprising or odd bit (why it happened), or, when ${name} says "we", who was with them ("ఎవరితో కలిసి వెళ్ళేవారు?").
+- The three questions ask three different kinds of thing. None is a question that would fit after almost anything, such as "ఎలా ఉంది?", "ఎలా ఉండేది?", "వేడిగా ఉందా?", "తర్వాత ఏం జరిగింది?" or "మీకు ఎలా అనిపించింది?". Ask how ${name} felt only when what they said is itself about a feeling. Ask what ${name} would enjoy answering: after a first salary, "ఆ మొదటి జీతంతో ఏం కొన్నారు?"; after a letter kept secret, "ఆ ఉత్తరంలో ఏం రాశారు?".
+- Three to six words. Simple everyday Telugu, the way a grandchild speaks. Name the thing you ask about: "ఆ సైకిల్ ఎక్కడ కొన్నారు?", never just "ఎక్కడ కొన్నారు?".
 - Correct spoken grammar. Use one question word with a plain verb: "ఎలా ఉండేది?", "ఏం చేశారు?", "ఎక్కడ జరిగింది?". For a yes or no question use no question word: "నచ్చిందా?", "గుర్తుందా?". Never mix the two, as in "ఎలా ఉందా?". "What" is ఏం or ఏమి ("ఏం వేసుకుని వెళ్ళేవారు?"); use ఏ only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది and చేసేవారు, not ఉంది; for anything still there or going on now use ఉంది or ఉంటుంది ("ఆ చెరువు ఎలా ఉంటుంది?"), and for a plan use చేస్తారు ("ఆ అరిసెలు ఎప్పుడు చేస్తారు?"). Always say what was done ("ఆ పులిహోర ఎక్కడ చేసేవారు?"), and never put ఆ before a person's name.
 - Respectful: మీరు, మీ, మీకు and respectful verb forms such as -ారా and -ండి. Never నువ్వు, నీ, నీకు or informal verb endings.
 - The grandchild was not there: say మీరు or name the people, never "we" (మనం, ముగ్గురం, -ాళ్ళం).
@@ -178,26 +180,27 @@ export async function respond(
   const waitFrom = performance.now();
   const situation = await timed("language", situationWithin(situated, heardTe, SITUATION_WAIT_MS));
   const situationWaitMs = performance.now() - waitFrom;
-  const care = kindly(heardTe, elder, situation);
+  const eaten = eatenSoFar(heardTe, recent, asked);
+  const care = kindly(heardTe, elder, situation, eaten);
   const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
   const heardEn = meant.status === "fulfilled" ? meant.value : "";
   // Bad news with nothing else in it: the caring line is the question, so the model's need no checks.
   const first = wondered.status === "fulfilled" && !caring?.first ? wondered.value : { candidates: [] };
-  const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation);
+  const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation) && !asksAgainAboutFood(c.te, eaten);
   const [meaning, verdicts] = await timed("checks", Promise.all([
     heardEn ? checkMeaning(heardTe, heardEn, [elder.roman]) : UNSURE,
     judgeCandidates(first.candidates.filter(kind), heardTe, heardEn, elder, situation),
   ]));
   const support: Support = hasTelugu(heardEn) && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
   let all: CandidateVerdict[] = verdicts;
-  let chosen = pickQuestion(verdicts);
+  let chosen = pickQuestion(verdicts, heardTe);
   // Nothing passed everything: one second attempt with the reasons, if it can finish in time.
   if (!chosen && verdicts.length > 0 && performance.now() - start < RETRY_IF_BEFORE_MS) {
     try {
       const second = await timed("language", askLanguage(heardTe, elder, recent, asked, rejectionNotes(verdicts), RETRY_CHAT_TIMEOUT_MS));
       const more = await timed("checks", judgeCandidates(second.candidates.filter(kind), heardTe, heardEn, elder, situation));
       all = [...verdicts, ...more];
-      chosen = pickQuestion(more);
+      chosen = pickQuestion(more, heardTe);
     } catch {
       // A slow or failed second attempt only means falling back to the first one's candidates.
     }
@@ -217,7 +220,7 @@ export async function respond(
   } else if (caring) {
     question = caring.question;
   } else if (words(heardTe).length >= OPEN_QUESTION_FROM_WORDS && !heardTe.trim().endsWith("?")) {
-    const open = [aboutThem(heardTe, elder, situation), ...[0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n, situation))]
+    const open = [aboutThem(heardTe, elder, situation), personQuestion(heardTe, elder, situation), weQuestion(heardTe, elder, situation), ...[0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n, situation))]
       .filter((q) => q !== null && isKind(q.te, heardTe, situation)) as NonNullable<ReturnType<typeof aboutThem>>[];
     question = open.find((q) => !asked.some((a) => sameQuestion(a, q.te))) ?? open.at(-1)!;
   }

@@ -31,6 +31,11 @@
   min-height: 1.4em;
 }
 
+.first {
+  display: block;
+  margin-top: 6px;
+}
+
 .notice {
   margin-top: 22px;
   max-width: 34rem;

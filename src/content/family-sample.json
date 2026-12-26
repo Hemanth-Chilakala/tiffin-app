@@ -11,7 +11,7 @@
   },
   "questions": {
    "owner": {
-    "say": "Aa cycle intaku mundu evaridi, Ammamma?",
+    "say": "Aa saikil intaku mundu evaridi, Ammamma?",
     "text": "Whose was the bicycle before it was yours, Ammamma?"
    },
    "feeling": {
@@ -95,7 +95,7 @@
   },
   "questions": {
    "owner": {
-    "say": "Aa cycle intaku mundu evaridi, Ammamma?",
+    "say": "Aa saikil intaku mundu evaridi, Ammamma?",
     "text": "அம்மம்மா, உங்களுக்கு முன்னாடி அந்த சைக்கிள் யாரோடது?"
    },
    "feeling": {
@@ -137,7 +137,7 @@
   },
   "questions": {
    "owner": {
-    "say": "Aa cycle intaku mundu evaridi, Ammamma?",
+    "say": "Aa saikil intaku mundu evaridi, Ammamma?",
     "text": "আম্মাম্মা, আপনার আগে সাইকেলটা কার ছিল?"
    },
    "feeling": {
@@ -179,7 +179,7 @@
   },
   "questions": {
    "owner": {
-    "say": "Aa cycle intaku mundu evaridi, Ammamma?",
+    "say": "Aa saikil intaku mundu evaridi, Ammamma?",
     "text": "ਅੰਮੰਮਾ, ਤੁਹਾਡੇ ਤੋਂ ਪਹਿਲਾਂ ਉਹ ਸਾਈਕਲ ਕਿਸਦਾ ਸੀ?"
    },
    "feeling": {
@@ -200,7 +200,7 @@
   },
   "questions": {
    "owner": {
-    "say": "Aa cycle intaku mundu evaridi, Ammamma?",
+    "say": "Aa saikil intaku mundu evaridi, Ammamma?",
     "text": "ଆମ୍ମାମ୍ମା, ଆପଣଙ୍କ ଆଗରୁ ସାଇକେଲଟା କାହାର ଥିଲା?"
    },
    "feeling": {

@@ -93,6 +93,30 @@ describe("/letter reading a page", () => {
     expect(s.live.size).toBe(1);
   });
 
+  it("shows an earlier reading of the sample, marked as saved, when the live one fails or comes back empty", async () => {
+    for (const fail of [(s: ReturnType<typeof setup>) => s.reads[0]!.answer.reject(new ApiError("rate_limited", "", 429)), (s: ReturnType<typeof setup>) => s.reads[0]!.answer.resolve(page({ kind: "none", lines: [] }))]) {
+      const s = setup();
+      s.deps.savedSample = async () => page();
+      void s.reader.readSample("/demo/recipe.jpg", ammamma);
+      s.sample.resolve(new Blob(["sample"]));
+      await tick();
+      fail(s);
+      await tick();
+      expect(s.stages.at(-1)).toMatchObject({ at: "read", source: "sample", saved: true });
+    }
+  });
+
+  it("never shows the saved sample for someone's own photo", async () => {
+    const s = setup();
+    s.deps.savedSample = vi.fn(async () => page());
+    void s.reader.readPhoto(new Blob(["mine"]), ammamma);
+    await tick();
+    s.reads[0]!.answer.reject(new ApiError("rate_limited", "", 429));
+    await tick();
+    expect(s.deps.savedSample).not.toHaveBeenCalled();
+    expect(s.stages.at(-1)).toMatchObject({ at: "choose" });
+  });
+
   it("releases the photo on failure and on Read another page", async () => {
     const s = setup();
     void s.reader.readPhoto(new Blob(["a"]), ammamma);

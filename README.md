@@ -5,7 +5,8 @@
 "Tinnava?" is Telugu for "Have you eaten?" It is how many of our grandparents say they are thinking of us. Then the
 call goes quiet. They speak Telugu, we half understand it, and nobody knows what to say next.
 
-Tiffin helps you keep that conversation going. **It does not talk for you. It helps you talk.**
+Tiffin helps you keep that conversation going. **It does not talk for you. It helps you talk.** An interpreter could speak
+in your place, but a grandparent rang to hear *you*. So the last word on every screen is yours to say.
 
 ### [Call Ammamma now](https://tiffin-516836776248.asia-south1.run.app/call)
 
@@ -39,6 +40,9 @@ Telugu script.
 Hindi, Marathi, Kannada, Tamil, Malayalam, Bengali, Gujarati, Punjabi, Odia or English. They hear the same voice, read it
 in their own language, and get a Telugu question for a call of their own.
 [Open a sample in ten languages](https://tiffin-516836776248.asia-south1.run.app/family/sample).
+
+**And then the next call.** Every path ends at their phone number, with one line ready to say. One tap gives you a
+calendar reminder for every Sunday, with that line in the notes.
 
 ## What happens when you let go of the button
 
@@ -104,12 +108,8 @@ On 26 December we tested the newer parts on inputs we made up:
 | | |
 | --- | --- |
 | Your news in Telugu: facts kept, over 16 messages | 40 of 40 |
-| Hurtful or meaningless messages it declined to put in Telugu | 5 of 5 |
 | Mistakes we planted in that Telugu, caught by the check | 27 of 28, with none of the 12 correct ones flagged |
-| Lines of family stories that arrived in the reader's language | 54 of 54, across nine languages |
-| Mistakes we planted in those, caught by the check | 9 of 9, with none of the 9 correct ones flagged |
-| Words read correctly from five printed pages, blurred and tilted | 167 of 186 |
-| Wrong words on those pages shown without a warning mark | 6 of the 179 shown |
+| Words read correctly from five printed pages, blurred and tilted | 167 of 186, and 6 of the 179 words shown were wrong without a warning mark |
 
 Bad news needs care instead of curiosity, so Tiffin also checks what a line is about: a death, an illness, a money worry.
 On 42 lines we wrote and kept aside while building it, it chose the right kind of answer for 40. We then fixed one of the two misses.
@@ -118,21 +118,18 @@ The pages in the table use a handwriting-style font. Real handwriting is harder.
 
 **What these numbers are not.** The voice is synthetic, the set is small, and we tuned Tiffin on these sentences. No
 real grandparent has been recorded or tested yet, and a real, older voice will be harder. The method, the raw results
-and every failure are in [`eval/`](eval/README.md).
+and every failure are in [`eval/`](eval/README.md), and you can [try to fool the check yourself](https://tiffin-516836776248.asia-south1.run.app/checks).
 
 ## Privacy
 
-- On a real call, nothing is heard unless you hold the button, and Tiffin asks you to tell the other person first.
-- Your audio, typed messages and page photos are sent to Sarvam to be processed, and Sarvam may keep them for some time.
-  The pages say so. Please leave out identity cards and bank papers.
-- Tiffin does not save live clips, practice calls, the news you type, or page photos and their readings. Your browser may
-  remember the name you use for your elder, your reading language and your private story links.
-- A voice note is processed only after the person who recorded it presses send. If you add a recording you already have,
-  you confirm that they agreed. The recording, its words, translations and questions stay until you delete the story.
-- Sharing with relatives needs a separate yes. Anyone with the family link can listen and read. You can turn the link
-  off, which stops it for everyone.
-- Deleting a story cannot remove copies someone saved elsewhere, or copies Sarvam may keep.
-- Tiffin never copies anyone's real voice. The practice Ammamma and the slow readings are synthetic voices.
+- **They know, and they decide.** On a real call nothing is heard unless you hold the button, and Tiffin asks you to tell
+  them first. A voice note is processed only after its owner presses send (or you confirm that they agreed), and sharing
+  it with relatives needs a separate yes. Anyone with the family link can listen until you turn it off.
+- **What Tiffin keeps.** Voice notes, with their words and questions, until you delete them. Not live clips, practice calls,
+  typed news or page photos. Your browser may remember a name, a number, your language and your private links.
+- **What leaves Tiffin.** Audio, typed messages and page photos go to Sarvam, which may keep them for some time. The pages say
+  so. Deleting a story cannot remove those copies, or ones that someone saved.
+- **No copied voices.** The practice Ammamma and the slow readings are synthetic, and no real person's voice is imitated.
 
 ## What it cannot do yet
 

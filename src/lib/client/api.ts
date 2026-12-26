@@ -260,7 +260,8 @@ export function describeFailure(error: unknown): { message: string; retryable: b
     case "paused":
       return { message: "Live help is paused for a while. Please try later.", retryable: false, unavailable: true };
     case "rate_limited":
-      return { message: "Tiffin is a little busy right now. Wait a few seconds, then try again.", retryable: true, unavailable: false };
+      // The server knows whether it is a matter of seconds, an hour or a day, and says so.
+      return { message: error instanceof ApiError && error.message ? error.message : "Tiffin is busy right now. Please try again in a moment.", retryable: true, unavailable: false };
     case "too_long":
     case "too_large":
       return { message: "That recording was too long to send.", retryable: false, unavailable: false };

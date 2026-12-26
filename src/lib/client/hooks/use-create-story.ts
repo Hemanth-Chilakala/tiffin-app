@@ -23,6 +23,8 @@ export function useCreateStory() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The live sample could not run: the page offers the finished one instead. */
+  const [sampleFailed, setSampleFailed] = useState(false);
   const [created, setCreated] = useState<CreatedStory | null>(null);
   const [mine, setMine] = useState<SavedStory[]>([]);
   const [origin, setOrigin] = useState("");
@@ -36,6 +38,7 @@ export function useCreateStory() {
     if (busy) return;
     setBusy(true);
     setError(null);
+    setSampleFailed(false);
     try {
       await work();
     } catch (err) {
@@ -59,18 +62,24 @@ export function useCreateStory() {
   /** Sends the demo recording through the same steps as a real one, then opens its page. */
   const createSample = () =>
     run(async () => {
-      const recording = await fetch(SAMPLE.audioUrl);
-      if (!recording.ok) throw new Error("sample missing");
-      const { storyId, ownerToken } = await start(SAMPLE.elder);
-      await putAudio(storyId, ownerToken, await recording.blob());
-      await approve(storyId, ownerToken, true);
-      router.push(`/story/${encodeURIComponent(storyId)}#${ownerToken}`);
+      try {
+        const recording = await fetch(SAMPLE.audioUrl);
+        if (!recording.ok) throw new Error("sample missing");
+        const { storyId, ownerToken } = await start(SAMPLE.elder);
+        await putAudio(storyId, ownerToken, await recording.blob());
+        await approve(storyId, ownerToken, true);
+        router.push(`/story/${encodeURIComponent(storyId)}#${ownerToken}`);
+      } catch (error) {
+        setSampleFailed(true);
+        throw error;
+      }
     });
 
   const elderUrl = created ? recordLink(origin, created.storyId, created.recordToken) : null;
   return {
     busy,
     error,
+    sampleFailed,
     created,
     /** Stories this browser has an owner token for. */
     mine,

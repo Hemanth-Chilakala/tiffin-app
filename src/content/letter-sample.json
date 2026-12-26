@@ -1,0 +1,78 @@
+{
+ "kind": "recipe",
+ "titleEn": "Ammamma's Coconut Ladoo",
+ "lines": [
+  {
+   "te": "అమ్మమ్మ కొబ్బరి లడ్డు",
+   "roman": "Ammamma kobbari laddu",
+   "en": "Ammamma's coconut laddu",
+   "unsure": []
+  },
+  {
+   "te": "కావలసినవి",
+   "roman": "Kaavalasinavi",
+   "en": "Ingredients",
+   "unsure": []
+  },
+  {
+   "te": "2 కప్పుల పచ్చి కొబ్బరి తురుము",
+   "roman": "2 kappula pachchi kobbari turumu",
+   "en": "2 cups of raw coconut gratings",
+   "unsure": []
+  },
+  {
+   "te": "1 కప్పు బెల్లం",
+   "roman": "1 kappu bellam",
+   "en": "1 cup of jaggery",
+   "unsure": []
+  },
+  {
+   "te": "4 యాలకులు",
+   "roman": "4 yaalakulu",
+   "en": "4 cardamoms",
+   "unsure": []
+  },
+  {
+   "te": "2 చెంచాల నెయ్యి",
+   "roman": "2 chenchaala neyyi",
+   "en": "2 spoons of ghee",
+   "unsure": []
+  },
+  {
+   "te": "చేసే విధానం",
+   "roman": "Chese vidhaanam",
+   "en": "Method",
+   "unsure": []
+  },
+  {
+   "te": "బాణలిలో నెయ్యి వేసి కొబ్బరి తురుము దోరగా వేయించాలి.",
+   "roman": "Baanalilo neyyi vesi kobbari turumu doragaa veyinchaali.",
+   "en": "Heat ghee in a pan and roast the coconut gratings until light brown.",
+   "unsure": []
+  },
+  {
+   "te": "బెల్లం వేసి సన్నని మంట మీద కలుపుతూ ఉండాలి.",
+   "roman": "Bellam vesi sannani manta meeda kaluputoo undaali.",
+   "en": "Add the jaggery and keep stirring on low heat.",
+   "unsure": []
+  },
+  {
+   "te": "యాలకుల పొడి చల్లి, కొంచెం చల్లారక ఉండలు చుట్టాలి.",
+   "roman": "Yaalakula podi challi, konchem challaaraka undalu chuttaali.",
+   "en": "Sprinkle cardamom powder, and once it cools down a little, roll into balls.",
+   "unsure": []
+  },
+  {
+   "te": "పండగ రోజు దేవుడికి పెట్టి అందరికీ పంచాలి.",
+   "roman": "Pandaga roju devudiki petti andarikee panchaali.",
+   "en": "On festival day, offer to God and distribute to everyone.",
+   "unsure": []
+  }
+ ],
+ "question": {
+  "te": "అమ్మమ్మ, ఈ వంట మీకు ఎవరు నేర్పించారు?",
+  "roman": "Ammamma, ee vanta meeku evaru nerpinchaaru?",
+  "en": "Ammamma, who taught you to make this dish?",
+  "ticket": "O1I_9ankp4Hl1nzjvFizo7VAITOF8OayRFicZRbhUuA"
+ }
+}

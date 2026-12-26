@@ -257,7 +257,7 @@ function tellOldFromSong(roman: string, te: string): string {
 
 /** English words people use in Telugu, without the last sign: "స్కూల" for స్కూల్ and స్కూలు. */
 const BORROWED: Record<string, string> = {
-  జాబ: "job", స్టార్ట: "start", ఆఫీస: "office", స్కూల: "school", కాలేజ: "college", బస్స: "bus", బస: "bus", ట్రైన: "train", కార: "car", బైక: "bike",
+  జాబ: "job", జాయిన: "join", లైసెన్స: "licence", మీటింగ: "meeting", డ్రైవింగ: "driving", టెస్ట: "test", ఎగ్జామ్స: "exams", స్టార్ట: "start", ఆఫీస: "office", స్కూల: "school", కాలేజ: "college", బస్స: "bus", బస: "bus", ట్రైన: "train", కార: "car", బైక: "bike",
   ఫ్లైట: "flight", టికెట: "ticket", ఫోన: "phone", కాల: "call", మెసేజ: "message", ల్యాప్‌టాప: "laptop", ల్యాప్టాప: "laptop", కంప్యూటర: "computer", టీచర: "teacher",
   డాక్టర: "doctor", హాస్పిటల: "hospital", ఆపరేషన: "operation", ఇంటర్వ్యూ: "interview", ప్రమోషన: "promotion", ప్రాజెక్ట: "project", ఎగ్జామ: "exam", క్లాస: "class",
   ఇంగ్లీష: "English", సండే: "Sunday", మండే: "Monday", హ్యాపీ: "happy", బర్త్‌డే: "birthday", పార్టీ: "party", ఫ్రెండ: "friend", హోటల: "hotel", రూమ: "room", టీమ: "team",

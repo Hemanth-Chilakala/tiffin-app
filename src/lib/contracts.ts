@@ -145,6 +145,8 @@ export const CallSayResponse = z.object({
   heardRoman: z.string(),
   /** Null when nothing could be made out, so she has nothing to answer. */
   reply: Ticketed.extend({ roman: z.string() }).nullable(),
+  /** They spoke English: heardRoman is then what they said, in English. When in doubt, false. */
+  heardEnglish: z.boolean().default(false),
 });
 
 /** POST /api/call/next  { line: Ticketed, recent: string[] }  what she said, in English, and one thing to ask next */

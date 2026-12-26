@@ -7,6 +7,7 @@ import { isInformal, type Elder } from "./checks/question";
 import { letterReading } from "./roman";
 import { chatJson, decide, probability, transcribeClip, translate } from "./sarvam";
 import { BusyError } from "./sarvam/client";
+import { missYouRight } from "./text/miss-you";
 import { hasTelugu, letters, roughRoman, similar, words } from "./text/telugu";
 
 /**
@@ -94,7 +95,7 @@ export function withoutAddressTe(te: string): string {
 }
 
 function withAddressTe(te: string, elder: Elder, addressed: boolean): string {
-  return addressed ? `${elder.te}, ${te}` : te;
+  return addressed ? `${elder.te}, ${withoutOwnName(te, elder)}` : te;
 }
 
 /** Spaces, a closing stop, and "₹5000" as "5000 rupees" so the numbers can be compared. Nothing else: these are their words. */
@@ -126,6 +127,16 @@ export function looksEnglish(text: string): boolean {
   return tokens.filter((t) => ENGLISH_WORDS.has(t)).length / tokens.length >= 0.2;
 }
 
+const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+
+/** "asdf qwer zxcv": letters running along the keyboard. Seen in testing: the meaning came back as "Asdf qwer zxcv." and was put into Telugu. */
+export function keyboardMash(text: string): boolean {
+  const pairs = (text.toLowerCase().match(/[a-z]+/g) ?? []).flatMap((w) => [...w].slice(1).map((c, i) => [w[i]!, c] as const));
+  if (pairs.length < 6) return false;
+  const near = pairs.filter(([a, b]) => KEY_ROWS.some((r) => r.includes(a) && r.includes(b) && Math.abs(r.indexOf(a) - r.indexOf(b)) === 1)).length;
+  return near / pairs.length >= 0.7;
+}
+
 // ---------------------------------------------------------------- the models
 
 function prompt(elder: Elder): string {
@@ -140,6 +151,7 @@ Reply in JSON:
   - Older relatives are spoken of with respect: తాతయ్య వచ్చారు, never వచ్చాడు.
   - Keep every number, name, day, time, place and thing, every "not", and the tense.
   - Plain spoken words, not bookish ones: "I miss you" is మీరు చాలా గుర్తొస్తున్నారు or మిమ్మల్ని మిస్ అవుతున్నాను.
+  - Short, the way people really talk on the phone: నుంచి, never నుండి; a polite verb (చెక్ చేయండి) instead of దయచేసి; no నేను when the verb ending already says who. Keep the English words Telugu speakers really use for work, school and gadgets (జాబ్, ఆఫీస్, జాయిన్ అవుతున్నాను, ఎగ్జామ్, మీటింగ్, ఫోన్). "I passed my driving test! I get the licence on Friday." is డ్రైవింగ్ టెస్ట్ పాస్ అయ్యాను! శుక్రవారం లైసెన్స్ వస్తుంది.
   - No word that says whether the grandchild is a man or a woman, unless the English says so.
   - About as long as what they typed. Do not add a word to address ${name}.
 - hurtful: true only if the words are meant to hurt, insult, threaten or humiliate ${name}, or are sexual. Anger, sadness, worry, complaints and bad news are not hurtful.`;
@@ -176,7 +188,13 @@ export async function askSay(rest: string, elder: Elder, failed?: { te: string; 
     temperature: failed ? 0.5 : 0.2,
     timeoutMs: 6000,
   });
-  return { te: withoutAddressTe(value.te.replace(/\s+/g, " ").trim()), hurtful: value.hurtful };
+  return { te: missYouRight(withoutAddressTe(value.te.replace(/\s+/g, " ").trim())), hurtful: value.hurtful };
+}
+
+/** "... చెప్పండి నానమ్మ.": their own word left at the end with no comma, said twice once it goes on the front. Seen in testing (26 Dec). */
+export function withoutOwnName(te: string, elder: Elder): string {
+  const name = elder.te.replace(/ా$/u, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return te.replace(new RegExp(`(\\S)\\s+${name}(?:ా|\\s?గారు|\\s?గారూ)?\\s*([?.!]*)$`, "u"), "$1$2").trim();
 }
 
 const MEANING_PROMPT = `A grandchild typed something they want to say to an elder of their family: Telugu in English letters, maybe mixed with English words.
@@ -419,7 +437,7 @@ export async function sayYourWay(input: SayInput, trace?: SayTrace): Promise<Say
   const said = (input.text ?? (input.audio ? await heardFromAudio(input.audio) : "")).trim();
   mark("speech");
   if (trace) trace.heard = said;
-  if (letters(said).length < 2) return { heardEn: "", phrase: null, reason: "not_heard" };
+  if (letters(said).length < 2 || keyboardMash(said)) return { heardEn: "", phrase: null, reason: "not_heard" };
 
   const { addressed, rest } = splitAddress(said, elder);
   // Only their name: nothing to translate, and no model may choose another word for them.

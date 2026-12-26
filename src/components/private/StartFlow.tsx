@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCreateStory } from "@/lib/client/hooks/use-create-story";
+import { SAMPLE_ID } from "@/content/family";
 import { Figure } from "../art/Figure";
 import { ElderPick, OwnName, useElderPick } from "../ElderPick";
 import { Scene } from "../Scene";
@@ -20,6 +21,12 @@ export function StartFlow() {
   const problem = error ? (
     <p className="mid" role="alert">
       {error}
+      {c.sampleFailed ? (
+        <>
+          {" "}
+          <Link href={`/family/${SAMPLE_ID}`}>Or open the finished sample</Link>
+        </>
+      ) : null}
     </p>
   ) : null;
 
