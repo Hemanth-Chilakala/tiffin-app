@@ -42,6 +42,10 @@
 }
 
 @media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  /* Clear of "Hang up". */
+  .hers {
+    padding-top: 16px;
+  }
   .said {
     margin-top: 14px;
   }

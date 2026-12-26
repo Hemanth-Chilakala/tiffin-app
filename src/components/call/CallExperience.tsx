@@ -114,7 +114,7 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
 
           {screen === "hear" ? (
             <>
-              <p className="big" data-size={captionSize(line.en ?? line.roman)} ref={heading} tabIndex={-1}>
+              <p className={`big ${styles.hers}`} data-size={captionSize(line.en ?? line.roman)} ref={heading} tabIndex={-1}>
                 {line.en ?? line.roman}
               </p>
               <p className={`mid ${styles.waiting}`}>
