@@ -74,6 +74,9 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   // "ఎలా ఉంది?" is "what is it like?". Given as "what was it like?", one of the two has the wrong time.
   // After something just finished ("I went to the film") "ఎలా ఉంది?" is exactly "how was it?".
   if (now && !hasPastVerb(heardTe) && tokens.some((t) => /^(ఉంది|ఉన్నాయి)$/u.test(t)) && /^\W*(\w+, )?(what|how|where) (was|were)\b/i.test(c.en)) failures.push("gloss");
+  // About the old days, "మీ అమ్మగారు ఎలా ఉన్నారు?" asks how she is today. For what she was like it must be ఉండేవారు.
+  const old = situation ? situation.is.past || situation.is.loss : longAgoInWords(heardTe);
+  if (tokens.some((t) => t === "ఉన్నారు" || (old && /^(ఉంది|ఉన్నాయి)$/u.test(t))) && /^\W*(\w+, )?(what|how) (was|were)\b/i.test(c.en)) failures.push("gloss");
   // "ఆ పద్మ" ("that Padma") sounds dismissive about a person.
   if (pointsAtPerson(tokens, c.en, words(heardTe))) failures.push("disrespectful");
   if (!c.en.trim() || /[\u0C00-\u0C7F]/u.test(c.en)) failures.push("english");
@@ -107,6 +110,8 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   // "ఆ గంజి ఎలా రుచి ఉండేది?": the thing comes before ఎలా ("రుచి ఎలా ఉండేది?").
   if (tokens.some((t, i) => t === "ఎలా" && /^(రుచి|రంగు|వాసన|శబ్దం)$/u.test(tokens[i + 1] ?? ""))) return true;
   if (UNFINISHED_VERB.test(last)) return true;
+  // "ఆ సైకిల్ ఏ ఊరు తెచ్చారు?": brought from a town is ఏ ఊరి నుంచి.
+  if (tokens.some((t, i) => t === "ఊరు" && tokens[i - 1] === "ఏ" && /^(తెచ్|కొన్)/u.test(tokens[i + 1] ?? ""))) return true;
   // "పెళ్ళప్పుడు ఎక్కడ జరిగింది?": "at the time of the wedding" cannot be what took place.
   if (last === "జరిగింది" && tokens.length <= 3 && /ళప్పుడు$/u.test(tokens[0]!)) return true;
   // Many of something take ఉండేవి or గడిచాయి: "ఆ 15 ఏళ్ళు ఎలా ఉండేది?".

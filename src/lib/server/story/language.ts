@@ -139,7 +139,7 @@ Reply in JSON with, for each question n from 1 to ${QUESTION_CANDIDATES}:
 - qn_detail: the words of that line it follows up on, copied exactly in Telugu script
 - qn_why: one short, friendly English sentence to the grandchild on what ${elder.roman} left open, such as "${elder.roman} said the lamp was special, but not why."; never "the elder"
 Ask what brings out more of the story: why, how it felt, what someone was like, what happened next. They will be asked days later, so each question names the thing it asks about ("ఆ రేడియో ఎక్కడ ఉంది?", never only "ఎక్కడ ఉంది?"). Never ask which one or what kind about something they just described ("ఏ సైకిల్?"), and never ask what any line of the story already answers.
-Rules: correct spoken grammar, with one question word and a plain verb ("ఎలా ఉండేది?", "ఏం చేశారు?"), or for a yes or no question no question word at all ("నచ్చిందా?"); "what" is ఏం or ఏమి, and ఏ comes only right before a noun ("ఏ ఊరు?"). For the old days use past forms such as ఉండేది, not ఉంది. Respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. If someone has died, never ask why, when or how; ask what they were like. Use lines from different parts of the story.`,
+Rules: correct spoken grammar, with one question word and a plain verb ("ఎలా ఉండేది?", "ఏం చేశారు?"), or for a yes or no question no question word at all ("నచ్చిందా?"); "what" is ఏం or ఏమి, and ఏ comes only right before a noun ("ఏ ఊరు?"). For the old days use past forms: ఉండేది for a thing and ఉండేవారు for a person, not ఉంది or ఉన్నారు. Respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. If someone has died, never ask why, when or how; ask what they were like. Use lines from different parts of the story.`,
       },
       // A line whose English is in doubt is never asked about, but what it says has still been said.
       {
@@ -199,7 +199,7 @@ export async function writeQuestions(segments: Segment[], elder: Elder, makeDo =
         fresh.map(async (d) => {
           const segment = usable.find((s) => s.id === d.segmentId)!;
           const candidate: Candidate = { te: d.te, en: d.en, detail: d.detail };
-          const [verdict] = await judgeCandidates([candidate], segment.te, storyEn, elder);
+          const [verdict] = await judgeCandidates([candidate], segment.te, storyEn, elder, situation);
           return { d, verdict: verdict! };
         }),
       )),

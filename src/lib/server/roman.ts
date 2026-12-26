@@ -299,6 +299,8 @@ const EN_ADDRESS =
 export function restoreAddressEn(en: string, elder: Elder): string {
   const word = "([A-Za-z]+)";
   return en
+    // The respectful Telugu plural sometimes comes over: "What were your mother like?".
+    .replace(/\bwere ((?:your|my|her|his) (?:grand)?(?:mother|father|mom|dad|uncle|aunt|brother|sister)\b(?! and\b))/gi, "was $1")
     .replace(new RegExp(`^(\\s*)${word}(\\s*,)`), (m, lead: string, w: string, comma: string) =>
       EN_ADDRESS.test(w) ? `${lead}${elder.roman}${comma}` : m)
     .replace(new RegExp(`(,\\s*)${word}(\\s*[?.!]?\\s*)$`), (m, comma: string, w: string, end: string) =>

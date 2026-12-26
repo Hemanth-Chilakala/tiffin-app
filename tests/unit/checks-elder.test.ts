@@ -99,6 +99,10 @@ describe("whose relative, and when", () => {
     const said = "రోజూ పొద్దున్నే చెరువు గట్టు దాకా నడుస్తున్నాను.";
     expect(guardQuestion({ te: "ఆ చెరువు గట్టు ఎలా ఉంది?", en: "What was that pond bank like?", detail: "చెరువు గట్టు" }, said, elder)).toContain("gloss");
     expect(guardQuestion({ te: "ఆ చెరువు గట్టు ఎలా ఉండేది?", en: "What was that pond bank like?", detail: "చెరువు గట్టు" }, said, elder)).not.toContain("gloss");
+    // Her mother in a childhood story: ఉన్నారు asks how she is today.
+    const mother = (te: string) => guardQuestion({ te, en: "What was your mother like?", detail: "అమ్మ" }, "చిన్నప్పుడు మా అమ్మ రోజూ ఎదురుచూసేది.", elder);
+    expect(mother("మీ అమ్మగారు ఎలా ఉన్నారు?")).toContain("gloss");
+    expect(mother("మీ అమ్మగారు ఎలా ఉండేవారు?")).not.toContain("gloss");
   });
   it("does not speak of today's pond as if it were long gone", () => {
     const q = { te: "ఆ చెరువు ఎలా ఉండేది?", en: "What was that pond like?", detail: "చెరువు" };

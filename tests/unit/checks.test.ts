@@ -253,6 +253,8 @@ describe("roman reading", () => {
 
   it("knows the order of ఎలా and what it asks about", () => {
     expect(isBrokenTelugu("ఆ గంజి ఎలా రుచి ఉండేది?", elder)).toBe(true);
+    expect(isBrokenTelugu("ఆ సైకిల్ ఏ ఊరు తెచ్చారు?", elder)).toBe(true);
+    expect(isBrokenTelugu("ఆ సైకిల్ ఏ ఊరి నుంచి తెచ్చారు?", elder)).toBe(false);
     expect(isBrokenTelugu("ఆ ఉల్లిపాయలు ఎక్కడ ఇంత ఖరీదు అయ్యేవో?", elder)).toBe(true);
     expect(isBrokenTelugu("ఆ గంజి రుచి ఎలా ఉండేది?", elder)).toBe(false);
   });
