@@ -9,7 +9,7 @@ const TELUGU_DIGITS = "౦౧౨౩౪౫౬౭౮౯";
 const BASES: Record<string, number> = {
   సున్నా: 0, ఒకటి: 1, రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, అయిదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9,
   పది: 10, పదకొండు: 11, పన్నెండు: 12, పదమూడు: 13, పద్నాలుగు: 14, పదిహేను: 15, పదహారు: 16, పదిహేడు: 17,
-  పద్దెనిమిది: 18, పందొమ్మిది: 19, ఇరవై: 20, ముప్పై: 30, ముప్ఫై: 30, నలభై: 40, నలబై: 40, యాభై: 50, యాబై: 50,
+  పద్దెనిమిది: 18, పందొమ్మిది: 19, పంతొమ్మిది: 19, ఇరవై: 20, ముప్పై: 30, ముప్ఫై: 30, నలభై: 40, నలబై: 40, యాభై: 50, యాబై: 50,
   అరవై: 60, డెబ్బై: 70, ఎనభై: 80, ఎనబై: 80, తొంభై: 90, తొంబై: 90, నూరు: 100, నూట: 100,
 };
 /** Words that multiply what came before ("రెండు వందలు" = 200), or stand alone for one of them. */
@@ -114,6 +114,12 @@ export function teluguNumbers(text: string): number[] {
   tokens.forEach((token, i) => {
     const digits = digitValue(token);
     if (digits) return addDigits(acc, digits);
+    // సగం is "half", which the English side reads as 0.5: unread, "half the paint was gone" failed its check (26 Dec).
+    if (/^సగ(ం|ాని|ాన|ంలో|ం?\u200C?దాకా)/u.test(token)) {
+      acc.flush();
+      acc.add(0.5);
+      return acc.flush();
+    }
     const atom = atomOf(token, tokens[i + 1]);
     if (!atom || atom.kind === "skip") return acc.flush();
     if (atom.kind === "scale") return acc.scale(atom.value);
@@ -155,7 +161,7 @@ export function englishNumbers(text: string): number[] {
       return acc.flush();
     }
     if (token in EN_SCALES) return acc.scale(EN_SCALES[token]!);
-    if (token === "half") {
+    if (token === "half" || token === "halfway") {
       // "two and a half" adds to the number before; "half an hour" stands alone.
       const before = tokens.slice(Math.max(0, i - 2), i).join(" ");
       if (/^and an?$/.test(before)) acc.add(0.5);

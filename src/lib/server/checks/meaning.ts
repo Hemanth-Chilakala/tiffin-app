@@ -77,11 +77,14 @@ export function codeReasons(te: string, en: string, knownNames: string[] = []): 
  * changed and missing meaning as three separate Prism questions in one request.
  * This only compares text with text; it cannot see speech recognition errors.
  */
-export async function checkMeaning(te: string, en: string, knownNames: string[] = []): Promise<Support> {
+export async function checkMeaning(te: string, en: string, knownNames: string[] = [], before?: { te: string; en: string }): Promise<Support> {
   const reasons = codeReasons(te, en, knownNames);
+  // A line of a story leaves out what the line before named: "ఎరుపు రంగు..." is "It was red...", "it" being the bicycle.
+  // Judged alone, that "it" was called added (the sample story, 26 Dec), so the line before is given, for pronouns only.
+  const context = before ? `CONTEXT (the line just before, only to tell what a word such as "it", "he" or "she" in the ENGLISH stands for; such a word is not added): ${before.te} / ${before.en}\n` : "";
   let answers;
   try {
-    answers = await decide(`TELUGU (what the elder said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
+    answers = await decide(`${context}TELUGU (what the elder said): ${te}\nENGLISH (translation): ${en}`, MEANING_QUESTIONS);
   } catch (err) {
     // Only part of the check came back. The meaning is still worth showing, as one to compare with their voice.
     if (!(err instanceof IncompleteAnswers)) throw err;

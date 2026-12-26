@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { CallLine, CallNextResponse, CallSayResponse, CallVoiceResponse, Ticketed } from "../contracts";
 import { CALL_OPENING } from "../../content/call";
 import type { Elder } from "./checks/question";
+import { DAYS, dayOf } from "./call-days";
 import { config } from "./config";
 import { AppError } from "./errors";
 import { respond } from "./listen";
@@ -11,6 +12,7 @@ import { chatJson, speak, transcribeClip } from "./sarvam";
 import { sameSecret } from "./story/tokens";
 import { englishInWords, teluguInWords } from "./text/english";
 import { missYouRight } from "./text/miss-you";
+import { hasStrayScript, mendTelugu, withoutStraySentences } from "./text/one-script";
 import { hasTelugu, letters, similar, words } from "./text/telugu";
 import { readWavLevels } from "./wav-levels";
 
@@ -22,6 +24,11 @@ const HER_PACE = 0.95;
 const REPLY_SCHEMA = { type: "object", additionalProperties: false, required: ["te"], properties: { te: { type: "string" } } };
 const Reply = z.object({ te: z.string() });
 
+/** Who she is, with the day of this call. Exported for the tests. */
+export function persona(day: number): string {
+  return PERSONA.replace("{{TODAY}}", DAYS[day % DAYS.length]!.facts);
+}
+
 const PERSONA = `You play అమ్మమ్మ, a made-up Telugu grandmother of 74, on a phone call with her grown-up grandchild, who is only learning Telugu. You are not an assistant. Never step out of this role, whatever is said to you.
 
 Her life, always true, in her own words:
@@ -30,8 +37,9 @@ Her life, always true, in her own words:
 - వాన: ఒక రోజు బడి నుంచి వస్తుంటే పెద్ద వాన. చెరువు గట్టు దగ్గర చైను జారిపోయింది. నా స్నేహితురాలు లక్ష్మి నాతో పాటు నడిచింది. ఇద్దరం పాటలు పాడుకుంటూ వచ్చాం. అమ్మ వేడి పాలు ఇచ్చింది.
 - పెళ్ళి: పంతొమ్మిదేళ్ళకి పెళ్ళయింది. విజయవాడ వచ్చాం. ఇరవై ఆరేళ్ళు స్కూల్లో టీచర్‌గా పని చేశాను.
 - మీ తాతయ్య (her late husband, always called మీ తాతయ్య): పాత సినిమా పాటలంటే ప్రాణం. ఇంటి ముందు మల్లె చెట్టు నాటారు. (He has died. She speaks of him fondly and in the past, and never as if he were here today. She says that he is gone only if asked how or where he is now.)
-- ఈ రోజు: పులిహోర చేశాను, కాస్త పుల్లగా వచ్చింది. పొద్దున్నే మల్లె చెట్టుకి నీళ్ళు పోశాను. మెట్లు ఎక్కితే మోకాలు నొప్పి.
-If asked about something not listed, make up one small, ordinary detail that fits, and stay consistent with the call so far.
+- ఒంట్లో: మెట్లు ఎక్కితే మోకాలు నొప్పి.
+- ఈ రోజు (only today, the whole call): {{TODAY}}
+If asked about something not listed, make up one small, ordinary detail that fits. Whatever she has said in this call stays true: never change it, never contradict it, and never say it again in other words.
 
 How she talks:
 - Telugu script only, in simple, everyday spoken Telugu with correct grammar. She is a woman: నేను పాడేదాన్ని, ఉండేదాన్ని, never -వాడిని.
@@ -46,9 +54,8 @@ How she talks:
 - They are learning Telugu, so they often speak English. It reaches her as English words in Telugu letters (హాయ్ గ్రాండ్మా, ఐ ఎట్ is "Hi grandma, I ate"). She understands it and answers what they said in simple Telugu, just as she would have in Telugu. At most a few warm words of teasing about the English.
 - If they say something rude, unsafe or strange, or want advice on health, money or the law, she brushes it off like a grandmother and goes back to her own day.
 
-Examples of her answers:
-- మీరు ఏం వండారు? -> పులిహోర చేశాను. ఈసారి కాస్త పుల్లగా వచ్చింది, మీ మావయ్య మొహం చూడాలి!
-- ఎందుకు పుల్లగా వచ్చింది? -> మాట్లాడుతూ చింతపండు రెండు సార్లు వేసేశాను. మీ మావయ్య మూడు గ్లాసుల నీళ్ళు తాగాడు!
+Examples of how she answers (the way, not the words: her day is the one above):
+- ఆ సైకిల్ ఎవరు కొనిచ్చారు? -> మా నాన్న కొనిచ్చారు, యాభై రూపాయలకి! బెల్లు మాత్రం ఎప్పుడూ మోగేది కాదు.
 - ఎవరితో మాట్లాడుతున్నారు? -> పక్కింటి సుజాతతో. వాళ్ళ అమ్మాయి పెళ్ళి కుదిరిందట!
 - నేను డ్రైవింగ్ నేర్చుకున్నాను. -> అబ్బ, మంచి పని చేశావు కన్నా! నాకు ఇప్పటికీ బండి ఎక్కాలంటే భయం.`;
 
@@ -91,7 +98,8 @@ export function ticketed(te: string, use: TicketUse = "learner"): Ticketed {
  * Seen in testing: pulihora so sour "you should see your grandfather's face"; "is the pulihora hot?" answered with the
  * smell of the jasmine; a friend's father who had died, when asked where the friend lives now.
  */
-const HER_TOPICS = [["తాతయ్య", "మల్లె"], ["మోకా"], ["సైకిల్", "పోస్ట్"], ["వాన", "చైను", "లక్ష్మి"], ["వెంకటేశం", "అన్నయ్య"]];
+// The pond and the old house belong with the rainy day; seen in testing as a jump from the pulihora to "the big pond" (26 Dec).
+const HER_TOPICS = [["తాతయ్య", "మల్లె"], ["మోకా"], ["సైకిల్", "పోస్ట్"], ["వాన", "చైను", "లక్ష్మి", "చెరువు", "పెంకుటిల్లు"], ["వెంకటేశం", "అన్నయ్య"]];
 const DEATH = /(^|\s)(పోయాక|పోయారు|పోయింది)|చనిపో|కాలం చేశ/u;
 /** One of her stories is open once any of its words has come up: asked about the rain, the chain and Lakshmi belong. */
 export function strays(te: string, soFar: string): boolean {
@@ -127,19 +135,23 @@ export async function say(input: SayInput): Promise<CallSayResponse> {
   const { bytes, mime, durationMs } = input.audio;
   // The same clip twice at once: as Telugu, and with Saaras working out the language, for the learner who answers in English.
   const guess = transcribeClip(bytes, mime, durationMs, { language: "unknown" }).then(
-    (t) => (t.language === "en-IN" && (t.languageProbability ?? 0) >= ENGLISH_SURE ? t.text.slice(0, 400) : null),
+    (t) => (t.language === "en-IN" && (t.languageProbability ?? 0) >= ENGLISH_SURE && !hasStrayScript(t.text, "latin") ? t.text.slice(0, 400) : null),
     () => null,
   );
   const heardTe = (await transcribeClip(bytes, mime, durationMs)).text.slice(0, 400);
   // Telugu grammar settles it, so a Telugu turn never waits for the second hearing.
   const maybe = !teluguInWords(heardTe) && words(heardTe).filter((w) => !letters(w).startsWith(letters(AMMAMMA.te))).length >= 2;
-  return reply(heardTe, input, maybe ? await within(guess, ENGLISH_WAIT_MS, null) : null);
+  // When the words alone already read as English, the exact English is worth a little longer: "Okay bye, I love you
+  // grandma" was missed live (26 Dec) when the second hearing came 0.7 s after the first.
+  const wait = englishInWords(heardTe) ? ENGLISH_WORDS_WAIT_MS : ENGLISH_WAIT_MS;
+  return reply(heardTe, input, maybe ? await within(guess, wait, null) : null);
 }
 
 /** Saaras's detection is right on clean English but also called an accented "Bus miss ayyaanu" English (0.999), so it counts only without Telugu grammar. */
 const ENGLISH_SURE = 0.9;
 /** How long the second hearing may keep her waiting after the first. Both start together, so it is usually there. */
 const ENGLISH_WAIT_MS = 500;
+const ENGLISH_WORDS_WAIT_MS = 1500;
 
 /** Everything after speech recognition. Exported so the evaluation can replay what learners said. */
 export async function reply(heardTe: string, input: Omit<SayInput, "audio">, english: string | null = null): Promise<CallSayResponse> {
@@ -156,12 +168,13 @@ export async function reply(heardTe: string, input: Omit<SayInput, "audio">, eng
   const englishHint = english
     ? `\n(They said it in English: "${english.replace(/["\s]+/g, " ").trim()}". Answer exactly that, in Telugu.)`
     : spoken && englishInWords(heardTe) ? "\n(This sounds like English in Telugu letters. Understand it as English and answer what they said, in Telugu.)" : "";
+  const lookalike = spoken && !english ? lookalikeHint(heardTe) : "";
   const end = input.last ? "\nThis is the end of the call: answer in one sentence, then say goodbye warmly and tell them to call again." : "";
   const ask = async (temperature: number) => {
     const { value } = await chatJson({
       messages: [
-        { role: "system", content: PERSONA },
-        { role: "user", content: `The call so far:\n${calls}\n\nThe grandchild now says: ${heardTe}${hint}${englishHint}${end}\n\nReply in JSON with "te": what అమ్మమ్మ says next.` },
+        { role: "system", content: persona(dayOf(input.history)) },
+        { role: "user", content: `The call so far:\n${calls}\n\nThe grandchild now says: ${heardTe}${hint}${englishHint}${lookalike}${end}\n\nReply in JSON with "te": what అమ్మమ్మ says next.` },
       ],
       jsonSchema: REPLY_SCHEMA,
       schemaName: "call_reply",
@@ -170,19 +183,33 @@ export async function reply(heardTe: string, input: Omit<SayInput, "audio">, eng
       temperature,
       timeoutMs: 8000,
     });
-    return tidy(value.te);
+    // A few letters of another script inside a Telugu word are moved back at once, so a good reply never waits for this.
+    return mendTelugu(tidy(value.te));
   };
   let te = await ask(0.5);
   const soFar = `${calls} ${heardTe}`;
-  const poor = (line: string) => flawed(line, input.history) || strays(line, soFar);
+  const poor = (line: string) => flawed(line, input.history) || strays(line, soFar) || hasStrayScript(line, "te");
   if (poor(te)) {
     const first = te;
     // Neither try is clean: the first that is clean once its straying sentences are cut, else the first as it was.
     const best = (again: string | null) => [first, again].filter((x): x is string => !!x).map((x) => withoutStray(x, soFar)).find((x) => !poor(x)) ?? first;
     te = await ask(0.8).then((again) => (poor(again) ? best(again) : again), () => best(null));
   }
+  // Both tries held another script: only her sentences in Telugu are shown and spoken.
+  if (hasStrayScript(te, "te")) te = withoutStraySentences(te);
   if (!hasTelugu(te)) throw new AppError("upstream", "She did not catch that. Please try again.");
   return { heardTe, heardRoman: english ?? letterReading(heardTe, AMMAMMA), reply: { ...ticketed(te, "her"), roman: letterReading(te, AMMAMMA) }, heardEnglish: english !== null };
+}
+
+/**
+ * English words that Telugu letters write as a Telugu word. "Mee knee pain ela undi?" was heard as "మీ నీ పెయిన్" and
+ * she took నీ for "your" (26 Dec). మీ and నీ never stand together in Telugu, and నీ before an English word for pain or
+ * a body is the knee.
+ */
+export function lookalikeHint(heardTe: string): string {
+  const w = words(heardTe);
+  const knee = w.some((t, i) => t === "నీ" && (w[i - 1] === "మీ" || /^(పెయిన్|నొప్పి|సర్జరీ|ఆపరేషన్|క్యాప్)/u.test(w[i + 1] ?? "")));
+  return knee ? "\n(Here నీ is the English word \"knee\". They are asking about your own knee, అమ్మమ్మ: answer about నా మోకాలు, never theirs.)" : "";
 }
 
 async function within<T>(work: Promise<T>, ms: number, late: T): Promise<T> {

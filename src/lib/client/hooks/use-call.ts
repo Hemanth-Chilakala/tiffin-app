@@ -95,7 +95,7 @@ export function useCall() {
   const start = useCallback(() => {
     session.current++;
     const { her, suggestion } = CALL_OPENING;
-    history.current = [{ who: "her", te: her.te }];
+    history.current = [{ who: "her", te: her.te, day: Math.floor(Math.random() * 1000) }];
     recent.current = [her.en];
     asked.current = [];
     dispatch({ type: "call", line: { te: her.te, roman: her.roman, en: her.en, support: OK }, suggestion });

@@ -8,6 +8,7 @@ import { letterReading } from "./roman";
 import { chatJson, decide, probability, transcribeClip, translate } from "./sarvam";
 import { BusyError } from "./sarvam/client";
 import { missYouRight } from "./text/miss-you";
+import { hasStrayScript, mendTelugu } from "./text/one-script";
 import { hasTelugu, letters, roughRoman, similar, words } from "./text/telugu";
 
 /**
@@ -188,7 +189,7 @@ export async function askSay(rest: string, elder: Elder, failed?: { te: string; 
     temperature: failed ? 0.5 : 0.2,
     timeoutMs: 6000,
   });
-  return { te: missYouRight(withoutAddressTe(value.te.replace(/\s+/g, " ").trim())), hurtful: value.hurtful };
+  return { te: mendTelugu(missYouRight(withoutAddressTe(value.te.replace(/\s+/g, " ").trim()))), hurtful: value.hurtful };
 }
 
 /** "... చెప్పండి నానమ్మ.": their own word left at the end with no comma, said twice once it goes on the front. Seen in testing (26 Dec). */
@@ -289,6 +290,8 @@ export function codeFailures(te: string, en: string, elder: Elder): string[] {
   const latin = (te.match(/[A-Za-z]/g) ?? []).length;
   const telugu = (te.match(/[\u0C00-\u0C7F]/gu) ?? []).length;
   if (latin > 0.15 * (latin + telugu)) failures.push("not_telugu");
+  // Letters of a third script ("జிలేబీ") are never said aloud.
+  if (hasStrayScript(te.replace(/[A-Za-z]/g, ""), "te")) failures.push("not_telugu");
   if (/(.{3,}?)\1{3,}/u.test(te.replace(/\s+/g, ""))) failures.push("repeats");
   // Only a guard against runaway or empty output: Telugu runs from about 0.8 to 3.3 times the English letters.
   const ratio = roughRoman(te).length / Math.max(en.replace(/[^A-Za-z0-9]/g, "").length, 1);
@@ -367,7 +370,7 @@ export async function checkTelugu(te: string, en: string, elder: Elder): Promise
     ask(`ENGLISH (what the grandchild wants to say): ${en}\nTELUGU (what they will say): ${te}`, TELUGU_VIEW),
     backTranslate(te),
   ]);
-  if (!backEn || hasTelugu(backEn)) return { te, failures: [...over(TELUGU_VIEW, teluguView), "no_back"], scores: teluguView, backEn: "" };
+  if (!backEn || hasStrayScript(backEn, "latin")) return { te, failures: [...over(TELUGU_VIEW, teluguView), "no_back"], scores: teluguView, backEn: "" };
   const backView = await ask(
     `ORIGINAL (what the grandchild wants to say): ${en}\nBACK TRANSLATION (what their Telugu says, put back into English): ${backEn}`, BACK_VIEW,
   );

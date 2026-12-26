@@ -1,7 +1,8 @@
 import { decide, IncompleteAnswers, probability, type PrismQuestion } from "../sarvam";
 import { englishNumbers, missingNumbers } from "../text/numbers";
 import { spokenNumbers } from "./meaning";
-import { wordAgrees } from "../roman";
+import { letterReading, wordAgrees } from "../roman";
+import { hasStrayScript } from "../text/one-script";
 import { letters, roughRoman, skeleton, words } from "../text/telugu";
 import { asksAgainAboutFood, type EatenSoFar } from "./eating";
 import { kinOf, longAgoInWords, lossInWords, situationFromWords, type Situation } from "./situation";
@@ -43,7 +44,8 @@ const PRAISE_EN = /\b(great|amazing|wonderful|inspir\w*|brave|proud|awesome|incr
 
 export type GuardFailure =
   | "not_a_question" | "length" | "informal" | "address" | "praise" | "number" | "not_anchored" | "english" | "first_person"
-  | "mirrored" | "broken" | "tense" | "gloss" | "disrespectful" | "who_told" | "which_known";
+  | "mirrored" | "broken" | "tense" | "gloss" | "disrespectful" | "who_told" | "which_known" | "script"
+  | "blame" | "when_told" | "wrong_person";
 
 /** Checks that need no paid call. Returns every rule the candidate breaks. */
 export function guardQuestion(candidate: Candidate, heardTe: string, family: Elder, situation?: Situation): GuardFailure[] {
@@ -90,7 +92,79 @@ export function guardQuestion(candidate: Candidate, heardTe: string, family: Eld
   // "ఆ పద్మ" ("that Padma") sounds dismissive about a person.
   if (pointsAtPerson(tokens, c.en, words(heardTe))) failures.push("disrespectful");
   if (!c.en.trim() || /[\u0C00-\u0C7F]/u.test(c.en)) failures.push("english");
+  if (hasStrayScript(c.te, "te") || hasStrayScript(c.en, "latin")) failures.push("script");
+  if (asksWhyMishap(tokens, c.te, c.en)) failures.push("blame");
+  if (habitualForOnce(tokens, words(heardTe))) failures.push("tense");
+  if (tokens.includes("ఎప్పుడు") && saysWhen(heardTe)) failures.push("when_told");
+  if (namesAnotherRelative(tokens, words(heardTe), elder) || givesTheirDeedToYou(tokens, c.en, heardTe, elder)) failures.push("wrong_person");
   return [...new Set(failures)];
+}
+
+/**
+ * "Why did you forget the spices?" put to an elder is blame, however it is meant. Seen live (26 Dec), and "why did you
+ * add the tamarind twice?". About someone else ("why did the milkman forget?") it is only curious.
+ */
+const MISHAP_TE = /(మర్చిపో|మరిచిపో|మరచిపో|ఒలక|ఒలికి|పగలగొట్ట|పగలకొట్ట|పగలగొట్|విరగ్గొట్ట|పోగొట్ట|పడేశ|పడేస|పడగొట్ట|మాడ్చ|మాడ్చే|కాల్చేశ|తప్పుగా|ఆలస్యంగా)/u;
+const MISHAP_EN = /\bwhy\b[^?]*\b(did|do|have|had|would) you\b[^?]*\b(forget|forgot|spill|spilt|spilled|break|broke|drop|dropped|burn|burnt|burned|lose|lost|miss|missed|mess|ruin|ruined|waste|wasted|twice|again|late)\b/i;
+/** "Why didn't you put enough oil?": what she did not do, put back to her. Seen in testing (26 Dec). */
+const NOT_DONE_EN = /\bwhy\b[^?]*\b((didn't|don't|haven't|couldn't|weren't|wasn't) you|(did|do|have|could|were) you not)\b|\bwhy\b[^?]*\byou\b[^?]*\b(properly|enough|right|correctly)\b/i;
+function asksWhyMishap(tokens: string[], te: string, en: string): boolean {
+  if (!tokens.includes("ఎందుకు")) return false;
+  if (MISHAP_EN.test(en) || NOT_DONE_EN.test(en)) return true;
+  if (tokens.includes("మీరు") && (/(సరిగా|సరిగ్గా)/u.test(te) || /లేదు$/u.test(tokens.at(-1) ?? ""))) return true;
+  // -ారు is "you" to her (or a respected other); "మర్చిపోయాడు" is someone else.
+  return MISHAP_TE.test(te) && /(ారు|ారా|ేవారు)$/u.test(tokens.at(-1) ?? "") && !tokens.some((t) => kinOf(t)) && !/\b(he|she|they)\b/i.test(en);
+}
+
+/** Her own one-time "పులిహోర చేశాను" asked back as a habit, "ఎప్పుడు చేసేవారు?" ("when did you use to make it?"). Seen live (26 Dec). */
+const HABIT = /(ేదాన్ని|ేవాళ్ళం|ేవాళ్లం|ేవాడిని|ేవారు|ేది)$|^(రోజూ|ప్రతి|ఎప్పుడూ|అప్పట్లో|చిన్నప్పుడు)$/u;
+function habitualForOnce(tokens: string[], heard: string[]): boolean {
+  if (heard.some((t) => HABIT.test(t))) return false;
+  const plain = (t: string) => t.replace(/శ/gu, "స");
+  const once = new Set(heard.flatMap((t) => (/(ాను|ాం|ాము)$/u.test(t) ? [plain(t).replace(/(ాను|ాం|ాము)$/u, "")] : [])));
+  return tokens.some((t) => {
+    const stem = plain(t).replace(/ేవారు$/u, "");
+    return stem !== plain(t) && [...stem].length >= 2 && once.has(stem);
+  });
+}
+
+/** She already said when: "జనవరిలో వస్తావా... అప్పుడు చేస్తాను", "ఈరోజు చేశాను", "నువ్వు వస్తే చేస్తాను". Seen live (26 Dec). */
+const WHEN_TOLD = /(రేపు|ఎల్లుండి|నిన్న|మొన్న|ఇవాళ|ఈరోజు|ఈ రోజు|పొద్దున|ఉదయం|సాయంత్రం|రాత్రి|వారం|నెల|పండగ|పండుగ|సంక్రాంతి|ఉగాది|దసరా|దీపావళి|జనవరి|ఫిబ్రవరి|మార్చి|ఏప్రిల్|జూన్|జూలై|ఆగస్టు|సెప్టెంబర్|అక్టోబర్|నవంబర్|డిసెంబర్|ప్పుడు|ఏళ్ళకి|ఏళ్లకి)/u;
+function saysWhen(heardTe: string): boolean {
+  return WHEN_TOLD.test(heardTe) || words(heardTe).some((t) => /(స్తే|చ్చాక|చ్చినప్పుడు|గానే)$/u.test(t));
+}
+
+/** A relative she never named: "నాన్న ఏమన్నారు?" after she spoke of her brother. The family's word for her is not one. */
+function namesAnotherRelative(tokens: string[], heard: string[], elder: Elder): boolean {
+  const own = letters(elder.te);
+  const named = new Set(heard.map(kinOf).filter(Boolean));
+  return tokens.some((t) => {
+    const kin = kinOf(t);
+    return !!kin && letters(kin) !== own && !letters(t).startsWith(own) && !named.has(kin);
+  });
+}
+
+/**
+ * Someone else did it, and the question gives it to her: "అమ్మ వేడి పాలు ఇచ్చింది" ("my mother gave me hot milk") asked
+ * back as "ఆ పాలు ఎక్కడి నుంచి తెచ్చారు?" ("where did you bring the milk from?"). Seen on the sample story (26 Dec).
+ * A question about that sentence that names nobody must say who, in Telugu or in its English.
+ */
+function givesTheirDeedToYou(tokens: string[], en: string, heardTe: string, elder: Elder): boolean {
+  if (tokens.some((t) => kinOf(t) && !letters(t).startsWith(letters(elder.te)))) return false;
+  if (!/(ారు|ారా)$/u.test(tokens.at(-1) ?? "")) return false;
+  const stems = tokens.filter((t) => [...t].length >= 3).map((t) => [...t].slice(0, 3).join(""));
+  const kinIn = (ws: string[]) => ws.find((t) => kinOf(t) && !letters(t).startsWith(letters(elder.te)));
+  const sentences = (heardTe.match(/[^.?!।]+/gu) ?? []).map(words);
+  return sentences.some((ws, n) => {
+    if (ws.some((t) => /(ాను|ాం|ాము|ేదాన్ని)$/u.test(t)) || !ws.some((v) => /(ింది|ాడు|ారు|ేది|ేవారు|ేవాడు)$/u.test(v))) return false;
+    // "అమ్మ ఏమీ అనలేదు. వేడివేడి పాలు ఇచ్చింది.": the one who did it may be named in the sentence before.
+    const doer = kinIn(ws) ?? kinIn(sentences[n - 1] ?? []);
+    if (!doer) return false;
+    const [, kinEn] = KIN_READING[kinOf(doer)!] ?? ["", ""];
+    // "Which city did he go to?" keeps the doer; "where did those hot milk come from?" with తెచ్చారు reads as "you".
+    const named = (kinEn && new RegExp(`\\b(${KIN_EN[kinEn] ?? kinEn})\\b`, "i").test(en)) || (/\b(he|she|they|him|her|them)\b/i.test(en) && !/\byou\b/i.test(en));
+    return !named && ws.some((t) => [...t].length >= 3 && stems.includes([...t].slice(0, 3).join("")) && !kinOf(t));
+  });
 }
 
 const ASKING = /^(ఎలా|ఏం|ఏమి|ఏమిటి|ఎవరు|ఎవరిని|ఎవరికి|ఎవరితో|ఎవరి|ఎక్కడ|ఎక్కడికి|ఎక్కడి|ఎప్పుడు|ఎందుకు|ఎంత|ఎంతమంది|ఎన్ని|ఏ)$/u;
@@ -134,6 +208,8 @@ export function isBrokenTelugu(te: string, elder: Elder): boolean {
   // "ఆ గంజి ఎలా రుచి ఉండేది?": the thing comes before ఎలా ("రుచి ఎలా ఉండేది?").
   if (tokens.some((t, i) => t === "ఎలా" && /^(రుచి|రంగు|వాసన|శబ్దం)$/u.test(tokens[i + 1] ?? ""))) return true;
   if (UNFINISHED_VERB.test(last)) return true;
+  // "ఎందుకు చేస్తార?" stops before its last vowel. Seen in testing (26 Dec).
+  if (/ార$/u.test(last)) return true;
   if (tokens.some((t) => /^నాన్?నయ్య/u.test(t))) return true; // no such relative
   // "What were those ten rupees like?" asks nothing. What the money bought would be a question.
   if (tokens.includes("ఎలా") && /^(ఉండే|ఉంది|ఉన్నాయి)/u.test(last) && tokens.some((t) => /^(రూపాయ|డబ్బు|జీతం)/u.test(t))) return true;
@@ -180,7 +256,7 @@ function sameQuestionWord(tokens: string[], en: string): boolean {
 
 /** Capitalised in English but not people: "ఆ గోదావరి" and "ఆ సంక్రాంతి" are fine. */
 const PLACE_OR_FESTIVAL =
-  /\b(Godavari|Ganga river|Krishna river|Penna|Tungabhadra|Sankranti|Sankranthi|Ugadi|Dasara|Dussehra|Deepavali|Diwali|Vinayaka Chavithi|Holi|Bathukamma|Tirupati|Tirumala|Hyderabad|Vijayawada|Vizag|Visakhapatnam|Guntur|Rajahmundry|Kakinada|Nellore|Warangal|Kurnool|Madras|Chennai|Bombay|Mumbai|Delhi|Bangalore|Kashi|America|Telugu|English|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/g;
+  /\b(Godavari|Ganga river|Krishna river|Penna|Tungabhadra|Sankranti|Sankranthi|Ugadi|Dasara|Dussehra|Deepavali|Diwali|Vinayaka Chavithi|Holi|Bathukamma|Tirupati|Tirumala|Hyderabad|Vijayawada|Vizag|Visakhapatnam|Guntur|Rajahmundry|Kakinada|Nellore|Warangal|Kurnool|Madras|Chennai|Bombay|Mumbai|Delhi|Bangalore|Kashi|America|Telugu|English|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)\b/g;
 
 /** "ఆ పద్మ" ("that Padma") is dismissive, and "మీ రమణమ్మ" makes a neighbour family unless the elder said "మా". */
 function pointsAtPerson(tokens: string[], given: string, heard: string[]): boolean {
@@ -195,7 +271,8 @@ function pointsAtPerson(tokens: string[], given: string, heard: string[]): boole
 
 /** Words with which an elder gives a reason. Without one, "why" is still open, whatever Prism says about it. */
 // "మాట్లాడుతూ ... వేసేశాను" ("I added it while talking") says why too. Seen in testing: "why did you add it twice?" right after.
-const REASON = /(ఎందుకంటే|అందుకే|అందుకని|కాబట్టి|కనుక|వల్ల|వలన|కోసం|ందని|ారని|లేదని|లేక|తూ)$/u;
+// "బేరమాడితే రెండు ఎక్కువ ఇచ్చాడు" ("when I bargained he gave two more") says why as well (26 Dec).
+const REASON = /(ఎందుకంటే|అందుకే|అందుకని|కాబట్టి|కనుక|వల్ల|వలన|కోసం|ందని|ారని|లేదని|లేక|తూ|ితే|స్తే)$/u;
 function asksOpenWhy(c: Candidate, heardTe: string): boolean {
   return words(c.te).includes("ఎందుకు") && !words(heardTe).some((t) => REASON.test(t));
 }
@@ -259,7 +336,10 @@ function isAboutNow(heardTe: string, situation?: Situation): boolean {
   const loss = situation ? situation.lossInDoubt : lossInWords(heardTe).doubt;
   // "What was that dog like?" is right once it has died.
   // When Prism says it is not about the old days, it is not, whatever words were used.
-  return (situation?.from === "prism" || RIGHT_NOW.test(heardTe)) && !past && !loss && !/(చనిపోయ|పోయింది)/u.test(heardTe);
+  // A finished event with no word for when ("ఇద్దరం పాటలు పాడుకుంటూ వచ్చాం") may be long ago, whatever Prism says:
+  // "ఏం పాటలు పాడేవారు?" is right there. Seen on the /listen demo (26 Dec).
+  const prismNow = situation?.from === "prism" && !hasPastVerb(heardTe);
+  return (prismNow || RIGHT_NOW.test(heardTe)) && !past && !loss && !/(చనిపోయ|పోయింది)/u.test(heardTe);
 }
 
 /** A finished event: వెళ్ళాను, చూశారు, వచ్చింది. Not ఉన్నాను, వస్తారు or చేస్తున్నాను. */
@@ -417,6 +497,34 @@ export async function judgeCandidates(
   return verdicts;
 }
 
+/** The checks a question written by hand must pass too: never what she has just said, never a fact she did not say. */
+const BY_HAND_RULES = PRISM_RULES.filter((r) => r.key === "answered" || r.key === "wrong_fact");
+
+/**
+ * Hand-written questions fit many lines, so whether one fits this line is asked like the model's: "who all were with
+ * you?" right after "Lakshmi walked with me" (the /listen demo, 26 Dec) is already answered. One Prism request for all.
+ * A check that does not come back passes none of them.
+ */
+export async function judgeByHand(lines: Line[], heardTe: string, heardEn: string, elder: Elder): Promise<boolean[]> {
+  if (lines.length === 0) return [];
+  if (!heardEn) return lines.map(() => false);
+  const state = [
+    `THE ELDER: a member of the grandchild's family, whom the grandchild calls ${elder.roman} (${elder.te})`,
+    `WHAT THE ELDER SAID (Telugu): ${heardTe}`,
+    `WHAT THE ELDER SAID (English): ${heardEn}`,
+    ...lines.map((l, i) => `QUESTION ${i + 1} (Telugu): ${l.te}\nQUESTION ${i + 1} (English): ${l.en}`),
+  ].join("\n");
+  const questions: Record<string, PrismQuestion> = {};
+  lines.forEach((_, i) => BY_HAND_RULES.forEach((r) => (questions[`q${i + 1}_${r.key}`] = { type: "noul", instructions: r.ask(`QUESTION ${i + 1}`) })));
+  try {
+    const answers = await decide(state, questions);
+    return lines.map((_, i) => BY_HAND_RULES.every((r) => probability(answers, `q${i + 1}_${r.key}`) < r.rejectAt));
+  } catch (err) {
+    if (err instanceof IncompleteAnswers) return lines.map(() => false);
+    throw err;
+  }
+}
+
 /** Failures that make a question plainer but never wrong. Everything else is never shown, including asking what was just said. */
 const SOFT: VerdictFailure[] = ["generic"];
 
@@ -430,7 +538,7 @@ export function pickPlainer(verdicts: CandidateVerdict[]): Candidate | null {
   return soft[0]?.candidate ?? null;
 }
 
-type Line = { te: string; roman: string; en: string };
+export type Line = { te: string; roman: string; en: string };
 /** `first`: shown instead of the model's question, because nothing else was said that is worth asking about. */
 export interface Care { question: Line; first: boolean }
 
@@ -569,7 +677,8 @@ export function weQuestion(heardTe: string, elder: Elder, s: Situation = situati
   if (heard.some((t) => /(ేవాళ్ళం|ేవాళ్లం)$/u.test(t))) {
     return { te: `${elder.te}, అప్పుడు మీతో ఎవరెవరు ఉండేవారు?`, roman: `${elder.roman}, appudu meetho evarevaru undevaaru?`, en: `${elder.roman}, who all used to be with you then?` };
   }
-  if (heard.some((t) => /(ాం|ాము)$/u.test(t) && !/^(మేం|మనం|కాం|ఉన్నాం)$/u.test(t))) {
+  // Not "let's" (మాట్లాడుకుందాం, వెళ్దాం): nobody was anywhere yet. Seen in testing after a goodbye (26 Dec).
+  if (heard.some((t) => /(ాం|ాము)$/u.test(t) && !/దాం$/u.test(t) && !/^(మేం|మనం|కాం|ఉన్నాం)$/u.test(t))) {
     return { te: `${elder.te}, అప్పుడు మీతో ఎవరెవరు ఉన్నారు?`, roman: `${elder.roman}, appudu meetho evarevaru unnaaru?`, en: `${elder.roman}, who all were with you then?` };
   }
   return null;
@@ -587,12 +696,17 @@ export function openQuestion(elder: Elder, turn: number): Line {
   ][turn % 3]!;
 }
 
+/** "What else is new?": true after anything, so it is the very last resort. */
+export function newsQuestion(elder: Elder): Line {
+  return { te: `${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `${elder.roman}, inkaa enti viseshaalu?`, en: `${elder.roman}, what else is new?` };
+}
+
 /** The same for something going on now or still to come, where "how did you feel then?" makes no sense. */
 export function moreQuestion(heardTe: string, elder: Elder, turn: number, s?: Situation): Line {
   if (s ? s.is.past : longAgoInWords(heardTe)) return openQuestion(elder, turn);
   const lines = [
     { te: `${elder.te}, దాని గురించి ఇంకా చెప్తారా?`, roman: `${elder.roman}, daani gurinchi inkaa cheptaaraa?`, en: `${elder.roman}, will you tell me more about that?` },
-    { te: `${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `${elder.roman}, inkaa enti viseshaalu?`, en: `${elder.roman}, what else is new?` },
+    newsQuestion(elder),
     { te: `${elder.te}, ఈ రోజు ఇంకా ఏం చేశారు?`, roman: `${elder.roman}, ee roju inkaa em chesaaru?`, en: `${elder.roman}, what else did you do today?` },
   ];
   // "I am so happy you called": there is no "that" to tell more about.
@@ -600,7 +714,60 @@ export function moreQuestion(heardTe: string, elder: Elder, turn: number, s?: Si
   return fit[turn % fit.length]!;
 }
 
+/** Not a bare noun: a verb, or a noun with a case ending, which cannot take గురించి. */
+const NOT_A_NOUN = /(ాను|ాం|ాము|ారు|ింది|ంది|ాయి|ాలి|ాడు|తాను|తారు|తుంది|ేది|ేవి|ేవారు|తూ|ంటే|తే|కి|కు|లో|తో|ని|ను|గా|ది|దే)$/u;
+
+/**
+ * When nothing better passed: a question about a thing she named, in her word, with its English from a question the
+ * model wrote about it ("Ammamma, appadaala gurinchi inkaa cheptaaraa?"). Tied to her line, where "what else is new?"
+ * fits anything. Only a thing whose Telugu word the English keeps, so the English names it right.
+ */
+export function nounQuestion(verdicts: CandidateVerdict[], heardTe: string, elder: Elder): Line | null {
+  const heard = words(heardTe);
+  for (const v of verdicts) {
+    if (v.failures.includes("not_anchored") || v.failures.includes("script")) continue;
+    const nouns = words(v.candidate.detail).filter((w) => heard.includes(w) && [...w].length >= 3 && !NOT_A_NOUN.test(w) && !kinOf(w)).reverse();
+    for (const noun of nouns) {
+      const en = v.candidate.en.split(/\s+/).slice(1).map((w) => w.replace(/[^A-Za-z]/g, "")).find((w) => w.length >= 3 && wordAgrees(w, noun));
+      if (!en) continue;
+      const te = `${elder.te}, ${noun.replace(/లు$/u, "ల")} గురించి ఇంకా చెప్తారా?`;
+      // A capital inside the sentence is a name: "about Lakshmi", not "about the lakshmi".
+      const thing = /^[A-Z]/.test(en) ? en : `the ${en.toLowerCase()}`;
+      return { te, roman: letterReading(te, elder), en: `${elder.roman}, will you tell me more about ${thing}?` };
+    }
+  }
+  return null;
+}
+
+/** When the meaning of her line failed its check: nothing that takes the doubtful part for granted, only asking again. */
+export function againQuestion(elder: Elder): Line {
+  return { te: `${elder.te}, మళ్ళీ ఒకసారి చెప్తారా?`, roman: `${elder.roman}, malli okasaari cheptaaraa?`, en: `${elder.roman}, will you say that once more?` };
+}
+
+/**
+ * "ఆ అప్పడాలు అమ్మమ్మ ఎప్పుడు చేస్తారు?": the model often puts her name inside the question, which isBrokenTelugu
+ * rightly refuses. Moved to the end ("..., అమ్మమ్మ?") the question is fine, so it is mended before it is judged.
+ */
+export function nameToEnd<T extends { te: string; roman: string }>(q: T, elder: Elder): T {
+  if (/\s/u.test(elder.te.trim())) return q;
+  const own = letters(elder.te).replace(/ా$/u, "");
+  const isName = (t: string) => letters(t).replace(/ా$/u, "") === own;
+  const all = q.te.trim().split(/\s+/);
+  const at = all.findIndex(isName);
+  if (at <= 0 || at >= all.length - 1 || all.filter(isName).length > 1 || !(at > 1 || ASKING.test(all[0]!))) return q;
+  const te = `${[...all.slice(0, at), ...all.slice(at + 1)].join(" ").replace(/[\s?]+$/u, "")}, ${elder.te}?`;
+  const plainRoman = (t: string) => t.replace(/[^A-Za-z]/g, "").toLowerCase().replace(/a+$/, "");
+  const r = q.roman.trim().split(/\s+/);
+  const rAt = r.findIndex((t) => plainRoman(t) === plainRoman(elder.roman));
+  const roman = rAt > 0 ? `${[...r.slice(0, rAt), ...r.slice(rAt + 1)].join(" ").replace(/[\s?]+$/u, "")}, ${elder.roman}?` : "";
+  return { ...q, te, roman };
+}
+
 const REASON_TEXT: Record<VerdictFailure, string> = {
+  script: "it has letters of another script in it; write the Telugu only in Telugu letters and the English only in English letters",
+  blame: "it asks an elder why they made a mistake, which sounds like blame; ask what happened next instead",
+  when_told: "it asks when, but they already said when",
+  wrong_person: "it gets wrong who did it, or names someone they did not mention",
   which_known: "it asks which one, about the very thing they are describing",
   who_told: "they just said they did it themselves",
   not_a_question: "it is not a question",

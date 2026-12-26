@@ -6,6 +6,7 @@ import { situationFromWords, situationOf } from "../checks/situation";
 import { sameQuestion } from "../listen";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "../roman";
 import { BusyError, chatJson } from "../sarvam";
+import { hasStrayScript } from "../text/one-script";
 import type { DraftSegment } from "./segments";
 
 type Elder = Story["elder"];
@@ -33,7 +34,7 @@ export async function translateSegments(segments: DraftSegment[], elder: Elder):
 Translate each line into faithful, plain English, in the first person as it was said. Keep every number, name, person, place and "not". Add nothing; leave nothing out; do not merge or move lines. Each line should read as something a person would say in English ("It was red, but half the paint was gone."), not word for word.
 Telugu often leaves out who did it; the verb ending says so. -ాను and -ేదాన్ని are "I", -ాం and -ేవాళ్ళం are "we", -ారు and -ేవారు are "he", "she" or "they" with respect, -ాడు is "he", -ింది is "she" or "it". Never turn he, she or they into I. మీ before a relative is "your" (మీ తాతయ్య is "your grandfather"), and మా is "my" or "our". కన్నా, నాన్నా or బంగారం said to the grandchild is only "dear".
 Write the English in English letters only.
-Reply in JSON with one key per line id, holding that line's English, and "title": a short neutral English title for the story (at most six words).`,
+Reply in JSON with one key per line id, holding that line's English, and "title": a short English title for the story (at most six words). It is ${elder.roman}'s story, told to the family, so the title names ${elder.roman} and never says "my", "I" or "our": "${elder.roman}'s red bicycle", "${elder.roman} and the rainy day".`,
       },
       { role: "user", content: lines },
     ],
@@ -45,7 +46,20 @@ Reply in JSON with one key per line id, holding that line's English, and "title"
     timeoutMs: 60_000,
   });
   const { title, ...en } = value;
-  return { en, title: (title ?? "").trim() };
+  // A line or title in another script is left out: an empty line is shown as one to compare with their voice.
+  const english = Object.fromEntries(Object.entries(en).map(([id, line]) => [id, hasStrayScript(line, "latin") ? "" : line]));
+  return { en: english, title: storyTitle(title ?? "", elder) };
+}
+
+/**
+ * The title is read by the family, about the elder: "My Old Bicycle Story" (seen 26 Dec on the sample) speaks as the
+ * elder. A first-person opening becomes the elder's name; any other "I" or "my" drops the title rather than guess.
+ */
+export function storyTitle(title: string, elder: Elder): string {
+  const t = title.trim().replace(/^["']|["']$/g, "");
+  if (!t || hasStrayScript(t, "latin")) return "";
+  const named = t.replace(/^(my|our)\s+/i, `${elder.roman}'s `);
+  return /\b(I|me|my|our|we|us)\b/i.test(named) ? "" : named;
 }
 
 /** A segment whose check has run: it passed, or it says why not. A new segment has neither. */
@@ -84,7 +98,8 @@ export async function checkSegments(
       }
       let support: Support;
       try {
-        support = s.en.trim() ? await checkMeaning(s.te, s.en, [elder.roman]) : { status: "listen", reasons: ["missing"] };
+        const before = segments[i - 1];
+        support = s.en.trim() ? await checkMeaning(s.te, s.en, [elder.roman], before?.en.trim() ? { te: before.te, en: before.en } : undefined) : { status: "listen", reasons: ["missing"] };
       } catch (err) {
         if (!(options.makeDo && err instanceof BusyError)) {
           failure ??= { err };
@@ -137,7 +152,7 @@ Reply in JSON with, for each question n from 1 to ${QUESTION_CANDIDATES}:
 - qn_en: its English meaning
 - qn_roman: the question in easy English letters
 - qn_detail: the words of that line it follows up on, copied exactly in Telugu script
-- qn_why: one short, friendly English sentence to the grandchild on what ${elder.roman} left open, such as "${elder.roman} said the lamp was special, but not why."; never "the elder"
+- qn_why: one short, friendly English sentence to the grandchild on what ${elder.roman} left open, such as "${elder.roman} said the lamp was special, but not why."; never "the elder". In it ${elder.roman} is "she" or "he" or ${elder.roman}, never "you", and whoever did something in the line did it here too (when the line says the mother gave the milk, so does this sentence)
 Ask what brings out more of the story: why, how it felt, what someone was like, what happened next. They will be asked days later, so each question names the thing it asks about ("ఆ రేడియో ఎక్కడ ఉంది?", never only "ఎక్కడ ఉంది?"). Never ask which one or what kind about something they just described ("ఏ సైకిల్?"), and never ask what any line of the story already answers.
 Rules: correct spoken grammar, with one question word and a plain verb ("ఎలా ఉండేది?", "ఏం చేశారు?"), or for a yes or no question no question word at all ("నచ్చిందా?"); "what" is ఏం or ఏమి, and ఏ comes only right before a noun ("ఏ ఊరు?"). For the old days use past forms: ఉండేది for a thing and ఉండేవారు for a person, not ఉంది or ఉన్నారు. Respectful Telugu with మీరు, మీ, మీకు and respectful verb forms; never నువ్వు, నీ, నీకు or informal endings. To address the elder use exactly ${elder.te}, or do not address them. Only a question, never praise. Do not assume anything the elder did not say. When asking about something another person did, name that person (మీ నానమ్మ, మీ అమ్మగారు) instead of saying మీరు. Never assume how something ended: if the outcome was not said, ask what happened, naming the event. If someone has died, never ask why, when or how; ask what they were like. Use lines from different parts of the story. Ask different kinds of thing: at most two of the questions may be "ఎలా ఉండేది?" or "ఎలా ఉండేవారు?".`,
       },

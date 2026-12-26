@@ -25,7 +25,7 @@ function sarvam() {
     const p = new URL(input).pathname;
     const body = typeof init?.body === "string" ? init.body : "";
     if (state.rule(p, body)) return busy();
-    if (p === "/v2/systemone" && body.includes('"added"')) state.meaning.push(body.includes("bicycle") ? "s1" : "s2");
+    if (p === "/v2/systemone" && body.includes('"added"')) state.meaning.push(/ENGLISH \(translation\): [^"\\]*bicycle/.test(body) ? "s1" : "s2");
     return fake.fetch(input, init);
   });
   return { fake, state };

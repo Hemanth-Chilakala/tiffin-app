@@ -84,9 +84,18 @@ describe("English heard in Telugu letters", () => {
   it("is false when Saaras hears Telugu, when its guess is late, and for Telugu, whatever its guess", async () => {
     fakeCall("హాయ్ గ్రాండ్మా. యెస్, ఐ ఎట్.", { code: "te-IN", p: 0.99 });
     expect((await say({ ...base, audio })).heardEnglish).toBe(false);
-    fakeCall("హాయ్ గ్రాండ్మా. యెస్, ఐ ఎట్.", { code: "en-IN", p: 1 }, 1500);
+    fakeCall("హాయ్ గ్రాండ్మా. యెస్, ఐ ఎట్.", { code: "en-IN", p: 1 }, 2600);
     expect((await say({ ...base, audio })).heardEnglish).toBe(false);
     fakeCall("బస్మిస్ అయాను.", { code: "en-IN", p: 0.999 });
+    expect((await say({ ...base, audio })).heardEnglish).toBe(false);
+  });
+
+  it("waits longer for the English when the words already read as English (missed live: 'Okay bye, I love you grandma')", async () => {
+    fakeCall("ఓకే బై, ఐ లవ్ యు గ్రాంమా.", { code: "en-IN", p: 0.999 }, 900);
+    const r = await say({ ...base, audio });
+    expect(r.heardEnglish).toBe(true);
+    // Not English in words alone: the old half second still holds.
+    fakeCall("బస్ మిస్.", { code: "en-IN", p: 0.999 }, 900);
     expect((await say({ ...base, audio })).heardEnglish).toBe(false);
   });
 
@@ -217,11 +226,15 @@ describe("a 'why' she has already answered", () => {
       const keys = Object.keys(JSON.parse(String(init.body)).questions as Record<string, unknown>);
       return jsonResponse({ answers: Object.fromEntries(keys.map((k) => [k, { type: "noul", noul: /answered|gloss/.test(k) ? 0.9 : 0.05 }])), usage: { input_tokens: 1 } });
     });
-    const why = { te: "చింతపండు రెండు సార్లు ఎందుకు వేశారు?", en: "Why did you add tamarind twice?", detail: "చింతపండు రెండు సార్లు" };
-    const [told] = await judgeCandidates([why], "మాట్లాడుతూ చింతపండు రెండు సార్లు వేసేశాను.", "While talking, I added tamarind twice.", elder);
+    const why = { te: "ఆ పాటలు ఎందుకు పాడారు?", en: "Why did you sing those songs?", detail: "పాటలు" };
+    const [told] = await judgeCandidates([why], "పని చేస్తూ పాటలు పాడాను.", "I sang songs while working.", elder);
     expect(told!.failures).toContain("answered");
-    const [open] = await judgeCandidates([why], "చింతపండు రెండు సార్లు వేసేశాను.", "I added tamarind twice.", elder);
+    const [open] = await judgeCandidates([why], "నిన్న పాటలు పాడాను.", "I sang songs yesterday.", elder);
     expect(open!.failures).not.toContain("answered");
+    // Why she added the tamarind twice is a mistake of hers: asked back, it is blame, whatever Prism says.
+    const twice = { te: "చింతపండు రెండు సార్లు ఎందుకు వేశారు?", en: "Why did you add tamarind twice?", detail: "చింతపండు రెండు సార్లు" };
+    const [blamed] = await judgeCandidates([twice], "చింతపండు రెండు సార్లు వేసేశాను.", "I added tamarind twice.", elder);
+    expect(blamed!.failures).toEqual(["blame"]);
   });
 });
 

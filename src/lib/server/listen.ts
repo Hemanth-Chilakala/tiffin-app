@@ -3,11 +3,13 @@ import type { ListenResponse, Support } from "../contracts";
 import { asksAgainAboutFood, eatenSoFar } from "./checks/eating";
 import { checkMeaning } from "./checks/meaning";
 import {
-  aboutThem, isKind, judgeCandidates, kindly, moreQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion, rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder,
+  aboutThem, againQuestion, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
+  rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line,
 } from "./checks/question";
 import { situationOf, situationWithin, type Situation } from "./checks/situation";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "./roman";
 import { chatJson, transcribeClip } from "./sarvam";
+import { hasStrayScript } from "./text/one-script";
 import { hasTelugu, letters, similar, words } from "./text/telugu";
 
 const CANDIDATES = 3;
@@ -93,7 +95,11 @@ export async function askLanguage(
   heardTe: string, elder: Elder, recentLines: string[], asked: string[] = [], rejected: string[] = [], timeoutMs?: number,
 ): Promise<{ candidates: ListenCandidate[] }> {
   const recent = recentLines.length ? `Earlier in the call, in English:\n${recentLines.join("\n")}\n\n` : "";
-  const before = asked.length ? `\n\nAlready asked in this call, so ask something different:\n${asked.join("\n")}` : "";
+  // In the practice call these are also the grandchild's own news ("I passed my driving test"). Called questions, they
+  // drew questions about the grandchild's news instead of her line (seen 26 Dec).
+  const before = asked.length
+    ? `\n\nWhat the grandchild has already said or asked in this call. Never ask any of it again, and ask only about what ${elder.roman} just said:\n${asked.join("\n")}`
+    : "";
   const retry = rejected.length
     ? `\n\nThese questions were already rejected:\n${rejected.join("\n")}\nWrite three new questions that avoid these problems.`
     : "";
@@ -111,7 +117,7 @@ export async function askLanguage(
   });
   const candidates = Array.from({ length: CANDIDATES }, (_, i) => ({
     ...ownRelative({
-      ...addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder),
+      ...nameToEnd(addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder), elder),
       // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
       en: restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder),
     }, heardTe),
@@ -191,9 +197,13 @@ export async function respond(
     heardEn ? checkMeaning(heardTe, heardEn, [elder.roman]) : UNSURE,
     judgeCandidates(first.candidates.filter(kind), heardTe, heardEn, elder, situation),
   ]));
-  const support: Support = hasTelugu(heardEn) && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
+  const support: Support = hasStrayScript(heardEn, "latin") && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
   let all: CandidateVerdict[] = verdicts;
   let chosen = pickQuestion(verdicts, heardTe);
+  // Nothing of the model's passed: the questions written by hand are judged now, beside its second attempt, so a turn
+  // that ends up needing one hardly waits, and a turn that does not never pays for it in time.
+  const byHand = chosen || caring?.first || support.status !== "ok" ? Promise.resolve(null) : handWritten(heardTe, heardEn, elder, recent, asked, situation, verdicts);
+  byHand.catch(() => undefined);
   // Nothing passed everything: one second attempt with the reasons, if it can finish in time.
   if (!chosen && verdicts.length > 0 && performance.now() - start < RETRY_IF_BEFORE_MS) {
     try {
@@ -211,7 +221,10 @@ export async function respond(
   if (trace) Object.assign(trace, { verdicts: all, situation, situationWaitMs });
 
   let question: ListenResponse["question"] = null;
-  if (caring?.first) {
+  if (support.status !== "ok") {
+    // The English of her line failed its check, so every question judged against it is in doubt too: only asking again.
+    question = againQuestion(elder);
+  } else if (caring?.first) {
     question = caring.question;
   } else if (chosen) {
     const pick = chosen as ListenCandidate;
@@ -219,12 +232,27 @@ export async function respond(
     question = { te: pick.te, roman, en: pick.en };
   } else if (caring) {
     question = caring.question;
-  } else if (words(heardTe).length >= OPEN_QUESTION_FROM_WORDS && !heardTe.trim().endsWith("?")) {
-    const open = [aboutThem(heardTe, elder, situation), personQuestion(heardTe, elder, situation), weQuestion(heardTe, elder, situation), ...[0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n, situation))]
-      .filter((q) => q !== null && isKind(q.te, heardTe, situation)) as NonNullable<ReturnType<typeof aboutThem>>[];
-    question = open.find((q) => !asked.some((a) => sameQuestion(a, q.te))) ?? open.at(-1)!;
+  } else {
+    question = await timed("checks", byHand);
   }
   return result(heardTe, heardEn || null, support, question, timings, start);
+}
+
+/**
+ * For a turn where nothing the model wrote passed: a relative she named, who was with her, a thing she named, then the
+ * open questions, each only if Prism agrees it is not already answered. "What else is new?" is the very last resort.
+ */
+async function handWritten(
+  heardTe: string, heardEn: string, elder: Elder, recent: string[], asked: string[], situation: Situation, verdicts: CandidateVerdict[],
+): Promise<Line | null> {
+  if (words(heardTe).length < OPEN_QUESTION_FROM_WORDS || heardTe.trim().endsWith("?")) return null;
+  const last = newsQuestion(elder);
+  const open = [0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n, situation));
+  const lines = [aboutThem(heardTe, elder, situation), personQuestion(heardTe, elder, situation), weQuestion(heardTe, elder, situation), nounQuestion(verdicts, heardTe, elder), ...open]
+    .filter((q): q is Line => q !== null && q.te !== last.te && isKind(q.te, heardTe, situation) && !asked.some((a) => sameQuestion(a, q.te)))
+    .filter((q, i, all) => all.findIndex((o) => o.te === q.te) === i);
+  const passed = await judgeByHand(lines, heardTe, heardEn, elder).catch(() => lines.map(() => false));
+  return lines.find((_, i) => passed[i]) ?? last;
 }
 
 function result(

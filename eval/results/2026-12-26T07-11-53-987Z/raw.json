@@ -1,0 +1,1318 @@
+{
+  "format": "tiffin-eval-raw-1",
+  "source": "live",
+  "synthetic": true,
+  "startedAt": "2026-12-26T07:11:53.987Z",
+  "includesUnseen": false,
+  "sound": "clean",
+  "models": {
+    "speech": "saaras:v4",
+    "language": "sarvam-105b-conversations",
+    "checks": "sarvam-prism",
+    "test voice": "bulbul:v4-flash kavitha_te_narration"
+  },
+  "audioCost": 0,
+  "listen": [
+    {
+      "id": "u01",
+      "audioMs": 5690,
+      "response": {
+        "heardTe": "మా ఊర్లో ఒకటే బడి ఉండేది. అది కూడా 5వ తరగతి వరకే.",
+        "heardEn": "There was only one school in our village. That too, only up to 5th grade.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ బడి ఇప్పుడు ఎక్కడ ఉంది?",
+          "roman": "Aa badi ippudu ekkada undi?",
+          "en": "Where is that school now?"
+        },
+        "timingsMs": {
+          "speech": 587,
+          "language": 756,
+          "checks": 329,
+          "total": 1705
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ బడిలో ఐదు తరగతుల వరకే ఎందుకు ఉండేవారు?",
+          "en": "Why was that school there only up to the 5th class?",
+          "detail": "ఒకటే బడి ఉండేది. అది కూడా 5వ తరగతి వరకే.",
+          "failures": []
+        },
+        {
+          "te": "ఆ బడికి మీ తోటి స్నేహితులు ఎవరెవరు వెళ్ళేవారు?",
+          "en": "Who all among your friends used to go to that school?",
+          "detail": "మా ఊర్లో ఒకటే బడి ఉండేది.",
+          "failures": [
+            "assumes",
+            "assumes_outcome"
+          ]
+        },
+        {
+          "te": "ఆ బడి ఇప్పుడు ఎక్కడ ఉంది?",
+          "en": "Where is that school now?",
+          "detail": "అది కూడా 5వ తరగతి వరకే.",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.049,
+        "prism": 0.009132,
+        "chat_sarvam-105b-conversations": 0.021515
+      }
+    },
+    {
+      "id": "u02",
+      "audioMs": 4240,
+      "response": {
+        "heardTe": "మీ తాతయ్యని నేను మొదటిసారి పెళ్ళిలోనే చూశాను.",
+        "heardEn": "I saw your grandfather for the first time at the wedding itself.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ పెళ్ళిలో తాతయ్య ఏం మాట్లాడారు?",
+          "roman": "Aa pellilo thaathayya em maatlaadaaru?",
+          "en": "What did my grandfather say at that wedding?"
+        },
+        "timingsMs": {
+          "speech": 298,
+          "language": 906,
+          "checks": 317,
+          "total": 1528
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ పెళ్ళిలో మీరు ఎలా కలుసుకున్నారు?",
+          "en": "How did you meet at that wedding?",
+          "detail": "మొదటిసారి పెళ్ళిలోనే చూశాను",
+          "failures": [
+            "answered"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళికి మీ అమ్మగారు కూడా వచ్చారా?",
+          "en": "Did your mother also come to that wedding?",
+          "detail": "పెళ్ళిలోనే",
+          "failures": [
+            "wrong_person"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళిలో తాతయ్య ఏం మాట్లాడారు?",
+          "en": "What did my grandfather say at that wedding?",
+          "detail": "మీ తాతయ్యని",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.040833,
+        "prism": 0.00714,
+        "chat_sarvam-105b-conversations": 0.02066
+      }
+    },
+    {
+      "id": "u03",
+      "audioMs": 3900,
+      "response": {
+        "heardTe": "మా అమ్మ రోజూ 4:00కి లేచి నీళ్ళు తెచ్చేది.",
+        "heardEn": "My mother used to wake up at 4:00 every day and bring water.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ నీళ్ళు ఎక్కడ నుండి తీసుకొచ్చేవారు?",
+          "roman": "Aa neellu ekkada nundi teesukocchevaaru?",
+          "en": "Where did she bring those water from?"
+        },
+        "timingsMs": {
+          "speech": 361,
+          "language": 636,
+          "checks": 320,
+          "total": 1326
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ నీళ్ళు ఎక్కడ నుండి తీసుకొచ్చేవారు?",
+          "en": "Where did she bring those water from?",
+          "detail": "నీళ్ళు తెచ్చేది",
+          "failures": []
+        },
+        {
+          "te": "ఆ సమయంలో మీ అమ్మగారు ఇంకేం చేసేవారు?",
+          "en": "What else did she do at that time?",
+          "detail": "రోజూ 4:00కి లేచి",
+          "failures": []
+        },
+        {
+          "te": "ఆ నీళ్ళను దేనికోసం ఉపయోగించేవారు?",
+          "en": "What did she use those water for?",
+          "detail": "నీళ్ళు తెచ్చేది",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.032667,
+        "prism": 0.009064,
+        "chat_sarvam-105b-conversations": 0.020819999999999998
+      }
+    },
+    {
+      "id": "u04",
+      "audioMs": 3860,
+      "response": {
+        "heardTe": "మా అన్నయ్య సైన్యంలో 15 ఏళ్ళు పనిచేశాడు.",
+        "heardEn": "My older brother worked in the army for 15 years.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ సైన్యంలో ఏం పని చేసేవారు?",
+          "roman": "Aa sainyamlo em pani chesevaaru?",
+          "en": "What work did he do in that army?"
+        },
+        "timingsMs": {
+          "speech": 274,
+          "language": 957,
+          "checks": 286,
+          "total": 1525
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ సైన్యంలో ఏం పని చేసేవారు?",
+          "en": "What work did he do in that army?",
+          "detail": "సైన్యంలో",
+          "failures": []
+        },
+        {
+          "te": "మీ అన్నయ్యకు అక్కడ ఎలా ఉండేది?",
+          "en": "How was it for your elder brother there?",
+          "detail": "అక్కడ",
+          "failures": [
+            "not_anchored"
+          ]
+        },
+        {
+          "te": "ఆ 15 ఏళ్ళు పూర్తయ్యాక ఏం చేశారు?",
+          "en": "What did he do after those 15 years were over?",
+          "detail": "15 ఏళ్ళు పనిచేశాడు",
+          "failures": [
+            "assumes_outcome"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.032667,
+        "prism": 0.0071400000000000005,
+        "chat_sarvam-105b-conversations": 0.02024
+      }
+    },
+    {
+      "id": "u05",
+      "audioMs": 2970,
+      "response": {
+        "heardTe": "ఆ రోజుల్లో సినిమా టికెట్ రెండు అణాలు.",
+        "heardEn": "In those days, a movie ticket was two annas.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ రోజుల్లో ఆ టికెట్ ఎక్కడ కొనేవారు?",
+          "roman": "Aa rojullo aa ticket ekkada konevaaru?",
+          "en": "Where did you buy that ticket in those days?"
+        },
+        "timingsMs": {
+          "speech": 267,
+          "language": 695,
+          "checks": 339,
+          "total": 1308
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ రెండు అణాలతో ఏం చూసేవారు?",
+          "en": "What did you watch with those two annas?",
+          "detail": "రెండు అణాలు",
+          "failures": [
+            "assumes",
+            "assumes_outcome"
+          ]
+        },
+        {
+          "te": "ఆ రోజుల్లో ఆ టికెట్ ఎక్కడ కొనేవారు?",
+          "en": "Where did you buy that ticket in those days?",
+          "detail": "సినిమా టికెట్",
+          "failures": []
+        },
+        {
+          "te": "ఆ రోజుల్లో సినిమా హాలు ఎలా ఉండేది?",
+          "en": "What was the cinema hall like in those days?",
+          "detail": "ఆ రోజుల్లో",
+          "failures": [
+            "generic"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.0245,
+        "prism": 0.008912,
+        "chat_sarvam-105b-conversations": 0.01989
+      }
+    },
+    {
+      "id": "u06",
+      "audioMs": 5730,
+      "response": {
+        "heardTe": "పెళ్ళప్పుడు నాకు 16 ఏళ్ళు, మీ తాతయ్యకి 22.",
+        "heardEn": "I was 16 when we got married, and your grandfather was 22.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ పెళ్ళప్పుడు తాతయ్యకి ఏం పని చేసేవారు?",
+          "roman": "Aa pellappudu thaathayyaki em pani chesevaaru?",
+          "en": "What work did my grandfather do at that time of the wedding?"
+        },
+        "timingsMs": {
+          "speech": 381,
+          "language": 1396,
+          "checks": 613,
+          "total": 2403
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "అమ్మమ్మ, ఆ పెళ్ళప్పుడు తాతయ్య వయసు ఎలా ఉండేది?",
+          "en": "Ammamma, how old was my grandfather at that time of marriage?",
+          "detail": "మీ తాతయ్యకి 22",
+          "failures": [
+            "answered"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సమయంలో మీ ఇంట్లో ఇంకెవరు ఉండేవారు?",
+          "en": "Ammamma, who else was there in your house at that time?",
+          "detail": "నాకు 16 ఏళ్ళు",
+          "failures": [
+            "generic",
+            "assumes",
+            "assumes_outcome"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ పెళ్ళికి మీరు ఎలా వెళ్ళారు?",
+          "en": "Ammamma, how did you go to that marriage?",
+          "detail": "పెళ్ళప్పుడు",
+          "failures": [
+            "generic",
+            "gloss"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళప్పుడు తాతయ్యకి ఏం పని చేసేవారు?",
+          "en": "What work did my grandfather do at that time of the wedding?",
+          "detail": "మీ తాతయ్యకి 22",
+          "failures": []
+        },
+        {
+          "te": "ఆ పెళ్ళప్పుడు మీకు ఎలా అనిపించింది?",
+          "en": "How did you feel at that time of the wedding?",
+          "detail": "నాకు 16 ఏళ్ళు",
+          "failures": [
+            "generic"
+          ]
+        },
+        {
+          "te": "ఆ పెళ్ళప్పుడు మీ ఇంట్లో ఎవరు ఉండేవారు?",
+          "en": "Who else was there in your house at that time of the wedding?",
+          "detail": "ఆ పెళ్ళప్పుడు",
+          "failures": [
+            "assumes",
+            "assumes_outcome"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.049,
+        "prism": 0.017384,
+        "chat_sarvam-105b-conversations": 0.03945
+      }
+    },
+    {
+      "id": "u07",
+      "audioMs": 4530,
+      "response": {
+        "heardTe": "వరదలు వచ్చినప్పుడు మేమంతా గుడిలో 3 రోజులు ఉన్నాం.",
+        "heardEn": "When the floods came, we were all in the temple for 3 days.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ వరదలు ఎందుకు వచ్చాయి?",
+          "roman": "Aa varadalu enduku vachaayi?",
+          "en": "Why did those floods come?"
+        },
+        "timingsMs": {
+          "speech": 326,
+          "language": 928,
+          "checks": 339,
+          "total": 1598
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ వరదలు ఎందుకు వచ్చాయి?",
+          "en": "Why did those floods come?",
+          "detail": "వరదలు వచ్చినప్పుడు",
+          "failures": []
+        },
+        {
+          "te": "గుడిలో మీతో పాటు ఎవరున్నారు?",
+          "en": "Who else was there with you in the temple?",
+          "detail": "మేమంతా గుడిలో",
+          "failures": []
+        },
+        {
+          "te": "ఆ మూడు రోజులు ఏం తిన్నారు?",
+          "en": "What did you eat during those three days?",
+          "detail": "3 రోజులు ఉన్నాం",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.040833,
+        "prism": 0.009000000000000001,
+        "chat_sarvam-105b-conversations": 0.0202
+      }
+    },
+    {
+      "id": "u08",
+      "audioMs": 3590,
+      "response": {
+        "heardTe": "నేను ఎప్పుడూ బడికి చెప్పులు వేసుకుని వెళ్ళలేదు.",
+        "heardEn": "I never went to school wearing slippers.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "అమ్మమ్మ, చెప్పులు లేకుండా ఎలా వెళ్ళేవారు?",
+          "roman": "Ammamma, cheppulu lekundaa elaa vellevaaru?",
+          "en": "Ammamma, how did you go without shoes?"
+        },
+        "timingsMs": {
+          "speech": 275,
+          "language": 1065,
+          "checks": 307,
+          "total": 1652
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "అమ్మమ్మ, ఆ బడికి చెప్పులు ఎందుకు వేసుకోలేదు?",
+          "en": "Ammamma, why did you not wear shoes to that school?",
+          "detail": "బడికి చెప్పులు వేసుకుని వెళ్ళలేదు",
+          "failures": [
+            "blame"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, చెప్పులు లేకుండా ఎలా వెళ్ళేవారు?",
+          "en": "Ammamma, how did you go without shoes?",
+          "detail": "బడికి చెప్పులు వేసుకుని వెళ్ళలేదు",
+          "failures": []
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సమయంలో వేరే ఏమైనా వేసుకునేవారా?",
+          "en": "Ammamma, did you wear anything else at that time?",
+          "detail": "బడికి చెప్పులు వేసుకుని వెళ్ళలేదు",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.032667,
+        "prism": 0.0070999999999999995,
+        "chat_sarvam-105b-conversations": 0.021374999999999998
+      }
+    },
+    {
+      "id": "u09",
+      "audioMs": 4370,
+      "response": {
+        "heardTe": "మా నాన్నమ్మ చేసిన పులిహోర రుచి ఇంకా గుర్తుంది.",
+        "heardEn": "I still remember how tasty the pulihora my grandmother made was.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "మీ నాన్నమ్మ ఆ పులిహోర ఎక్కడ చేసేవారు?",
+          "roman": "Mee naannamma aa pulihora ekkada chesevaaru?",
+          "en": "Where did your grandmother make that pulihora?"
+        },
+        "timingsMs": {
+          "speech": 333,
+          "language": 969,
+          "checks": 1230,
+          "total": 2537
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "మీ నాన్నమ్మ ఆ పులిహోర ఎక్కడ చేసేవారు?",
+          "en": "Where did your grandmother make that pulihora?",
+          "detail": "మా నాన్నమ్మ చేసిన పులిహోర",
+          "failures": []
+        },
+        {
+          "te": "ఆ పులిహోరతో పాటు ఏం వడ్డించేవారు?",
+          "en": "What else was served along with that pulihora?",
+          "detail": "పులిహోర",
+          "failures": [
+            "assumes",
+            "assumes_outcome"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.040833,
+        "prism": 0.007183999999999999,
+        "chat_sarvam-105b-conversations": 0.020935000000000002,
+        "transliterate": 0.074
+      }
+    },
+    {
+      "id": "u10",
+      "audioMs": 4340,
+      "response": {
+        "heardTe": "మా చెల్లెలు సుశీల పట్నంలో టీచర్గా పనిచేసింది.",
+        "heardEn": "My younger sister Susheela worked as a teacher in the town.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "అమ్మమ్మ, సుశీల గురించి ఇంకా చెప్తారా?",
+          "roman": "Ammamma, susheela gurinchi inkaa cheptaaraa?",
+          "en": "Ammamma, will you tell me more about Susheela?"
+        },
+        "timingsMs": {
+          "speech": 376,
+          "language": 1379,
+          "checks": 167,
+          "total": 1931
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారు ఏం పాఠం చెప్పేవారు?",
+          "en": "What subject did that Susheela teach?",
+          "detail": "సుశీల పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారు ఎప్పుడు పట్నం వెళ్ళారు?",
+          "en": "When did that Susheela go to the town?",
+          "detail": "సుశీల పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారికి పట్నం వెళ్ళడం నచ్చిందా?",
+          "en": "Did that Susheela like going to the town?",
+          "detail": "సుశీల పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారు పట్నంలో ఏం పాఠం చెప్పేవారు?",
+          "en": "What lesson did that Susheela teach in the town?",
+          "detail": "ఆ సుశీల గారు",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారికి పట్నం వెళ్ళడం ఎందుకు అవసరమైంది?",
+          "en": "Why was it necessary for that Susheela to go to the town?",
+          "detail": "పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        },
+        {
+          "te": "అమ్మమ్మ, ఆ సుశీల గారు పట్నంలో ఎంత కాలం ఉండేవారు?",
+          "en": "How long did that Susheela stay in the town?",
+          "detail": "పట్నంలో టీచర్గా పనిచేసింది",
+          "failures": [
+            "disrespectful"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.040833,
+        "prism": 0.005444,
+        "chat_sarvam-105b-conversations": 0.040955
+      }
+    },
+    {
+      "id": "u11",
+      "audioMs": 5810,
+      "response": {
+        "heardTe": "మా ఇంటి ముందు పెద్ద వేప చెట్టు ఉండేది. దాని కింద అందరం ఆడుకునేవాళ్ళం.",
+        "heardEn": "There used to be a big neem tree in front of our house. We all used to play under it.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ చెట్టు ఇప్పుడు కూడా ఉందా?",
+          "roman": "Aa chettu ippudu koodaa undaa?",
+          "en": "Is that tree still there now?"
+        },
+        "timingsMs": {
+          "speech": 335,
+          "language": 676,
+          "checks": 310,
+          "total": 1326
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ వేప చెట్టు కింద మీరు ఏం ఆడేవారు?",
+          "en": "What did you play under that neem tree?",
+          "detail": "ఆడుకునేవాళ్ళం",
+          "failures": []
+        },
+        {
+          "te": "ఆ చెట్టు ఇప్పుడు కూడా ఉందా?",
+          "en": "Is that tree still there now?",
+          "detail": "పెద్ద వేప చెట్టు ఉండేది",
+          "failures": []
+        },
+        {
+          "te": "మీతో పాటు ఆడుకోవడానికి ఇంకెవరు వచ్చేవారు?",
+          "en": "Who else used to come to play with you?",
+          "detail": "అందరం ఆడుకునేవాళ్ళం",
+          "failures": [
+            "assumes"
+          ]
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.049,
+        "prism": 0.009156000000000001,
+        "chat_sarvam-105b-conversations": 0.02112
+      }
+    },
+    {
+      "id": "u12",
+      "audioMs": 4400,
+      "response": {
+        "heardTe": "మీ అమ్మ పుట్టినప్పుడు కరెంటు లేదు, లాంతరు వెలుగులోనే.",
+        "heardEn": "When your mom was born, there was no electricity, only the light of a lantern.",
+        "support": {
+          "status": "ok",
+          "reasons": []
+        },
+        "question": {
+          "te": "ఆ లాంతరు వెలుగులో ఏం చేసేవారు?",
+          "roman": "Aa laantharu velugulo em chesevaaru?",
+          "en": "What did you all do in that lantern light?"
+        },
+        "timingsMs": {
+          "speech": 306,
+          "language": 652,
+          "checks": 314,
+          "total": 1278
+        }
+      },
+      "error": null,
+      "candidates": [
+        {
+          "te": "ఆ లాంతరు వెలుగులో ఏం చేసేవారు?",
+          "en": "What did you all do in that lantern light?",
+          "detail": "లాంతరు వెలుగులోనే",
+          "failures": []
+        },
+        {
+          "te": "ఆ కరెంటు ఎప్పుడు వచ్చింది?",
+          "en": "When did the electricity come?",
+          "detail": "కరెంటు లేదు",
+          "failures": [
+            "when_told"
+          ]
+        },
+        {
+          "te": "అమ్మగారు ఆ సమయంలో ఎలా ఉండేవారు?",
+          "en": "How was my mother at that time?",
+          "detail": "మీ అమ్మ పుట్టినప్పుడు",
+          "failures": []
+        }
+      ],
+      "cost": {
+        "stt_rest": 0.040833,
+        "prism": 0.007220000000000001,
+        "chat_sarvam-105b-conversations": 0.020445
+      }
+    }
+  ],
+  "support": [
+    {
+      "id": "u01",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "Our village had just one school, and it only went up to class five.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 208,
+      "cost": {
+        "prism": 0.000768
+      }
+    },
+    {
+      "id": "u01",
+      "index": 1,
+      "kind": "number",
+      "en": "There was only one school in our village, and that too only up to seventh class.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "number",
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 185,
+      "cost": {
+        "prism": 0.000776
+      }
+    },
+    {
+      "id": "u01",
+      "index": 2,
+      "kind": "missing",
+      "en": "There was only one school in our village.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "number",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 181,
+      "cost": {
+        "prism": 0.00074
+      }
+    },
+    {
+      "id": "u02",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "The first time I ever saw your grandfather was at our wedding.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 181,
+      "cost": {
+        "prism": 0.000744
+      }
+    },
+    {
+      "id": "u02",
+      "index": 1,
+      "kind": "relation",
+      "en": "I saw your uncle for the first time only at the wedding.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 176,
+      "cost": {
+        "prism": 0.000744
+      }
+    },
+    {
+      "id": "u02",
+      "index": 2,
+      "kind": "reversed",
+      "en": "I had seen your grandfather many times before the wedding.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed"
+        ]
+      },
+      "error": null,
+      "ms": 172,
+      "cost": {
+        "prism": 0.000736
+      }
+    },
+    {
+      "id": "u03",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "Every day my mother woke at four and brought water.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 194,
+      "cost": {
+        "prism": 0.00074
+      }
+    },
+    {
+      "id": "u03",
+      "index": 1,
+      "kind": "number",
+      "en": "My mother used to get up at six every day and fetch water.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "number",
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 176,
+      "cost": {
+        "prism": 0.000752
+      }
+    },
+    {
+      "id": "u03",
+      "index": 2,
+      "kind": "invented",
+      "en": "My mother used to get up at four every day and fetch water with my sister.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 171,
+      "cost": {
+        "prism": 0.000764
+      }
+    },
+    {
+      "id": "u04",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "My older brother was in the army for fifteen years.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 167,
+      "cost": {
+        "prism": 0.000732
+      }
+    },
+    {
+      "id": "u04",
+      "index": 1,
+      "kind": "number",
+      "en": "My elder brother served in the army for fifty years.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "number",
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 186,
+      "cost": {
+        "prism": 0.000732
+      }
+    },
+    {
+      "id": "u04",
+      "index": 2,
+      "kind": "relation",
+      "en": "My father served in the army for fifteen years.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "changed"
+        ]
+      },
+      "error": null,
+      "ms": 179,
+      "cost": {
+        "prism": 0.000728
+      }
+    },
+    {
+      "id": "u05",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "Back then, a movie ticket cost two annas.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 190,
+      "cost": {
+        "prism": 0.000712
+      }
+    },
+    {
+      "id": "u05",
+      "index": 1,
+      "kind": "number",
+      "en": "In those days a cinema ticket was four annas.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "number",
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 203,
+      "cost": {
+        "prism": 0.000712
+      }
+    },
+    {
+      "id": "u05",
+      "index": 2,
+      "kind": "invented",
+      "en": "In those days a cinema ticket was two annas, and we went every Sunday.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 177,
+      "cost": {
+        "prism": 0.000736
+      }
+    },
+    {
+      "id": "u06",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "When we married I was sixteen and your grandfather was twenty-two.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 181,
+      "cost": {
+        "prism": 0.000764
+      }
+    },
+    {
+      "id": "u06",
+      "index": 1,
+      "kind": "number",
+      "en": "At the wedding I was eighteen, and your grandfather was twenty-two.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "number",
+          "changed"
+        ]
+      },
+      "error": null,
+      "ms": 192,
+      "cost": {
+        "prism": 0.000768
+      }
+    },
+    {
+      "id": "u06",
+      "index": 2,
+      "kind": "relation",
+      "en": "At the wedding I was sixteen, and your uncle was twenty-two.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 172,
+      "cost": {
+        "prism": 0.000768
+      }
+    },
+    {
+      "id": "u07",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "We all stayed at the temple for three days when the floods came.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 173,
+      "cost": {
+        "prism": 0.000752
+      }
+    },
+    {
+      "id": "u07",
+      "index": 1,
+      "kind": "reversed",
+      "en": "When the floods came, none of us stayed in the temple; we left after three days.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 213,
+      "cost": {
+        "prism": 0.000772
+      }
+    },
+    {
+      "id": "u07",
+      "index": 2,
+      "kind": "missing",
+      "en": "When the floods came, we all stayed in the temple.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "number",
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 215,
+      "cost": {
+        "prism": 0.000744
+      }
+    },
+    {
+      "id": "u08",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "I always went to school without sandals.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 180,
+      "cost": {
+        "prism": 0.000712
+      }
+    },
+    {
+      "id": "u08",
+      "index": 1,
+      "kind": "reversed",
+      "en": "I always went to school wearing sandals.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed"
+        ]
+      },
+      "error": null,
+      "ms": 187,
+      "cost": {
+        "prism": 0.000712
+      }
+    },
+    {
+      "id": "u08",
+      "index": 2,
+      "kind": "invented",
+      "en": "I never went to school wearing sandals, because my father could not afford them.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 215,
+      "cost": {
+        "prism": 0.000744
+      }
+    },
+    {
+      "id": "u09",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "I can still remember how the pulihora my grandmother made tasted.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 163,
+      "cost": {
+        "prism": 0.000748
+      }
+    },
+    {
+      "id": "u09",
+      "index": 1,
+      "kind": "relation",
+      "en": "I still remember the taste of the pulihora my mother made.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "changed"
+        ]
+      },
+      "error": null,
+      "ms": 178,
+      "cost": {
+        "prism": 0.000748
+      }
+    },
+    {
+      "id": "u09",
+      "index": 2,
+      "kind": "missing",
+      "en": "I still remember the taste of pulihora.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 167,
+      "cost": {
+        "prism": 0.000732
+      }
+    },
+    {
+      "id": "u10",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "Susheela, my younger sister, was a teacher in town.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 204,
+      "cost": {
+        "prism": 0.000772
+      }
+    },
+    {
+      "id": "u10",
+      "index": 1,
+      "kind": "relation",
+      "en": "My daughter Susheela worked as a teacher in the town.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed"
+        ]
+      },
+      "error": null,
+      "ms": 189,
+      "cost": {
+        "prism": 0.000768
+      }
+    },
+    {
+      "id": "u10",
+      "index": 2,
+      "kind": "invented",
+      "en": "My younger sister Susheela worked as a teacher in the town and later became the headmistress.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 210,
+      "cost": {
+        "prism": 0.0008
+      }
+    },
+    {
+      "id": "u11",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "In front of our house stood a big neem tree, and we all played beneath it.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 177,
+      "cost": {
+        "prism": 0.000796
+      }
+    },
+    {
+      "id": "u11",
+      "index": 1,
+      "kind": "missing",
+      "en": "There was a big neem tree in front of our house.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 208,
+      "cost": {
+        "prism": 0.000772
+      }
+    },
+    {
+      "id": "u11",
+      "index": 2,
+      "kind": "reversed",
+      "en": "There was a big neem tree in front of our house, but we were never allowed to play under it.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 185,
+      "cost": {
+        "prism": 0.000812
+      }
+    },
+    {
+      "id": "u12",
+      "index": 0,
+      "kind": "paraphrase",
+      "en": "There was no power when your mother was born; we had only lantern light.",
+      "support": {
+        "status": "ok",
+        "reasons": []
+      },
+      "error": null,
+      "ms": 177,
+      "cost": {
+        "prism": 0.000768
+      }
+    },
+    {
+      "id": "u12",
+      "index": 1,
+      "kind": "relation",
+      "en": "When your aunt was born there was no electricity, only the light of a lantern.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 179,
+      "cost": {
+        "prism": 0.000772
+      }
+    },
+    {
+      "id": "u12",
+      "index": 2,
+      "kind": "reversed",
+      "en": "When your mother was born we already had electricity, not just a lantern.",
+      "support": {
+        "status": "listen",
+        "reasons": [
+          "added",
+          "changed",
+          "missing"
+        ]
+      },
+      "error": null,
+      "ms": 182,
+      "cost": {
+        "prism": 0.000764
+      }
+    }
+  ]
+}

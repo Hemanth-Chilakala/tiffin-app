@@ -135,7 +135,12 @@ export const AskedAlready = z.array(z.string().max(300)).max(12).default([]);
  * The practice call: a made-up grandmother who hears you and answers. The server keeps nothing between turns, so each
  * line it wrote comes back with a `ticket` proving it, and only those lines can be voiced or followed up.
  */
-export const CallLine = z.object({ who: z.enum(["her", "you"]), te: z.string().max(400) });
+export const CallLine = z.object({
+  who: z.enum(["her", "you"]),
+  te: z.string().max(400),
+  /** On the first line only: a random number chosen when the call starts, so each call is another of her days. Optional for older clients. */
+  day: z.number().int().min(0).max(999).optional(),
+});
 export const Ticketed = z.object({ te: z.string().min(1).max(400), ticket: z.string().max(100) });
 
 /** POST /api/call/say  multipart: audio (at most 15 s) or say (Ticketed), history (CallLine[], at most 20), suggested?, last? */

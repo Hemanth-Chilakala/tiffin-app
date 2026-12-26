@@ -11,6 +11,7 @@ import { chatJson, decide, probability, readPage, SarvamError, type PageBlock, t
 import { ChatFormatError } from "./sarvam/chat";
 import { BusyError } from "./sarvam/client";
 import { missingNumbers, teluguNumbers } from "./text/numbers";
+import { hasStrayScript } from "./text/one-script";
 import { hasTelugu, letters, levenshtein, roughRoman, similar, words } from "./text/telugu";
 
 /**
@@ -385,7 +386,7 @@ async function askTidy(readings: string[][], trace?: LetterTrace): Promise<Tidy>
   const lines = await proofread(tidied, trace).catch(unlessBusy(tidied));
   if (trace) trace.tidied = lines;
   const title = value.title_en.replace(/\s+/g, " ").trim().slice(0, 80);
-  return { kind: value.kind, titleEn: title && !hasTelugu(title) ? title : null, lines };
+  return { kind: value.kind, titleEn: title && !hasStrayScript(title, "latin") ? title : null, lines };
 }
 
 const PROOF_SCHEMA = {
@@ -843,7 +844,7 @@ const LINES_PER_CHECK = 8;
 /** The same comparison as checkMeaning, for many lines at once: numbers and names by code, then Prism in batches. */
 async function checkLines(lines: AssembledLine[], en: string[], trace?: LetterTrace): Promise<boolean[]> {
   const bare = (e: string) => e.replace(DOUBT_MARK, "").replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").trim();
-  const why = lines.map((l, i) => (!bare(en[i]!) ? "empty" : hasTelugu(en[i]!) || echoesTelugu(l.te, bare(en[i]!)) ? "telugu" : codeReasons(l.te, bare(en[i]!)).join(",")));
+  const why = lines.map((l, i) => (!bare(en[i]!) ? "empty" : hasStrayScript(bare(en[i]!), "latin") || echoesTelugu(l.te, bare(en[i]!)) ? "telugu" : codeReasons(l.te, bare(en[i]!)).join(",")));
   const ok = why.map((w) => w === "");
   const batches: number[][] = [];
   ok.forEach((good, i) => {
