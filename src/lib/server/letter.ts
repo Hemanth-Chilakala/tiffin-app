@@ -914,9 +914,9 @@ export function familyWords(title: string, lines: { te: string }[]): string {
 
 // ---------------------------------------------------------------- the question
 
-/** Measures, sizes and small words. Asking an elder whether they wrote "grams" or "big" starts no conversation. */
+/** Measures, sizes, colours and small words. Asking an elder whether they wrote "grams" or "green" starts no conversation. */
 const PLAIN_WORD =
-  /^(a |an |the )?(fruits?|vegetables?|water|powder|leaves|grams?|kilos?|kg|litres?|liters?|glass(es)?|cups?|spoons?|teaspoons?|tablespoons?|big|small|little|large|good|well|one|two|three|enough|sufficient|as needed|some|more|all|and|or|this|that|it|in|of|for|to|with|then|after|before|now|here|there|is|are|was|if|because|since|so|also|only)$/i;
+  /^(a |an |the )?(fruits?|vegetables?|water|powder|leaves|grams?|kilos?|kg|litres?|liters?|glass(es)?|cups?|spoons?|teaspoons?|tablespoons?|big|small|little|large|good|well|raw|green|red|white|black|yellow|fresh|dry|dried|hot|warm|cold|thick|thin|fine|soft|one|two|three|enough|sufficient|as needed|some|more|all|and|or|this|that|it|in|of|for|to|with|then|after|before|now|here|there|is|are|was|if|because|since|so|also|only)$/i;
 
 /**
  * Something to ask the writer. Written by code, not by a model: models asked whether ginger goes in ginger tea.
