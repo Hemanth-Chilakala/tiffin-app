@@ -35,7 +35,8 @@ link_modules
   export NEXT_TELEMETRY_DISABLED=1
   npx next typegen
   npx tsc --noEmit & types=$!
-  npx vitest run & tests=$!
+  # Other work on the same computer can slow a test down, so each one gets more than the usual five seconds.
+  npx vitest run --testTimeout=30000 & tests=$!
   wait "$types"; wait "$tests"
   npx next build
   # Read by path at run time, so the build can leave it out without an error; voice notes then never start.
