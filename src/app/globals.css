@@ -27,6 +27,79 @@
   src: url("/fonts/anek-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-017F, U+20B9;
 }
+/* The same family drawn for the other scripts relatives read (see public/fonts/OFL-AnekTelugu.txt). Only fetched when a page uses them. */
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-devanagari.woff2") format("woff2");
+  unicode-range: U+0900-0950, U+0953-0963, U+0966-097F;
+}
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-tamil.woff2") format("woff2");
+  unicode-range: U+0B82-0BFA;
+}
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-kannada.woff2") format("woff2");
+  unicode-range: U+0B83, U+0C80-0CF3, U+1CD0, U+1CD2-1CD3, U+1CDA, U+1CF2, U+1CF4;
+}
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-malayalam.woff2") format("woff2");
+  unicode-range: U+0307, U+0323, U+0B83, U+0D00-0D7F, U+1CDA, U+1CF2;
+}
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-bangla.woff2") format("woff2");
+  unicode-range: U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+A8F1, U+11DF0-11DF1;
+}
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-gujarati.woff2") format("woff2");
+  unicode-range: U+0A80-0AFF;
+}
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-gurmukhi.woff2") format("woff2");
+  unicode-range: U+0A01-0A76;
+}
+@font-face {
+  font-family: "Anek Telugu";
+  font-style: normal;
+  font-weight: 600 800;
+  font-stretch: 100% 108%;
+  font-display: swap;
+  src: url("/fonts/anek-odia.woff2") format("woff2");
+  unicode-range: U+0B01-0B77, U+1CDA, U+1CF2;
+}
 
 :root {
   --mari: #ffb21c;

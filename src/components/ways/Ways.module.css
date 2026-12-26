@@ -1,0 +1,35 @@
+/* A tall tiffin: five low tiers, each wide enough for a name and one line. */
+.ways {
+  --carrier: min(44vw, 74vh);
+  margin-top: 40px;
+}
+
+.ways button {
+  width: 84cqw;
+  min-height: 0;
+  padding: 4.2cqw 3cqw 2cqw;
+}
+
+.ways button span {
+  font-size: max(0.9375rem, 3cqw);
+}
+
+.ways button b {
+  display: block;
+  font-weight: 800;
+  font-size: max(1.25rem, 5cqw);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+.ways > div:first-of-type {
+  padding-top: 9cqw;
+  width: 74cqw;
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .ways {
+    --carrier: min(94vw, 560px);
+    margin-top: 0;
+  }
+}

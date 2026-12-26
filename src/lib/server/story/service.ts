@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { z } from "zod";
 import type { CreateStoryResponse, Story } from "../../contracts";
 import { AppError } from "../errors";
-import { checkAudio } from "../http";
+import { checkAudio, readBody } from "../http";
 import { enqueueStory } from "./queue";
 import { isStoryId, toPublic, type StoryRecord } from "./record";
 import { getStore, type Blob } from "./store";
@@ -97,13 +97,16 @@ export async function getAudio(id: string, token: string | null): Promise<Blob> 
   return file;
 }
 
-/** Processing starts only here. Approving twice is harmless. */
-export async function approve(id: string, token: string | null): Promise<void> {
+/**
+ * Processing starts only here. Approving twice is harmless, and only the approval that starts processing decides
+ * whether relatives may be given a link: `family` must be exactly true, anything else keeps the story for the owner.
+ */
+export async function approve(id: string, token: string | null, family = false): Promise<void> {
   await authorise(id, token, ["owner", "record"]);
   let changed = false;
   const updated = await getStore().update(id, (r) => {
     changed = r.status === "awaiting_approval";
-    return changed ? { ...r, status: "queued" } : r;
+    return changed ? { ...r, status: "queued", family: family === true ? "off" : "not_allowed", familyHash: null } : r;
   });
   if (!updated) throw new AppError("not_found", "This story no longer exists.");
   if (updated.status === "awaiting_audio") throw new AppError("conflict", "There is no recording to approve yet.");
@@ -114,6 +117,18 @@ export async function approve(id: string, token: string | null): Promise<void> {
     // Nothing will pick it up, so the send button must work again.
     await getStore().update(id, (r) => (r.status === "queued" ? { ...r, status: "awaiting_approval" } : r));
     throw error;
+  }
+}
+
+/** The body of an approval. Only an explicit `"family": true` lets relatives in; no body, any other value or a body that is not JSON mean no. */
+export async function familyChoice(request: Request): Promise<boolean> {
+  const bytes = await readBody(request, 1024);
+  if (bytes.byteLength === 0) return false;
+  try {
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof body === "object" && body !== null && (body as { family?: unknown }).family === true;
+  } catch {
+    return false;
   }
 }
 

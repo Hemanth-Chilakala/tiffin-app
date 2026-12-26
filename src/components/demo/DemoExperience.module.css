@@ -16,10 +16,12 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   z-index: 3;
+  /* Room for the rim of a button, which is wider than the button. */
+  margin-left: -10px;
   /* Only reached at very large text sizes: then the words scroll rather than being cut. */
   overflow-y: auto;
   scrollbar-width: none;
-  padding: 70px 0 24px;
+  padding: 70px 0 24px 10px;
 }
 
 .st {
@@ -101,12 +103,15 @@
     bottom: auto;
     max-height: calc(100% - var(--bar) - var(--safe-b));
     align-items: start;
-    padding: 64px 0 16px;
+    padding: 64px 0 16px 10px;
   }
   .her {
     width: 100vw;
     right: 0;
     height: min(50vh, 118vw);
+  }
+  [data-s="open"] .her {
+    transform: translateY(14%);
   }
   [data-s="pick"] .her,
   [data-s="say"] .her {

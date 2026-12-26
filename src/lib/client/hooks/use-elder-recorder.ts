@@ -82,13 +82,13 @@ export function useElderRecorder(storyId: string) {
   };
 
   /** Uploads, then approves: processing starts only once she has sent it. */
-  const send = async () => {
+  const send = async (family: boolean) => {
     if (!clip || !token) return;
     pausePlayback();
     dispatch({ type: "send" });
     try {
       await putAudio(storyId, token, clip.blob);
-      await approve(storyId, token);
+      await approve(storyId, token, family);
       dispatch({ type: "sent" });
     } catch (error) {
       const used = error instanceof ApiError && (error.code === "unauthorised" || error.code === "conflict" || error.code === "not_found");

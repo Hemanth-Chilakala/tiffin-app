@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Question, Story } from "@/lib/contracts";
-import { useFrame } from "@/lib/client/frame-loop";
+import { storyAudioPath } from "@/lib/client/api";
 import { useCallLinks, useStory, useStoryPlayback, WORKING_STATUSES } from "@/lib/client/hooks/use-story";
-import { usePractice } from "@/lib/client/hooks/use-practice";
-import { captionSize, sayLineSize } from "@/lib/client/text-fit";
+import { captionSize } from "@/lib/client/text-fit";
 import { Carrier } from "../art/Carrier";
 import { Figure } from "../art/Figure";
-import { LidButton, type LidHandle } from "../art/LidButton";
-import { Scene, type Theme } from "../Scene";
+import { saveElder } from "@/lib/client/saved-elder";
+import { Band } from "../Band";
+import { SayBand } from "../SayBand";
+import { Scene } from "../Scene";
+import { CopyLink } from "./CopyLink";
+import band from "../Band.module.css";
 import styles from "./StoryView.module.css";
 
 const STEPS: { status: Story["status"]; text: string }[] = [
@@ -52,11 +55,12 @@ export function StoryView({ storyId }: { storyId: string }) {
     );
 
   const { story, token } = s;
+  const share = <FamilyBand name={story.elder.roman} family={story.family ?? "not_allowed"} url={s.familyUrl} busy={s.busy} onShare={() => void s.shareWithFamily()} onStop={() => void s.stopSharing()} />;
   const remove = <DeleteStory name={story.elder.roman} busy={s.busy} error={s.error} onConfirm={s.remove} />;
-  if (story.status === "ready") return <Ready story={story} token={token} error={s.error} remove={remove} />;
+  if (story.status === "ready") return <Ready story={story} token={token} error={s.error} share={share} remove={remove} />;
   return (
     <Scene theme="pea" figure={<Figure elder={story.elder} />}>
-      <Waiting story={story} busy={s.busy} onUpload={(f) => void s.upload(f)} onSend={() => void s.sendForProcessing()} />
+      <Waiting story={story} busy={s.busy} onUpload={(f) => void s.upload(f)} onSend={(family) => void s.sendForProcessing(family)} />
       {s.error ? (
         <p className="mid" role="alert">
           {s.error}
@@ -67,8 +71,9 @@ export function StoryView({ storyId }: { storyId: string }) {
   );
 }
 
-function Waiting({ story, busy, onUpload, onSend }: { story: Story; busy: boolean; onUpload: (f: File) => void; onSend: () => void }) {
+function Waiting({ story, busy, onUpload, onSend }: { story: Story; busy: boolean; onUpload: (f: File) => void; onSend: (family: boolean) => void }) {
   const name = story.elder.roman;
+  const [family, setFamily] = useState(false);
 
   if (story.status === "failed")
     return (
@@ -112,28 +117,19 @@ function Waiting({ story, busy, onUpload, onSend }: { story: Story; busy: boolea
     <>
       <h1 className="big">Has {name} said yes?</h1>
       <p className="mid">The recording is added but not sent for processing yet. Only send it if {name} has agreed.</p>
-      <button type="button" className="tier go" onClick={onSend} disabled={busy}>
+      <label className={styles.check}>
+        <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} />
+        <span>{name} also said the rest of the family may hear it.</span>
+      </label>
+      <button type="button" className="tier go" onClick={() => onSend(family)} disabled={busy}>
         <b>Send it for processing</b>
       </button>
     </>
   );
 }
 
-function Band({ theme, id, title, split = false, children }: { theme: Theme; id: string; title: string; split?: boolean; children: ReactNode }) {
-  return (
-    <section className={styles.band} data-theme={theme} aria-labelledby={id}>
-      <div className={split ? `${styles.inner} ${styles.split}` : styles.inner}>
-        <h2 id={id} className={styles.title}>
-          {title}
-        </h2>
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function Ready({ story, token, error, remove }: { story: Story; token: string; error: string | null; remove: ReactNode }) {
-  const p = useStoryPlayback(story, token);
+function Ready({ story, token, error, share, remove }: { story: Story; token: string; error: string | null; share: ReactNode; remove: ReactNode }) {
+  const p = useStoryPlayback({ id: story.id, segments: story.segments, durationMs: story.durationMs, audioPath: storyAudioPath(story.id) }, token);
   const [chosen, setChosen] = useState<Question | null>(null);
   const sayRef = useRef<HTMLDivElement | null>(null);
   const name = story.elder.roman;
@@ -174,16 +170,16 @@ function Ready({ story, token, error, remove }: { story: Story; token: string; e
       </Scene>
 
       <Band theme="milk" id="lines-title" title="The story, line by line" split>
-        <p className={styles.lead}>Tap a line to hear that moment in their own voice.</p>
-        <ol className={styles.lines}>
+        <p className={band.lead}>Tap a line to hear that moment in their own voice.</p>
+        <ol className={band.lines}>
           {story.segments.map((s, i) => (
             <li key={s.id}>
-              <button type="button" className={styles.line} aria-current={i === p.line ? "true" : undefined} onClick={() => p.seek(s)}>
-                <span className={styles.en}>{s.en}</span>
-                <span className={styles.teLine}>
+              <button type="button" className={band.line} aria-current={i === p.line ? "true" : undefined} onClick={() => p.seek(s)}>
+                <span className={band.en}>{s.en}</span>
+                <span className={band.teLine}>
                   {s.roman || s.te}
                 </span>
-                {s.support.status === "listen" ? <span className={styles.flag}>This translation may be wrong. Listen to this line.</span> : null}
+                {s.support.status === "listen" ? <span className={band.flag}>This translation may be wrong. Listen to this line.</span> : null}
               </button>
             </li>
           ))}
@@ -209,67 +205,52 @@ function Ready({ story, token, error, remove }: { story: Story; token: string; e
             ))}
           </div>
         ) : (
-          <p className={styles.lead}>No question passed the checks for this story, so Tiffin is not suggesting one.</p>
+          <p className={band.lead}>No question passed the checks for this story, so Tiffin is not suggesting one.</p>
         )}
+        <Link className="txt" href="/say" onClick={() => saveElder(story.elder)}>
+          Or say something of your own
+        </Link>
       </Band>
 
-      <div ref={sayRef}>{chosen ? <SayIt key={chosen.id} q={chosen} live={p.live} slowBlocked={p.slowBlocked} onSlow={() => void p.playSlow(chosen)} /> : null}</div>
+      <div ref={sayRef}>{chosen ? <SayBand key={chosen.id} phrase={chosen} live={p.live} slow={chosen.slowAudioUrl ? { play: () => void p.playSlow(chosen), blocked: p.slowBlocked, busy: false } : null} /> : null}</div>
+
+      {share}
 
       <CallBand storyId={story.id} name={name} remove={remove} />
     </>
   );
 }
 
-function SayIt({ q, live, slowBlocked, onSlow }: { q: Question; live: boolean; slowBlocked: boolean; onSlow: () => void }) {
-  const pr = usePractice({ target: { te: q.te, roman: q.roman, en: q.en } });
-  const lid = useRef<LidHandle | null>(null);
-  useFrame(() => lid.current?.level(pr.level()), pr.recording);
-  useEffect(() => {
-    if (!pr.recording) lid.current?.level(0);
-  }, [pr.recording]);
-  const st = pr.state;
-  const result =
-    st.phase === "result"
-      ? st.verdict === "match"
-        ? "The words we heard match your question."
-        : st.verdict === "try_again"
-          ? "Not quite the same words. Try again, a little slower."
-          : "We could not hear that. Hold the lid and try again."
-      : st.phase === "problem"
-        ? st.problem === "denied"
-          ? "The microphone is blocked for this page."
-          : st.message || "That did not work."
-        : st.phase === "checking"
-          ? "Listening to what you said."
-          : "Your recording is sent to Sarvam, a speech company, to be checked. Sarvam may keep it for some time.";
+/** Only the person who told the story can open it to the family. The link is shown once, because Tiffin cannot read it back. */
+function FamilyBand({ name, family, url, busy, onShare, onStop }: { name: string; family: NonNullable<Story["family"]>; url: string | null; busy: boolean; onShare: () => void; onStop: () => void }) {
+  if (family === "not_allowed") return null;
+  const on = family === "on";
   return (
-    <section className={styles.band} data-theme="aub" aria-labelledby="say-title">
-      <div className={`${styles.inner} ${styles.sayGrid}`}>
-        <div>
-          <h2 id="say-title" className="big" data-size={sayLineSize(q.roman)}>
-            {q.roman}
-          </h2>
-          <p className="mid te" lang="te">
-            {q.te}
-          </p>
-          {q.slowAudioUrl ? (
-            <button type="button" className="txt" onClick={onSlow}>
-              {slowBlocked ? "Tap again to hear it" : "Hear it slowly"}
-            </button>
-          ) : null}
-          <p id="practice-result" className={styles.lead} role="status">
-            {live ? result : "Saying it aloud is resting right now. You can still ask it on the call."}
-          </p>
+    <Band theme="brick" id="family-title" title="Let the family hear it too.">
+      <p className={band.lead}>
+        {name} said yes to this. Cousins, uncles and in-laws can hear {name}&apos;s own voice and read along in Hindi, Tamil, Kannada and more, with a question to ask on a call of their own.
+      </p>
+      {on && url ? (
+        <div className={styles.callRow}>
+          <a className="tier go" href={`https://wa.me/?text=${encodeURIComponent(`${name} told a story. Hear it, and read it in your language: ${url}`)}`} target="_blank" rel="noopener noreferrer">
+            <b>Send on WhatsApp</b>
+          </a>
+          <CopyLink id="family-link" label="Copy the family link" url={url} />
         </div>
-        {live ? (
-          <Carrier
-            className={styles.sayCarrier}
-            top={<LidButton ref={lid} mode="hold" label={pr.recording ? "Let go when done" : "Hold and say it"} active={pr.recording} disabled={st.phase === "checking"} onPress={pr.press} onRelease={pr.release} describedBy="practice-result" />}
-            tiers={[{ key: "flowers", colour: "pea" }]}
-          />
-        ) : null}
-      </div>
-    </section>
+      ) : (
+        <button type="button" className="tier go" onClick={onShare} disabled={busy}>
+          <b>{on ? "Make a new family link" : "Make a family link"}</b>
+        </button>
+      )}
+      {on ? (
+        <>
+          <p className={band.lead}>Anyone with the link can listen, and nobody with it can change or delete anything.{url ? "" : " A new link replaces the one you sent before."}</p>
+          <button type="button" className={`txt ${styles.quiet}`} onClick={onStop} disabled={busy}>
+            Turn the family link off
+          </button>
+        </>
+      ) : null}
+    </Band>
   );
 }
 
@@ -309,14 +290,14 @@ function DeleteStory({ name, busy, error, onConfirm }: { name: string; busy: boo
         Delete this story
       </button>
       <dialog ref={dialog} className={styles.dialog} aria-labelledby="delete-confirm-title" data-theme="milk">
-        <h2 id="delete-confirm-title" className={styles.title}>
+        <h2 id="delete-confirm-title" className={band.title}>
           Delete {name}&apos;s story for good?
         </h2>
-        <p className={styles.lead}>
+        <p className={band.lead}>
           The recording and everything made from it will be removed from Tiffin. This cannot be undone. Copies anyone saved elsewhere are not affected.
         </p>
         {error ? (
-          <p className={styles.lead} role="alert">
+          <p className={band.lead} role="alert">
             {error}
           </p>
         ) : null}

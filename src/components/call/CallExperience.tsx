@@ -6,11 +6,13 @@ import { Her } from "@/components/art/Her";
 import { LidButton, type LidHandle } from "@/components/art/LidButton";
 import { Rays } from "@/components/art/Rays";
 import demo from "@/components/demo/DemoExperience.module.css";
+import { OwnWordsForm } from "@/components/say/OwnWordsForm";
 import bar from "@/components/VoiceBar.module.css";
 import { CALL_OPENING } from "@/content/call";
 import type { CallPhase } from "@/lib/client/call-machine";
 import { useFrame } from "@/lib/client/frame-loop";
 import { useCall } from "@/lib/client/hooks/use-call";
+import { useOwnWords } from "@/lib/client/hooks/use-own-words";
 import { useHerMotion, type Mood } from "@/lib/client/hooks/use-her-motion";
 import { captionSize, sayLineSize } from "@/lib/client/text-fit";
 import styles from "./CallExperience.module.css";
@@ -30,6 +32,14 @@ export function CallExperience() {
   const lid = useRef<LidHandle | null>(null);
   const [wide, setWide] = useState(true);
   const recording = state.phase === "recording";
+  /** Writing something of their own instead of the suggestion. */
+  const [composing, setComposing] = useState(false);
+  const own = useOwnWords(AMMAMMA, (phrase) => {
+    c.sayOwn(phrase);
+    own.setText("");
+    setComposing(false);
+  });
+  const speakingOwn = own.hold.phase === "recording";
 
   useEffect(() => {
     const m = window.matchMedia("(min-width: 761px)");
@@ -40,7 +50,10 @@ export function CallExperience() {
   }, []);
 
   useHerMotion(herRef, { mood: MOOD[screen], open: screen === "hear" || screen === "say", levelRef: c.levelRef, wide });
-  useFrame(() => lid.current?.level(c.level()), recording);
+  useFrame(() => lid.current?.level(speakingOwn ? own.hold.level() : c.level()), recording || speakingOwn);
+  useEffect(() => {
+    if (screen !== "say") setComposing(false);
+  }, [screen]);
 
   const first = useRef(true);
   useEffect(() => {
@@ -49,7 +62,7 @@ export function CallExperience() {
       return;
     }
     headingRef.current?.focus({ preventScroll: true });
-  }, [screen, state.turns]);
+  }, [screen, state.turns, composing]);
 
   const heading = (el: HTMLElement | null) => void (headingRef.current = el);
   const { line, suggestion } = state;
@@ -104,7 +117,39 @@ export function CallExperience() {
             </>
           ) : null}
 
-          {screen === "say" && suggestion ? (
+          {screen === "say" && composing ? (
+            <>
+              <h2 className="big" data-size="s" ref={heading} tabIndex={-1}>
+                What do you want to tell her?
+              </h2>
+              <OwnWordsForm own={own} ideas={wide} />
+              <div className={demo.row}>
+                <LidButton
+                  ref={lid}
+                  mode="hold"
+                  label={speakingOwn ? "Let go when done" : own.working ? "One moment" : "Hold and say it in English"}
+                  active={speakingOwn}
+                  disabled={own.working}
+                  onPress={own.hold.press}
+                  onRelease={own.hold.release}
+                />
+                <div>
+                  <button
+                    type="button"
+                    className="txt"
+                    onClick={() => {
+                      own.cancel();
+                      setComposing(false);
+                    }}
+                  >
+                    Back to the suggestion
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
+
+          {screen === "say" && !composing && suggestion ? (
             <>
               <p className={`sm ${styles.said}`}>
                 She said: {line.en ?? line.roman}
@@ -138,10 +183,21 @@ export function CallExperience() {
                   <button type="button" className="txt" onClick={c.sayForMe} disabled={state.phase !== "you"}>
                     Say it for me
                   </button>
+                  <button
+                    type="button"
+                    className="txt"
+                    onClick={() => {
+                      c.quiet();
+                      setComposing(true);
+                    }}
+                    disabled={state.phase !== "you"}
+                  >
+                    Say something else
+                  </button>
                 </div>
               </div>
               <p id="call-note" className={`sm ${demo.result}`} role="status">
-                {state.problem ?? (state.phase === "sending" ? "She is thinking about it." : "Or ask her anything else you like, in Telugu.")}
+                {state.problem ?? (state.phase === "sending" ? "She is thinking about it." : "Hold the lid and say it, or anything else you like, in Telugu.")}
               </p>
             </>
           ) : null}
@@ -169,15 +225,15 @@ export function CallExperience() {
                 <button type="button" className="txt" onClick={c.start}>
                   Call her again
                 </button>
-                <Link className="txt" href="/start">
-                  Ask for a voice note
+                <Link className="txt" href="/ways">
+                  See all five ways
                 </Link>
               </div>
             </>
           ) : null}
         </section>
       </main>
-      <Her ref={herRef} className={demo.her} label={AMMAMMA_TE} motif="bicycle" />
+      <Her ref={herRef} className={demo.her} label={AMMAMMA.te} motif="bicycle" />
       <div className="grain" aria-hidden="true" />
       <p className={`${bar.voice} ${screen === "say" ? bar.dark : ""}`} role="note">
         <span>
@@ -189,4 +245,4 @@ export function CallExperience() {
   );
 }
 
-const AMMAMMA_TE = "అమ్మమ్మ";
+const AMMAMMA = { te: "అమ్మమ్మ", roman: "Ammamma" };

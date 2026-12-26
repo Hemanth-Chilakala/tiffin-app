@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@/lib/client/frame-loop";
 import { useElderRecorder } from "@/lib/client/hooks/use-elder-recorder";
 import { Carrier } from "../art/Carrier";
@@ -11,14 +11,15 @@ import styles from "./ElderRecorder.module.css";
 /*
  * Every Telugu sentence on this page needs a check by a fluent speaker before real use.
  * One sentence, one huge lid button on a tiffin, and a three-line notice that keeps every fact she should know:
- * who gets it, that nothing goes before "send", that it can be removed from Tiffin,
+ * who gets it, that nothing goes before "send", that she decides if the rest of the family may hear it, that it can be removed from Tiffin,
  * that it is sent to Sarvam and may be kept there for a while, that her voice is never copied,
  * and that she can simply say no. After recording, the two tiers are the two choices: listen, or send.
+ * Sending asks one more thing, who may hear it, again with one tier for each answer.
  */
 const T = {
   ask: "మీకు గుర్తున్న ఒక కథ చెప్పండి. మూడు నిమిషాల వరకు చెప్పవచ్చు.",
   notice: [
-    "ఇది మీ మనవడికి లేదా మనవరాలికి మాత్రమే. మీరు “పంపండి” నొక్కాకే వెళ్తుంది. వాళ్ళు దీన్ని ఈ యాప్ నుంచి ఎప్పుడైనా తీసేయవచ్చు.",
+    "ఇది ఈ లింక్ పంపిన వాళ్ళకే వెళ్తుంది, అదీ మీరు “పంపండి” నొక్కాకే. కుటుంబంలో మిగతా వాళ్ళు వినవచ్చో లేదో మీరే చెప్పండి. వాళ్ళు దీన్ని ఈ యాప్ నుంచి ఎప్పుడైనా తీసేయవచ్చు.",
     "రాసి, ఇంగ్లీష్‌లోకి మార్చడానికి ఇది సర్వం (Sarvam) అనే కంపెనీకి వెళ్తుంది. వాళ్ళు కొంత కాలం దాన్ని ఉంచుకోవచ్చు. మీ గొంతును మేము కాపీ చేయము.",
     "ఇష్టం లేకపోతే, ఈ పేజీ మూసేయండి. ఫర్వాలేదు.",
   ],
@@ -33,6 +34,11 @@ const T = {
   pause: "ఆపండి",
   send: "పంపండి",
   again: "మళ్ళీ రికార్డ్ చేయండి",
+  back: "వెనక్కి",
+  who: "కుటుంబంలో మిగతా వాళ్ళు కూడా వినవచ్చా?",
+  whoMore: "మీరు సరే అంటే, వాళ్ళు కూడా మీ గొంతు విని, మీ కథను తమ భాషలో చదవవచ్చు.",
+  whoYes: "అవును, వినవచ్చు",
+  whoNo: "వద్దు, తనకి మాత్రమే",
   sending: "పంపుతున్నాం",
   sent: "మీ కథ పంపాం. చాలా ధన్యవాదాలు!",
   sentMore: "ఇప్పుడు ఈ పేజీ మూసేయవచ్చు.",
@@ -53,6 +59,8 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
   const r = useElderRecorder(storyId);
   const { phase, problem, capped } = r.state;
   const lid = useRef<LidHandle | null>(null);
+  /** She has pressed send, and is asked who may hear it. */
+  const [asking, setAsking] = useState(false);
   useFrame(() => lid.current?.level(r.level()), phase === "recording");
   useEffect(() => {
     if (phase !== "recording") lid.current?.level(0);
@@ -123,20 +131,38 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
         ) : r.clipUrl ? (
           <>
             <div>
-              <h1 className={styles.say}>{T.review}</h1>
-              <button type="button" className={`txt ${styles.again}`} onClick={() => void r.start()} disabled={phase === "sending"}>
-                {T.again}
+              <h1 className={styles.say}>{asking ? T.who : T.review}</h1>
+              {asking ? <p className={styles.text}>{T.whoMore}</p> : null}
+              <button
+                type="button"
+                className={`txt ${styles.again}`}
+                onClick={() => {
+                  setAsking(false);
+                  if (!asking) void r.start();
+                }}
+                disabled={phase === "sending"}
+              >
+                {asking ? T.back : T.again}
               </button>
-              {capped ? <p className={styles.problem}>{T.capped}</p> : null}
+              {capped && !asking ? <p className={styles.problem}>{T.capped}</p> : null}
               {alert}
             </div>
             <audio ref={r.audioRef} src={r.clipUrl} onEnded={r.onPlaybackEnded} preload="auto" />
             <Carrier
               className={styles.carrier}
-              tiers={[
-                { key: "listen", colour: "pea", te: r.playing ? T.pause : T.listen, onClick: r.togglePlay, disabled: phase === "sending" },
-                { key: "send", colour: "pink", te: phase === "sending" ? T.sending : T.send, onClick: () => void r.send(), disabled: phase === "sending" },
-              ]}
+              tiers={
+                phase === "sending"
+                  ? [painted[0], { key: "send", colour: "pink", te: T.sending }]
+                  : asking
+                    ? [
+                        { key: "yes", colour: "pea", te: T.whoYes, onClick: () => void r.send(true) },
+                        { key: "no", colour: "pink", te: T.whoNo, onClick: () => void r.send(false) },
+                      ]
+                    : [
+                        { key: "listen", colour: "pea", te: r.playing ? T.pause : T.listen, onClick: r.togglePlay },
+                        { key: "send", colour: "pink", te: T.send, onClick: () => setAsking(true) },
+                      ]
+              }
             />
           </>
         ) : null}
@@ -150,7 +176,7 @@ export function ElderRecorder({ storyId }: { storyId: string }) {
           <details lang="en">
             <summary>In English, for whoever is helping</summary>
             <p>
-              The notice says the story goes only to her grandchild and only after she presses send; it is sent to Sarvam, a speech company, to be processed and may be kept there for some time; her voice is never copied; it can be deleted from Tiffin; and she can say no by closing the page.
+              The notice says the story goes only to whoever sent her this link, and only after she presses send; she then decides whether the rest of the family may hear it and read it in their own languages; it is sent to Sarvam, a speech company, to be processed and may be kept there for some time; her voice is never copied; it can be deleted from Tiffin; and she can say no by closing the page.
             </p>
           </details>
         </section>

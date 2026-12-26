@@ -8,6 +8,8 @@ export const PRICE = {
   chatOutputPerMillion: 25,
   prismInputPerMillion: 4,
   transliteratePerThousandChars: 2,
+  translatePerThousandChars: 2,
+  documentPerPage: 0.5,
   ttsFlashPerThousandChars: 2,
 } as const;
 

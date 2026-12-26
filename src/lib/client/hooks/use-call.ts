@@ -2,20 +2,16 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { CALL_OPENING } from "../../../content/call";
-import type { CallLine, CallVoiceResponse, Ticketed } from "../../contracts";
+import type { CallLine, Ticketed } from "../../contracts";
 import { callNext, callSay, callVoice, describeFailure, getStatus } from "../api";
-import { callReducer, initialCall, MAX_TURNS, SAY_LIMIT_MS } from "../call-machine";
+import { callReducer, initialCall, MAX_TURNS, SAY_LIMIT_MS, type Suggestion } from "../call-machine";
 import { ClipRecorder, MicError, openMic, SILENCE_PEAK, stopStream } from "../capture";
 import { envelopeAt, loadEnvelope, type Envelope } from "../envelope";
 import { useFrame } from "../frame-loop";
 import { useAudio } from "../use-audio";
+import { voiceUrl } from "./use-slow-voice";
 
 const OK = { status: "ok" as const, reasons: [] };
-
-function blobUrl(v: CallVoiceResponse): string {
-  const bytes = Uint8Array.from(atob(v.audio), (c) => c.charCodeAt(0));
-  return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
-}
 
 /**
  * A live call with the made-up Ammamma, with no markup. She answers what you really said; while she talks,
@@ -133,7 +129,7 @@ export function useCall() {
         try {
           const v = await callVoice(reply, "her");
           if (session.current !== mine) return;
-          const url = blobUrl(v);
+          const url = voiceUrl(v);
           urls.current.push(url);
           speakHer(url, v.envelope);
         } catch {
@@ -210,7 +206,7 @@ export function useCall() {
     const mine = ++slowTurn.current;
     try {
       const v = await callVoice({ te: s.te, ticket: s.ticket }, "slow");
-      const url = blobUrl(v);
+      const url = voiceUrl(v);
       urls.current.push(url);
       slow.current = { te: s.te, url };
       // They are already speaking, or she is: playing now would cut her off.
@@ -238,6 +234,12 @@ export function useCall() {
     level: () => recorder.current?.level() ?? 0,
     sayForMe: () => state.suggestion && void turn({ say: { te: state.suggestion.te, ticket: state.suggestion.ticket } }),
     hearSlowly: () => void hearSlowly(),
+    /** Their own words, already in Telugu, take the place of the suggestion. */
+    sayOwn: (phrase: Suggestion) => dispatch({ type: "own", suggestion: phrase }),
+    quiet: () => {
+      slowTurn.current++;
+      audio.stop();
+    },
     hangUp: () => {
       session.current++;
       slowTurn.current++;

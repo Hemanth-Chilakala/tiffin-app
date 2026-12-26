@@ -7,6 +7,9 @@ export const recordLink = (origin: string, id: string, recordToken: string) =>
 export const storyLink = (origin: string, id: string, ownerToken: string) =>
   `${origin}/story/${encodeURIComponent(id)}#${ownerToken}`;
 
+export const familyLink = (origin: string, id: string, familyToken: string) =>
+  `${origin}/family/${encodeURIComponent(id)}#${familyToken}`;
+
 export function tokenFromHash(hash: string): string | null {
   const token = decodeURIComponent(hash.replace(/^#/, "")).trim();
   return token.length > 0 ? token : null;

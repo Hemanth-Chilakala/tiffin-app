@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import type { ListenResponse, Story } from "../../contracts";
+import type { ListenResponse } from "../../contracts";
 import { describeFailure, listen } from "../api";
 import {
   appliedSettings,
@@ -16,11 +16,10 @@ import {
 } from "../capture";
 import { holdReducer, initialHold, LISTEN_LIMIT_MS, LISTEN_WARN_MS, MIN_TURN_MS, type HoldOutcome } from "../hold-machine";
 import { useFrame } from "../frame-loop";
+import { saveElder as rememberElder, savedElder, type Elder } from "../saved-elder";
 import type { TurnLog } from "../test-log";
 
-type Elder = Story["elder"];
 
-const ELDER_KEY = "tiffin.elder";
 const MODE_KEY = "tiffin.listen.mode";
 const LOG_KEY = "tiffin.listen.log";
 const TOLD_KEY = "tiffin.listen.told";
@@ -71,8 +70,7 @@ export function useHoldToListen(options: Options = {}) {
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(ELDER_KEY) ?? "null") as Elder | null;
-      if (saved?.roman && saved.te) setElder(saved);
+      setElder(savedElder());
       const savedMode = localStorage.getItem(MODE_KEY);
       if (savedMode === "default" || savedMode === "off") setMode(savedMode);
       setTold(sessionStorage.getItem(TOLD_KEY) === "yes");
@@ -288,11 +286,7 @@ export function useHoldToListen(options: Options = {}) {
     }
     setElder(next);
     setEditingElder(false);
-    try {
-      localStorage.setItem(ELDER_KEY, JSON.stringify(next));
-    } catch {
-      // Not saved; it still applies to this visit.
-    }
+    rememberElder(next);
   };
 
   const mark = (n: number, key: "meaning" | "question", value: TurnLog["meaning"] | TurnLog["question"]) =>

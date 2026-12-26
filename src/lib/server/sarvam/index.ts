@@ -4,5 +4,7 @@ export { createBatchJob, uploadBatchAudio, startBatchJob, batchStatus, finishBat
 export { chatJson, type ChatMessage } from "./chat";
 export { decide, probability, type PrismAnswers, type PrismQuestion } from "./prism";
 export { romanise } from "./transliterate";
+export { translate, type TranslateInput } from "./translate";
 export { speak, SLOW_PACE } from "./tts";
 export { getLedger, setLedger, SarvamError, AmbiguousCallError } from "./client";
+export { readPage, type PageBlock, type PageText } from "./document";

@@ -5,12 +5,17 @@ import {
   CallVoiceResponse,
   CreateStoryResponse,
   ErrorResponse,
+  FamilyLinkResponse,
+  FamilyStory,
+  LetterResponse,
   ListenResponse,
   PracticeResponse,
+  SayResponse,
   StatusResponse,
   Story,
   type CallLine,
   type ErrorCode,
+  type FamilyLanguage,
   type Phrase,
   type Ticketed,
 } from "../contracts";
@@ -106,7 +111,7 @@ export async function callSay(input: {
   return json(await send("/api/call/say", { method: "POST", body: form }), CallSayResponse);
 }
 
-const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const post = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export async function callNext(line: Ticketed, recent: string[], asked: string[]): Promise<CallNextResponse> {
   return json(await send("/api/call/next", post({ line, recent: recent.slice(-4), asked: asked.slice(-12) })), CallNextResponse);
@@ -141,8 +146,39 @@ export async function putAudio(id: string, token: string, audio: Blob): Promise<
   });
 }
 
-export async function approve(id: string, token: string): Promise<void> {
-  await send(`/api/stories/${encodeURIComponent(id)}/approve`, { method: "POST", headers: auth(token) });
+/** `family`: whoever told the story said the rest of the family may hear it too. */
+export async function approve(id: string, token: string, family: boolean): Promise<void> {
+  const init = post({ family });
+  await send(`/api/stories/${encodeURIComponent(id)}/approve`, { ...init, headers: { ...init.headers, ...auth(token) } });
+}
+
+/** A new link for relatives. Any earlier one stops working. */
+export async function openFamily(id: string, token: string): Promise<string> {
+  return (await json(await send(`/api/stories/${encodeURIComponent(id)}/family`, { method: "POST", headers: auth(token) }), FamilyLinkResponse)).familyToken;
+}
+
+export async function closeFamily(id: string, token: string): Promise<void> {
+  await send(`/api/stories/${encodeURIComponent(id)}/family`, { method: "DELETE", headers: auth(token) });
+}
+
+export async function getFamilyStory(id: string, token: string, lang: FamilyLanguage): Promise<FamilyStory> {
+  return json(await send(`/api/family/${encodeURIComponent(id)}?lang=${lang}`, { headers: auth(token) }), FamilyStory);
+}
+
+/** The grandchild's own words, typed or spoken, in Telugu they can say. */
+export async function sayYourWay(input: { text: string } | { audio: Blob }, elder: Story["elder"]): Promise<SayResponse> {
+  const form = new FormData();
+  if ("text" in input) form.append("text", input.text);
+  else form.append("audio", input.audio, fileName(input.audio, "own"));
+  form.append("elder", JSON.stringify(elder));
+  return json(await send("/api/say", { method: "POST", body: form }), SayResponse);
+}
+
+export async function readLetter(image: Blob, elder: Story["elder"]): Promise<LetterResponse> {
+  const form = new FormData();
+  form.append("image", image, "page.jpg");
+  form.append("elder", JSON.stringify(elder));
+  return json(await send("/api/letter", { method: "POST", body: form }), LetterResponse);
 }
 
 /** Audio behind a token cannot go in an <audio src>, so it is fetched and played from a local object URL. */

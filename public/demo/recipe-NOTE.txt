@@ -1,0 +1,8 @@
+recipe.jpg: a made-up handwritten-looking recipe page for Tiffin's public sample.
+
+- Words: written for Tiffin (a made-up coconut laddu recipe, "అమ్మమ్మ కొబ్బరి లడ్డు"). No real person's handwriting or text.
+- Lettering: the Timmana typeface, (c) 2012 Andhrapradesh Society for Knowledge Networks, from Google Fonts,
+  used under the SIL Open Font License 1.1 (the same licence text is in public/fonts/OFL-AnekTelugu.txt). The font itself is not redistributed; only an image
+  rendered with it, which the OFL allows.
+- Paper, slant, ink wobble, blur and shading: drawn in a browser page (CSS and SVG noise) and photographed with
+  headless Chrome, then saved as JPEG (1200 x 1615 px) with Pillow. No photographs or textures from elsewhere.

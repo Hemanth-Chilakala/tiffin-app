@@ -64,6 +64,8 @@ export const Story = z.object({
   segments: z.array(Segment),
   questions: z.array(Question).max(2),
   createdAt: z.string(),
+  /** Whether relatives can be given a link of their own. Decided when the story is approved: by whoever told it on their own page, or by an owner who adds a voice note and confirms they said yes. */
+  family: z.enum(["not_allowed", "off", "on"]).optional(),
 });
 
 /** The public demo. `voice` drives the label that is always on screen. */
@@ -94,7 +96,11 @@ export const CreateStoryResponse = z.object({
  * DELETE /api/stories/:id             owner           -> 204, removes audio and everything derived from it
  * PUT    /api/stories/:id/audio       owner | record  -> 204, body is the recording, at most 3 minutes
  * GET    /api/stories/:id/audio       owner           -> the recording
- * POST   /api/stories/:id/approve     owner | record  -> 202, processing starts only here
+ * POST   /api/stories/:id/approve     owner | record  { family?: boolean } -> 202, processing starts only here
+ * POST   /api/stories/:id/family      owner           -> FamilyLinkResponse, a new link; any earlier one stops working
+ * DELETE /api/stories/:id/family      owner           -> 204, the link stops working
+ * GET    /api/family/:id?lang=        family          -> FamilyStory
+ * GET    /api/family/:id/audio        family          -> the recording
  * GET    /api/stories/:id/questions/:questionId/audio  owner -> slow reading of the question
  * POST   /api/worker/story            Cloud Tasks only
  */
@@ -151,6 +157,59 @@ export const CallVoiceResponse = z.object({
   envelope: z.object({ fps: z.number(), values: z.array(z.number()) }),
 });
 
+/**
+ * Say it your way: the grandchild's own words, in Telugu they can say.
+ * POST /api/say  multipart: text (at most 200 characters) or audio (at most 15 s), elder (JSON)
+ * The ticket lets /api/call/voice read the line slowly and /api/call/say use it in the practice call.
+ */
+export const SayRequestText = z.string().trim().min(1).max(200);
+export const SayResponse = z.object({
+  /** What they typed, or what was heard, in English. Empty when nothing could be made out. */
+  heardEn: z.string(),
+  /** Null when no Telugu passed the checks, or the words would hurt. `reason` then says which. */
+  phrase: Phrase.extend({
+    ticket: z.string(),
+    /** What the Telugu says, put back into English without seeing the original, so the speaker can judge it. */
+    backEn: z.string(),
+  }).nullable(),
+  reason: z.enum(["not_heard", "not_sure", "unkind"]).nullable(),
+});
+
+/** Languages a story can be read in by relatives. */
+export const FamilyLanguage = z.enum(["en-IN", "hi-IN", "ta-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"]);
+export const FamilyLinkResponse = z.object({ familyToken: z.string() });
+export const FamilyStory = z.object({
+  id: z.string(),
+  elder: Story.shape.elder,
+  lang: FamilyLanguage,
+  title: z.string().nullable(),
+  audioUrl: z.string(),
+  durationMs: z.number().int().positive(),
+  /** `text` is in the reader's language. `listen` lines may be wrong, so the page sends the reader to the voice. */
+  lines: z.array(z.object({ id: z.string(), startMs: z.number(), endMs: z.number(), text: z.string(), support: z.enum(["ok", "listen"]) })),
+  /** Telugu questions to ask on a call. `say` is the Telugu in letters this reader knows, `text` its meaning in their language. */
+  questions: z.array(z.object({ id: z.string(), say: z.string(), text: z.string() })).max(2),
+});
+
+/**
+ * A photo of a handwritten letter or recipe. Nothing is kept by Tiffin.
+ * POST /api/letter  multipart: image (JPEG or PNG, at most 6 MB), elder (JSON)
+ */
+export const LetterLine = z.object({
+  te: z.string(),
+  roman: z.string(),
+  en: z.string(),
+  /** Words that were hard to read, in English letters exactly as they appear in `roman`. Empty when the line was clear. */
+  unsure: z.array(z.string()),
+});
+export const LetterResponse = z.object({
+  kind: z.enum(["recipe", "letter", "other", "none"]),
+  titleEn: z.string().nullable(),
+  lines: z.array(LetterLine).max(60),
+  /** Something to ask the writer about this page. Can be voiced with /api/call/voice. */
+  question: Phrase.extend({ ticket: z.string() }).nullable(),
+});
+
 /** GET /api/status  tells the interface whether live features can run right now */
 export const StatusResponse = z.object({ live: z.boolean(), reason: z.enum(["ok", "budget", "paused", "busy"]) });
 
@@ -174,5 +233,10 @@ export type Ticketed = z.infer<typeof Ticketed>;
 export type CallSayResponse = z.infer<typeof CallSayResponse>;
 export type CallNextResponse = z.infer<typeof CallNextResponse>;
 export type CallVoiceResponse = z.infer<typeof CallVoiceResponse>;
+export type SayResponse = z.infer<typeof SayResponse>;
+export type FamilyLanguage = z.infer<typeof FamilyLanguage>;
+export type FamilyStory = z.infer<typeof FamilyStory>;
+export type LetterLine = z.infer<typeof LetterLine>;
+export type LetterResponse = z.infer<typeof LetterResponse>;
 export type StatusResponse = z.infer<typeof StatusResponse>;
 export type ErrorCode = z.infer<typeof ErrorCode>;

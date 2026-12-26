@@ -40,8 +40,9 @@ export function roughRoman(te: string): string {
       if (next === VIRAMA) i++;
       else if (!(next && SIGNS[next] && next !== "ం" && next !== "ః" && next !== "ఁ")) out += "a";
     } else if (ch === "ం") {
-      // The nasal sounds like the consonant after it: m before p, b and m or at the end, n elsewhere.
-      out += !next || /[పఫబభమ]/u.test(next) ? "m" : "n";
+      // The nasal sounds like the stop after it: n in "inti" and "konda"; m before p, b and m, at the end, and
+      // before any sound that is not a stop: "kaagitamlo", "samvatsaram", "maamsam".
+      out += next && /[క-న]/u.test(next) ? "n" : "m";
     } else out += VOWELS[ch] ?? SIGNS[ch] ?? ch;
   }
   return out;

@@ -16,13 +16,24 @@ const RestResponse = z.object({
 export interface Transcript {
   text: string;
   words: Word[];
+  /** The language Saaras heard, when it was asked to detect it. */
+  language: string | null;
+}
+
+export interface ClipOptions {
+  /** "translate" gives English and no word times. */
+  mode?: "transcribe" | "translate" | "codemix";
+  /** "unknown" lets Saaras detect the language. */
+  language?: "te-IN" | "en-IN" | "unknown";
 }
 
 /**
  * Saaras v4 over REST, for clips of 30 s or less. Pass the duration read from the file when known;
  * otherwise the clip is reserved and settled at the 30 s maximum.
  */
-export async function transcribeClip(audio: Uint8Array, mime: string, durationMs: number | null): Promise<Transcript> {
+export async function transcribeClip(
+  audio: Uint8Array, mime: string, durationMs: number | null, { mode = "transcribe", language = "te-IN" }: ClipOptions = {},
+): Promise<Transcript> {
   const seconds = durationMs === null ? REST_MAX_SECONDS : Math.min(durationMs / 1000, REST_MAX_SECONDS);
   const result = await paidCall({
     kind: "stt_rest",
@@ -33,15 +44,16 @@ export async function transcribeClip(audio: Uint8Array, mime: string, durationMs
       const form = new FormData();
       form.set("file", new Blob([audio as Uint8Array<ArrayBuffer>], { type: mime }), `clip.${extension(mime)}`);
       form.set("model", "saaras:v4");
-      form.set("mode", "transcribe");
-      form.set("language_code", "te-IN");
-      form.set("timestamp_granularity", "word");
+      form.set("mode", mode);
+      form.set("language_code", language);
+      // Word times are refused in translate mode.
+      if (mode !== "translate") form.set("timestamp_granularity", "word");
       return form;
     },
     parse: (json) => RestResponse.parse(json),
     cost: () => sttCost(seconds),
   });
-  return { text: result.transcript.trim(), words: result.words ?? [] };
+  return { text: result.transcript.trim(), words: result.words ?? [], language: result.language_code ?? null };
 }
 
 export function extension(mime: string): string {

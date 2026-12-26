@@ -69,9 +69,14 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
                 </svg>
                 <b>Hear {name}</b>
               </button>
-              <Link className="txt" href="/call">
-                Or call her yourself, live
-              </Link>
+              <div className={styles.links}>
+                <Link className="txt" href="/call">
+                  Or call her live
+                </Link>
+                <Link className="txt" href="/ways">
+                  See all five ways
+                </Link>
+              </div>
             </>
           ) : null}
 
@@ -121,6 +126,9 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
               <div className={styles.links}>
                 <Link className="txt" href="/listen">
                   Use it on a real call
+                </Link>
+                <Link className="txt" href="/say">
+                  Say your own news
                 </Link>
                 {d.other ? (
                   <button type="button" className="txt" onClick={d.tryOther}>

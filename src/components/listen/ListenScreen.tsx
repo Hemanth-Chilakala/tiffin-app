@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { HoldOutcome, HoldPhase } from "@/lib/client/hold-machine";
 import { useHoldToListen } from "@/lib/client/hooks/use-hold-to-listen";
 import { captionSize, sayLineSize } from "@/lib/client/text-fit";
 import { Carrier } from "../art/Carrier";
 import { LidButton, type LidHandle } from "../art/LidButton";
 import { ElderPick, OwnName, useElderPick } from "../ElderPick";
+import { OwnWordsScreen } from "../say/SayScreen";
 import { Scene } from "../Scene";
 import { TestPanel } from "./TestPanel";
 import styles from "./ListenScreen.module.css";
@@ -37,6 +38,7 @@ export function ListenScreen() {
     onResult: () => resultRef.current?.focus({ preventScroll: true }),
   });
   const pick = useElderPick(l.saveElder);
+  const [own, setOwn] = useState(false);
   const { phase } = l.state;
   const busy = phase === "recording" || phase === "sending";
 
@@ -71,6 +73,8 @@ export function ListenScreen() {
         )}
       </Scene>
     );
+
+  if (own) return <OwnWordsScreen elder={l.elder} onBack={() => setOwn(false)} />;
 
   const name = l.elder.roman;
   // Her turn is green, as in the demo; your turn, with the question to say, is aubergine.
@@ -116,6 +120,18 @@ export function ListenScreen() {
             <Outcome outcome={l.state.outcome} capped={l.state.capped} name={name} onRetry={l.retry} />
           )}
         </div>
+        {!busy ? (
+          <button
+            type="button"
+            className={`txt ${styles.off}`}
+            onClick={() => {
+              l.closeMic();
+              setOwn(true);
+            }}
+          >
+            Say something of your own
+          </button>
+        ) : null}
         {l.applied && !busy && !yours ? (
           <button type="button" className={`txt ${styles.off}`} onClick={l.closeMic}>
             Turn the microphone off

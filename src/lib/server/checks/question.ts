@@ -177,7 +177,7 @@ function mirrorsPossessive(questionTokens: string[], heardTokens: string[]): boo
   return questionTokens.some((t, i) => questionTokens[i - 1] === "మీ" && theirs.has(kinOf(t) ?? ""));
 }
 
-function isInformal(token: string): boolean {
+export function isInformal(token: string): boolean {
   if (INFORMAL_WORDS.has(token)) return true;
   return INFORMAL_ENDINGS.some((r) => r.test(token)) && !INFORMAL_ENDING_EXCEPTIONS.has(token);
 }

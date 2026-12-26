@@ -47,6 +47,8 @@ export type CallEvent =
   | { type: "failed"; message: string }
   | { type: "reply"; heard: string; reply: Ticketed & { roman: string }; closing: boolean }
   | { type: "next"; for: string; en: string | null; support: Support; suggestion: Suggestion | null }
+  /** They would rather say something of their own. */
+  | { type: "own"; suggestion: Suggestion }
   | { type: "hang_up" };
 
 const OK: Support = { status: "ok", reasons: [] };
@@ -85,6 +87,8 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       // A late answer about an older line is ignored.
       if (s.line.te !== e.for || s.settled) return s;
       return advance({ ...s, settled: true, line: { ...s.line, en: e.en, support: e.support }, suggestion: e.suggestion ?? CALL_OPENING.more });
+    case "own":
+      return s.phase === "you" ? { ...s, suggestion: e.suggestion, problem: null } : s;
     case "hang_up":
       return s.phase === "ready" ? s : { ...s, phase: "over" };
   }

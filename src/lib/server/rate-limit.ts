@@ -59,7 +59,7 @@ export function visitorId(request: Request): string {
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
 
-export function publicLimits(route: "listen" | "practice" | "call" | "call_voice" | "call_next" | "story", request: Request): Limit[] {
+export function publicLimits(route: "listen" | "practice" | "call" | "call_voice" | "call_next" | "story" | "say" | "letter" | "family", request: Request): Limit[] {
   const l = config().limits;
   const visitor = visitorId(request);
   if (route === "story")
@@ -73,6 +73,17 @@ export function publicLimits(route: "listen" | "practice" | "call" | "call_voice
     return [
       { key: `${route}:v:${visitor}`, max: l.callPerVisitorPerHour * scale, windowMs: HOUR },
       { key: `${route}:all`, max: l.callPerDay * scale, windowMs: DAY },
+    ];
+  }
+  if (route === "letter")
+    return [
+      { key: `letter:v:${visitor}`, max: l.lettersPerVisitorPerHour, windowMs: HOUR },
+      { key: "letter:all", max: l.lettersPerDay, windowMs: DAY },
+    ];
+  if (route === "say" || route === "family") {
+    return [
+      { key: `${route}:v:${visitor}`, max: l.practicePerVisitorPerHour, windowMs: HOUR },
+      { key: `${route}:all`, max: l.practicePerDay, windowMs: DAY },
     ];
   }
   return route === "listen"

@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Question, Segment, Story } from "../../contracts";
-import { approve, deleteStory, describeFailure, getAudioBlob, getStatus, getStory, putAudio, questionAudioPath, storyAudioPath } from "../api";
-import { activeSegmentIndex, seekTimeFor } from "../captions";
+import type { Question, Story } from "../../contracts";
+import { approve, closeFamily, deleteStory, describeFailure, getAudioBlob, getStatus, getStory, openFamily, putAudio, questionAudioPath } from "../api";
+import { activeSegmentIndex, seekTimeFor, type Timed } from "../captions";
 import { useFrame } from "../frame-loop";
-import { forgetStory, ownerTokenFor, saveStory, telHref, tokenFromHash, whatsappNumber } from "../links";
+import { familyLink, forgetStory, ownerTokenFor, saveStory, telHref, tokenFromHash, whatsappNumber } from "../links";
 import { useAudio } from "../use-audio";
 
 export const WORKING_STATUSES: Story["status"][] = ["queued", "transcribing", "translating", "checking"];
@@ -24,6 +24,7 @@ export function useStory(storyId: string) {
   const [error, setError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [familyUrl, setFamilyUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setToken(tokenFromHash(window.location.hash) ?? ownerTokenFor(storyId));
@@ -85,8 +86,19 @@ export function useStory(storyId: string) {
       await putAudio(storyId, token, file);
       await reload();
     }),
-    sendForProcessing: () => token && run(async () => {
-      await approve(storyId, token);
+    sendForProcessing: (family: boolean) => token && run(async () => {
+      await approve(storyId, token, family);
+      await reload();
+    }),
+    /** A fresh link for relatives. It is shown once: Tiffin keeps only enough to recognise it. */
+    familyUrl,
+    shareWithFamily: () => token && run(async () => {
+      setFamilyUrl(familyLink(window.location.origin, storyId, await openFamily(storyId, token)));
+      await reload();
+    }),
+    stopSharing: () => token && run(async () => {
+      await closeFamily(storyId, token);
+      setFamilyUrl(null);
       await reload();
     }),
     /** Removes the story from Tiffin and forgets it in this browser. Resolves true when done. */
@@ -102,11 +114,13 @@ export function useStory(storyId: string) {
   };
 }
 
+type Playable = { id: string; segments: Timed[]; durationMs: number | null; audioPath: string };
+
 /**
  * Playing a ready story: her original audio (fetched with the token, played from a local URL),
  * captions in step, tap a line to hear it, and the slow reading of a question.
  */
-export function useStoryPlayback(story: Story, token: string) {
+export function useStoryPlayback(story: Playable, token: string) {
   const audio = useAudio();
   const [storyUrl, setStoryUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -117,7 +131,7 @@ export function useStoryPlayback(story: Story, token: string) {
 
   useEffect(() => {
     let cancelled = false;
-    getAudioBlob(storyAudioPath(story.id), token).then(
+    getAudioBlob(story.audioPath, token).then(
       (blob) => {
         if (cancelled) return;
         const url = URL.createObjectURL(blob);
@@ -133,7 +147,7 @@ export function useStoryPlayback(story: Story, token: string) {
     return () => {
       cancelled = true;
     };
-  }, [story.id, token]);
+  }, [story.audioPath, token]);
 
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
@@ -182,7 +196,7 @@ export function useStoryPlayback(story: Story, token: string) {
       else if (isStory && audio.status === "paused") void audio.resume();
       else void audio.play(storyUrl);
     },
-    seek: (s: Segment) => storyUrl && void audio.play(storyUrl, { fromMs: seekTimeFor(s) }),
+    seek: (s: Timed) => storyUrl && void audio.play(storyUrl, { fromMs: seekTimeFor(s) }),
     prepareSlow: (q: Question) => void (q.slowAudioUrl && loadSlow(q).catch(() => {})),
     /** The browser wants one more tap before it plays this question. */
     slowBlocked: slowId !== null && !isStory && audio.status === "blocked",

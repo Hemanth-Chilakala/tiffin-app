@@ -63,7 +63,7 @@ export function useCreateStory() {
       if (!recording.ok) throw new Error("sample missing");
       const { storyId, ownerToken } = await start(SAMPLE.elder);
       await putAudio(storyId, ownerToken, await recording.blob());
-      await approve(storyId, ownerToken);
+      await approve(storyId, ownerToken, true);
       router.push(`/story/${encodeURIComponent(storyId)}#${ownerToken}`);
     });
 

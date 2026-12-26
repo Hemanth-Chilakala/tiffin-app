@@ -1,4 +1,4 @@
-import type { Question, Segment, Story } from "../../contracts";
+import type { FamilyLanguage, Question, Segment, Story } from "../../contracts";
 import { letterReading } from "../roman";
 
 /** What the server keeps about a story. Only `toPublic` decides what leaves the server. */
@@ -23,6 +23,23 @@ export interface StoryRecord {
   questionsWritten: boolean;
   questions: StoredQuestion[];
   lease: { holder: string; until: number } | null;
+  /** Set once, by the approval that starts processing. Missing on older stories, which means "not_allowed". */
+  family?: Story["family"];
+  /** SHA-256 of the relatives' link while it is on. The link itself is never stored. */
+  familyHash?: string | null;
+  /** The story in each language a relative has opened, made once and kept until the story is deleted. */
+  familyTexts?: Partial<Record<ReadLanguage, FamilyText>>;
+  /** Who is translating into a language right now, so two relatives opening it at once pay only once. */
+  familyLeases?: Partial<Record<ReadLanguage, { holder: string; until: number }>>;
+}
+
+export type ReadLanguage = Exclude<FamilyLanguage, "en-IN">;
+
+/** `ok` is false where the translation did not pass its check, or the story itself says "listen". Null means: show the English. */
+export interface FamilyText {
+  title: string | null;
+  lines: Record<string, { text: string; ok: boolean }>;
+  questions: Record<string, string | null>;
 }
 
 export interface BatchProgress {
@@ -58,5 +75,6 @@ export function toPublic(r: StoryRecord): Story {
       slowAudioUrl: hasSlowAudio ? `/api/stories/${r.id}/questions/${q.id}/audio` : null,
     })),
     createdAt: r.createdAt,
+    family: r.family ?? "not_allowed",
   };
 }

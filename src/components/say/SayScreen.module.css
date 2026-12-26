@@ -1,0 +1,33 @@
+.carrier {
+  --carrier: min(66vw, 38vh);
+}
+
+@media (min-width: 761px) and (min-aspect-ratio: 901/1000) {
+  .carrier {
+    --carrier: min(33vw, 62vh);
+  }
+}
+
+.change {
+  text-decoration: underline;
+  text-decoration-color: var(--mari);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+.line:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 34px;
+  margin-top: 18px;
+}
+
+.note {
+  margin-top: 18px;
+  max-width: 34rem;
+}

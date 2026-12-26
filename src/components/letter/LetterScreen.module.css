@@ -1,0 +1,93 @@
+.carrier {
+  --carrier: min(66vw, 38vh);
+}
+
+.pick {
+  cursor: pointer;
+}
+
+.pick:focus-within {
+  outline: 4px solid #fff;
+  outline-offset: 12px;
+}
+
+.change {
+  text-decoration: underline;
+  text-decoration-color: var(--mari);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+/* The page itself, pinned up beside the words. */
+.photo {
+  position: relative;
+  align-self: center;
+  width: fit-content;
+  margin: 84px 0 40px;
+  padding: 12px;
+  background: var(--milk);
+  border-radius: 4px;
+  transform: rotate(1.6deg);
+  overflow: hidden;
+}
+
+.photo img {
+  display: block;
+  max-width: min(38vw, 620px);
+  max-height: calc(100vh - 230px);
+  max-height: calc(100dvh - 230px);
+}
+
+/* A band of light passes down the page while it is being read. */
+.photo[data-reading]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 38%, rgba(255, 178, 28, 0.55) 50%, transparent 62%);
+  animation: scan 2.2s ease-in-out infinite;
+}
+
+@keyframes scan {
+  from {
+    transform: translateY(-60%);
+  }
+  to {
+    transform: translateY(60%);
+  }
+}
+
+.line {
+  display: grid;
+  gap: 4px;
+  padding: 18px 0 14px;
+}
+
+.line mark {
+  padding: 0 0.18em;
+  border-radius: 3px 3px 9px 9px;
+  background: var(--brick);
+  color: #fff;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 34px;
+}
+
+@media (min-width: 761px) and (min-aspect-ratio: 901/1000) {
+  .carrier {
+    --carrier: min(33vw, 62vh);
+  }
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .photo {
+    margin: 0 0 26px;
+    padding: 9px;
+  }
+  .photo img {
+    max-width: 78vw;
+    max-height: 46vh;
+  }
+}
