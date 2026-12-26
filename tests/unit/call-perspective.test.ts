@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AMMAMMA, flawed, persona } from "../../src/lib/server/call";
 import { codeReasons } from "../../src/lib/server/checks/meaning";
 import { guardQuestion, isKind, kindly, ownRelative, pickQuestion } from "../../src/lib/server/checks/question";
-import { ownership } from "../../src/lib/server/checks/possessive";
+import { ownership, speakerNamed } from "../../src/lib/server/checks/possessive";
 import { situationFromWords } from "../../src/lib/server/checks/situation";
 
 describe("the speaker changes between a meaning and a suggestion", () => {
@@ -67,5 +67,23 @@ describe("Ammamma's own words", () => {
         expect(persona(day)).toContain(fact);
       }
     }
+  });
+});
+
+describe("the elder is the one speaking", () => {
+  const ammamma = { te: "అమ్మమ్మ", roman: "Ammamma" };
+  it("her mother is not her: the line every visitor hears in the sample story", () => {
+    expect(speakerNamed("అమ్మ ఏమీ అనలేదు. వేడివేడి పాలు ఇచ్చింది.", "Ammamma did not say anything. She gave me hot milk.", ammamma)).toEqual({
+      english: "My mother did not say anything. She gave me hot milk.", mismatch: false,
+    });
+    expect(speakerNamed("మా అమ్మ నేర్పింది.", "It was Ammamma who taught me.", ammamma).english).toBe("It was my mother who taught me.");
+  });
+  it("flags her name where nothing says who was meant, and leaves real uses alone", () => {
+    expect(speakerNamed("ఇంటికి నడిచాను.", "Ammamma walked home.", ammamma).mismatch).toBe(true);
+    expect(speakerNamed("మా అమ్మమ్మ చెప్పింది.", "My Ammamma told me.", ammamma).mismatch).toBe(false);
+    expect(speakerNamed("అమ్మ పాలు ఇచ్చింది.", "Mother gave me milk.", ammamma)).toEqual({ english: "Mother gave me milk.", mismatch: false });
+  });
+  it("an uncle is an uncle", () => {
+    expect(speakerNamed("మీ మావయ్య తినేశాడు.", "Your uncle-in-law ate them.", ammamma).english).toBe("Your uncle ate them.");
   });
 });

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
 import { asksAgainAboutFood, eatenSoFar } from "./checks/eating";
 import { checkMeaning } from "./checks/meaning";
-import { ownership } from "./checks/possessive";
+import { ownership, speakerNamed } from "./checks/possessive";
 import {
   aboutThem, againQuestion, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
   rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line,
@@ -191,7 +191,7 @@ export async function respond(
   const eaten = eatenSoFar(heardTe, recent, asked);
   const care = kindly(heardTe, elder, situation, eaten);
   const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
-  const heardEn = meant.status === "fulfilled" ? ownership(heardTe, meant.value).english : "";
+  const heardEn = meant.status === "fulfilled" ? ownership(heardTe, speakerNamed(heardTe, meant.value, elder).english).english : "";
   // Bad news with nothing else in it: the caring line is the question, so the model's need no checks.
   const first = heardEn && wondered.status === "fulfilled" && !caring?.first ? wondered.value : { candidates: [] };
   const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation) && !asksAgainAboutFood(c.te, eaten);
@@ -199,7 +199,8 @@ export async function respond(
     heardEn ? checkMeaning(heardTe, heardEn, [elder.roman]) : UNSURE,
     judgeCandidates(first.candidates.filter(kind), heardTe, heardEn, elder, situation),
   ]));
-  const support: Support = hasStrayScript(heardEn, "latin") && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
+  const wrong = hasStrayScript(heardEn, "latin") || speakerNamed(heardTe, heardEn, elder).mismatch;
+  const support: Support = wrong && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
   let all: CandidateVerdict[] = verdicts;
   let chosen = pickQuestion(verdicts, heardTe, asked.at(-1));
   // Nothing of the model's passed: the questions written by hand are judged now, beside its second attempt, so a turn

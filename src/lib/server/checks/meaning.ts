@@ -95,5 +95,8 @@ export async function checkMeaning(te: string, en: string, knownNames: string[] 
   for (const key of ["added", "changed", "missing"] as const) {
     if (probability(answers, key) >= FLAG_AT && !reasons.includes(key)) reasons.push(key);
   }
+  // The line before helps with "it", but it can also make a plain line look added to ("One day it rained heavily", 26 Dec).
+  // A real addition is one with and without it, so only then is the line marked.
+  if (before && reasons.length === 1 && reasons[0] === "added") return checkMeaning(te, en, knownNames);
   return { status: reasons.length ? "listen" : "ok", reasons };
 }

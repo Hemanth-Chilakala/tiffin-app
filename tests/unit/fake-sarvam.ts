@@ -56,6 +56,7 @@ export function fakeSarvam(options: FakeOptions = {}) {
               q3_segment: "s1", q3_te: "మీ ధైర్యం గొప్పది", q3_en: "Your courage is great", q3_roman: "", q3_detail: "", q3_why: "x",
               q4_segment: "s9", q4_te: "x?", q4_en: "x?", q4_roman: "", q4_detail: "", q4_why: "x",
               q5_segment: "s9", q5_te: "x?", q5_en: "x?", q5_roman: "", q5_detail: "", q5_why: "x",
+              ...Object.fromEntries([6, 7, 8].flatMap((n) => [["segment", "s9"], ["te", "x?"], ["en", "x?"], ["roman", ""], ["detail", ""], ["why", "x"]].map(([k, v]) => [`q${n}_${k}`, v]))),
             };
         return jsonResponse({ choices: [{ message: { content: JSON.stringify(content) }, finish_reason: "stop" }], usage: { prompt_tokens: 300, completion_tokens: 200 } });
       }

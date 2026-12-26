@@ -1,4 +1,5 @@
-import { words } from "../text/telugu";
+import type { Story } from "../../contracts";
+import { letters, words } from "../text/telugu";
 import { kinOf } from "./situation";
 
 export const KIN_READING: Record<string, [roman: string, en: string]> = {
@@ -28,6 +29,23 @@ const THINGS: [RegExp, string][] = [
 
 export function thing(token: string): string | undefined {
   return THINGS.find(([pattern]) => pattern.test(token))?.[1];
+}
+
+/**
+ * The elder is the one speaking, so the English never says their own name for somebody else. Seen live on the sample
+ * story (26 Dec): "అమ్మ ఏమీ అనలేదు" (Mother said nothing) came back as "Ammamma did not say anything" and passed.
+ * One plain "అమ్మ" in the line says who was meant; anything else is a mismatch to flag.
+ */
+export function speakerNamed(te: string, en: string, elder: Story["elder"]): { english: string; mismatch: boolean } {
+  // "మావయ్య" is an uncle; "uncle-in-law" is no English relative.
+  const english = en.replace(/\b(uncle|aunt)-in-law\b/gi, "$1");
+  const name = new RegExp(`\\b${elder.roman.replace(/[^A-Za-z ]/g, "")}\\b`, "gi");
+  const found = english.match(name) ?? [];
+  const spoken = words(te).map(letters);
+  if (!elder.roman.trim() || !found.length || spoken.some((w) => w.startsWith(letters(elder.te)))) return { english, mismatch: false };
+  const mothers = words(te).filter((w) => KIN_READING[kinOf(w) ?? ""]?.[1] === "mother").length;
+  if (found.length !== 1 || mothers !== 1 || /\bmother\b/i.test(english)) return { english, mismatch: true };
+  return { english: english.replace(name, (_, at: number) => (at === 0 || /[.!?]\s+$/.test(english.slice(0, at)) ? "My mother" : "my mother")), mismatch: false };
 }
 
 /** Change only an explicit possessive with a unique matching noun on both sides. */
