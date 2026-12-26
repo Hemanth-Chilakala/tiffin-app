@@ -4,7 +4,7 @@ import { CALL_OPENING } from "../../src/content/call";
 import { CallSayResponse, type CallLine } from "../../src/lib/contracts";
 import { reply, say, strays, ticketed, withoutStray } from "../../src/lib/server/call";
 import { asksAgainAboutFood, eatenSoFar, saysAte } from "../../src/lib/server/checks/eating";
-import { guardQuestion, isBrokenTelugu, judgeCandidates, kindly, personQuestion, pickQuestion, weQuestion, type CandidateVerdict } from "../../src/lib/server/checks/question";
+import { guardQuestion, isBrokenTelugu, judgeCandidates, kindly, personQuestion, pickQuestion, toldNews, weQuestion, type CandidateVerdict } from "../../src/lib/server/checks/question";
 import { situationFromWords } from "../../src/lib/server/checks/situation";
 import { toErrorResponse } from "../../src/lib/server/http";
 import { respond } from "../../src/lib/server/listen";
@@ -338,5 +338,34 @@ describe("what she did herself", () => {
   it("leaves a question about someone else, or about what she said of them", () => {
     expect(guardQuestion({ te: "అత్తయ్య ఏం చేసింది?", en: "What did aunt make?", detail: "అత్తయ్య" }, `${heard} అత్తయ్య కూడా వచ్చింది.`, elder)).not.toContain("broken");
     expect(guardQuestion({ te: "సుజాత గారెలు ఎప్పుడు చేసింది?", en: "When did Sujatha make vadas?", detail: "గారెలు" }, `${heard} సుజాత గారెలు చేసింది.`, elder)).not.toContain("broken");
+  });
+});
+
+describe("the grandchild's own news stays the grandchild's", () => {
+  withLedger();
+  const news = "నాకు కొత్త జాబ్ వచ్చింది!";
+  const her = ["కొత్త పని మొదలుపెడుతున్నావు కదా! నా మొదటి జీతం చేతిలో పట్టుకుని ఎంత సంతోషపడ్డానో!", "You are starting a new job! I was so happy holding my first salary in my hand!"] as const;
+  const judge = async (theirs: number, after: number, said?: string) => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      asked.push(...Object.keys(body.questions));
+      const p = (k: string) => (/gloss/.test(k) ? 0.9 : /theirs/.test(k) ? theirs : /after|presupposes/.test(k) ? after : 0.05);
+      return jsonResponse({ answers: Object.fromEntries(Object.keys(body.questions).map((k) => [k, { type: "noul", noul: p(k) }])), usage: { input_tokens: 1 } });
+    });
+    const [v] = await judgeCandidates([{ te: "ఆ మొదటి జీతంతో ఏం కొన్నారు?", en: "What did you buy with that first salary?", detail: "మొదటి జీతం" }], her[0], her[1], elder, undefined, said);
+    return { failures: v!.failures, asked };
+  };
+  it("a question about their job, put to her, is refused; without news it is not even asked about", async () => {
+    expect((await judge(0.95, 0.05, news)).failures).toEqual(["wrong_person"]);
+    expect((await judge(0.1, 0.05, news)).failures).toEqual([]);
+    expect((await judge(0.95, 0.05)).asked.some((k) => k.endsWith("_theirs"))).toBe(false);
+  });
+  it("'what did you buy with it?' assumes no ending", async () => {
+    expect((await judge(0.1, 0.65, news)).failures).toEqual([]);
+  });
+  it("knows news from a question or a plain answer", () => {
+    expect([news, "నేను జనవరిలో వస్తాను."].map(toldNews)).toEqual([true, true]);
+    expect(["ఆ కోతి ఎందుకు వచ్చింది?", "తిన్నాను, అమ్మమ్మా.", ""].map(toldNews)).toEqual([false, false, false]);
   });
 });

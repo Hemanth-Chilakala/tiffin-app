@@ -4,8 +4,8 @@ import { asksAgainAboutFood, eatenSoFar } from "./checks/eating";
 import { checkMeaning } from "./checks/meaning";
 import { ownership, speakerNamed } from "./checks/possessive";
 import {
-  aboutThem, againQuestion, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
-  rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line,
+  aboutThem, againQuestion, atMyAge, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
+  rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line, toldNews,
 } from "./checks/question";
 import { situationOf, situationWithin, type Situation } from "./checks/situation";
 import { chooseRoman, addressed, restoreAddressEn, transliterateOrNull } from "./roman";
@@ -75,12 +75,12 @@ const MEANING_SCHEMA = { type: "object", additionalProperties: false, required: 
 const MeaningReply = z.object({ english: z.string() });
 
 /** The English meaning, as its own small call: asked for together with the questions, it mixed up who did what. */
-export async function askMeaning(heardTe: string, recentLines: string[]): Promise<string> {
+export async function askMeaning(heardTe: string, recentLines: string[], said?: string): Promise<string> {
   const recent = recentLines.length ? `Earlier in the call, in English, for context only:\n${recentLines.join("\n")}\n\n` : "";
   const { value } = await chatJson({
     messages: [
       { role: "system", content: MEANING_PROMPT },
-      { role: "user", content: `${recent}Translate only this:\n${heardTe}` },
+      { role: "user", content: `${recent}${said ? `The grandchild just said, for context only: ${said}\n\n` : ""}Translate only this, which was said to the grandchild ("you"):\n${heardTe}` },
     ],
     jsonSchema: MEANING_SCHEMA,
     schemaName: "listen_meaning",
@@ -100,7 +100,7 @@ export async function askLanguage(
   // In the practice call these are also the grandchild's own news ("I passed my driving test"). Called questions, they
   // drew questions about the grandchild's news instead of her line (seen 26 Dec).
   const before = asked.length
-    ? `\n\nWhat the grandchild has already said or asked in this call. Never ask any of it again, and ask only about what ${elder.roman} just said:\n${asked.join("\n")}`
+    ? `\n\nWhat the grandchild has already said or asked in this call. Never ask any of it again, and ask only about what ${elder.roman} just said about her or his own life, never about the grandchild's own news (their job, trip or exam):\n${asked.join("\n")}`
     : "";
   const retry = rejected.length
     ? `\n\nThese questions were already rejected:\n${rejected.join("\n")}\nWrite three new questions that avoid these problems.`
@@ -182,8 +182,10 @@ export async function respond(
 
   // Never rejects: when Prism fails it reads the words instead.
   const situated = situationOf(heardTe);
+  /** What the grandchild said last: their own news is theirs, in the meaning and in the question. */
+  const said = asked.at(-1);
   // In a rush Sarvam may refuse one of the two. The turn is still worth having with the other.
-  const [meant, wondered] = await timed("language", Promise.allSettled([askMeaning(heardTe, recent), askLanguage(heardTe, elder, recent, asked)]));
+  const [meant, wondered] = await timed("language", Promise.allSettled([askMeaning(heardTe, recent, said), askLanguage(heardTe, elder, recent, asked)]));
   if (meant.status === "rejected" && wondered.status === "rejected") throw meant.reason;
   const waitFrom = performance.now();
   const situation = await timed("language", situationWithin(situated, heardTe, SITUATION_WAIT_MS));
@@ -197,7 +199,7 @@ export async function respond(
   const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation) && !asksAgainAboutFood(c.te, eaten);
   const [meaning, verdicts] = await timed("checks", Promise.all([
     heardEn ? checkMeaning(heardTe, heardEn, [elder.roman]) : UNSURE,
-    judgeCandidates(first.candidates.filter(kind), heardTe, heardEn, elder, situation),
+    judgeCandidates(first.candidates.filter(kind), heardTe, heardEn, elder, situation, said),
   ]));
   const wrong = hasStrayScript(heardEn, "latin") || speakerNamed(heardTe, heardEn, elder).mismatch;
   const support: Support = wrong && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
@@ -211,7 +213,7 @@ export async function respond(
   if (!chosen && support.status === "ok" && verdicts.length > 0 && performance.now() - start < RETRY_IF_BEFORE_MS) {
     try {
       const second = await timed("language", askLanguage(heardTe, elder, recent, asked, rejectionNotes(verdicts), RETRY_CHAT_TIMEOUT_MS));
-      const more = await timed("checks", judgeCandidates(second.candidates.filter(kind), heardTe, heardEn, elder, situation));
+      const more = await timed("checks", judgeCandidates(second.candidates.filter(kind), heardTe, heardEn, elder, situation, said));
       all = [...verdicts, ...more];
       chosen = pickQuestion(more, heardTe, asked.at(-1));
     } catch {
@@ -251,10 +253,10 @@ async function handWritten(
   if (words(heardTe).length < OPEN_QUESTION_FROM_WORDS || heardTe.trim().endsWith("?")) return null;
   const last = newsQuestion(elder);
   const open = [0, 1, 2].map((n) => moreQuestion(heardTe, elder, recent.length + n, situation));
-  const lines = [aboutThem(heardTe, elder, situation), personQuestion(heardTe, elder, situation), weQuestion(heardTe, elder, situation), nounQuestion(verdicts, heardTe, elder), ...open]
+  const lines = [aboutThem(heardTe, elder, situation), personQuestion(heardTe, elder, situation), weQuestion(heardTe, elder, situation), toldNews(asked.at(-1) ?? "") ? atMyAge(elder) : null, nounQuestion(verdicts, heardTe, elder), ...open]
     .filter((q): q is Line => q !== null && q.te !== last.te && isKind(q.te, heardTe, situation) && !asked.some((a) => sameQuestion(a, q.te)))
     .filter((q, i, all) => all.findIndex((o) => o.te === q.te) === i);
-  const passed = await judgeByHand(lines, heardTe, heardEn, elder).catch(() => lines.map(() => false));
+  const passed = await judgeByHand(lines, heardTe, heardEn, elder, asked.at(-1)).catch(() => lines.map(() => false));
   return lines.find((_, i) => passed[i]) ?? (asked.some((a) => sameQuestion(a, last.te)) ? null : last);
 }
 

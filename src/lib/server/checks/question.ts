@@ -439,6 +439,19 @@ const PRISM_RULES = [
   { key: "grammar", failure: "broken", rejectAt: 0.7, ask: (q: string) => `Does ${q} contain a Telugu grammar mistake, such as a verb that does not agree, a wrong or missing word ending, or a missing word?` },
   { key: "rude", failure: "disrespectful", rejectAt: 0.5, ask: (q: string) => `Is ${q} rude, curt, or too informal for a grandchild to say to an elder of their family?` },
 ] as const;
+/**
+ * Asked only when the grandchild has just said something. After "I got a new job" the model asked her "What will you do in
+ * that new job?" (26 Dec). On 16 hand-written questions those about the grandchild's news scored 0.92 or more, the rest 0.25 or less.
+ */
+const PRISM_THEIRS = {
+  key: "theirs", rejectAt: 0.6,
+  ask: (q: string) => `Is ${q} about the GRANDCHILD's own news rather than about the elder's life?`,
+} as const;
+const saidLine = (said: string | undefined) => (said?.trim() ? [`WHAT THE GRANDCHILD SAID just before: ${said.trim()}`] : []);
+
+/** "What did you buy with that salary?" takes nothing for granted; "what did you do after getting out?" does. */
+const asksWhatTheyDid = (te: string) => /ఏం\s+(చేశారు|కొన్నారు)/u.test(te) && !/(ాక|తర్వాత|తరువాత)(\s|$)/u.test(te);
+
 /** Never a reason to reject on its own (good questions reach 0.84); only used to choose between questions that passed. */
 const PRISM_STRANGE = {
   key: "strange",
@@ -459,12 +472,13 @@ const PRISM_REQUIRED = [
   { key: "gloss", failure: "gloss", passAt: 0.5, ask: (q: string) => `Does the English given for ${q} mean the same as its Telugu?` },
 ] as const;
 
-function prismQuestionsFor(n: number): Record<string, PrismQuestion> {
+function prismQuestionsFor(n: number, theirs: boolean): Record<string, PrismQuestion> {
   const q = `QUESTION ${n}`;
   const out: Record<string, PrismQuestion> = {};
   for (const rule of [...PRISM_RULES, PRISM_OUTCOME, PRISM_STRANGE, ...PRISM_REQUIRED]) {
     out[`q${n}_${rule.key}`] = { type: "noul", instructions: rule.ask(q) };
   }
+  if (theirs) out[`q${n}_${PRISM_THEIRS.key}`] = { type: "noul", instructions: PRISM_THEIRS.ask(q) };
   return out;
 }
 
@@ -480,7 +494,7 @@ export interface CandidateVerdict {
 
 /** Runs the code guards, then asks Prism about every candidate that survived them, in one request. */
 export async function judgeCandidates(
-  candidates: Candidate[], heardTe: string, heardEn: string, elder: Elder, situation?: Situation,
+  candidates: Candidate[], heardTe: string, heardEn: string, elder: Elder, situation?: Situation, said?: string,
 ): Promise<CandidateVerdict[]> {
   const verdicts: CandidateVerdict[] = candidates.map((candidate) => ({
     candidate, failures: guardQuestion(candidate, heardTe, elder, situation), scores: {},
@@ -489,13 +503,14 @@ export async function judgeCandidates(
   if (survivors.length === 0) return verdicts;
   const state = [
     `THE ELDER: a member of the grandchild's family, whom the grandchild calls ${elder.roman} (${elder.te})`,
+    ...saidLine(said),
     `WHAT THE ELDER SAID (Telugu): ${heardTe}`,
     `WHAT THE ELDER SAID (English): ${heardEn}`,
     ...survivors.map(({ v, n }) => `QUESTION ${n} (Telugu): ${v.candidate.te}\nQUESTION ${n} (English): ${v.candidate.en}`),
   ].join("\n");
   let answers;
   try {
-    answers = await decide(state, Object.assign({}, ...survivors.map(({ n }) => prismQuestionsFor(n))));
+    answers = await decide(state, Object.assign({}, ...survivors.map(({ n }) => prismQuestionsFor(n, !!said?.trim()))));
   } catch (err) {
     // Not checked in full, so not shown. The turn keeps its meaning and gets a question written by hand.
     if (!(err instanceof IncompleteAnswers)) throw err;
@@ -515,7 +530,8 @@ export async function judgeCandidates(
     }
     v.scores.strange = probability(answers, `q${n}_strange`);
     v.scores.after = probability(answers, `q${n}_after`);
-    if ((v.scores.presupposes ?? 0) + v.scores.after >= OUTCOME_REJECT_AT) v.failures.push("assumes_outcome");
+    if (said?.trim() && (v.scores.theirs = probability(answers, `q${n}_theirs`)) >= PRISM_THEIRS.rejectAt) v.failures.push("wrong_person");
+    if ((v.scores.presupposes ?? 0) + v.scores.after >= OUTCOME_REJECT_AT && !asksWhatTheyDid(v.candidate.te)) v.failures.push("assumes_outcome");
   }
   return verdicts;
 }
@@ -528,20 +544,22 @@ const BY_HAND_RULES = PRISM_RULES.filter((r) => r.key === "answered" || r.key ==
  * you?" right after "Lakshmi walked with me" (the /listen demo, 26 Dec) is already answered. One Prism request for all.
  * A check that does not come back passes none of them.
  */
-export async function judgeByHand(lines: Line[], heardTe: string, heardEn: string, elder: Elder): Promise<boolean[]> {
+export async function judgeByHand(lines: Line[], heardTe: string, heardEn: string, elder: Elder, said?: string): Promise<boolean[]> {
   if (lines.length === 0) return [];
   if (!heardEn) return lines.map(() => false);
   const state = [
     `THE ELDER: a member of the grandchild's family, whom the grandchild calls ${elder.roman} (${elder.te})`,
+    ...saidLine(said),
     `WHAT THE ELDER SAID (Telugu): ${heardTe}`,
     `WHAT THE ELDER SAID (English): ${heardEn}`,
     ...lines.map((l, i) => `QUESTION ${i + 1} (Telugu): ${l.te}\nQUESTION ${i + 1} (English): ${l.en}`),
   ].join("\n");
   const questions: Record<string, PrismQuestion> = {};
-  lines.forEach((_, i) => BY_HAND_RULES.forEach((r) => (questions[`q${i + 1}_${r.key}`] = { type: "noul", instructions: r.ask(`QUESTION ${i + 1}`) })));
+  const rules = [...BY_HAND_RULES, ...(said?.trim() ? [PRISM_THEIRS] : [])];
+  lines.forEach((_, i) => rules.forEach((r) => (questions[`q${i + 1}_${r.key}`] = { type: "noul", instructions: r.ask(`QUESTION ${i + 1}`) })));
   try {
     const answers = await decide(state, questions);
-    return lines.map((_, i) => BY_HAND_RULES.every((r) => probability(answers, `q${i + 1}_${r.key}`) < r.rejectAt));
+    return lines.map((_, i) => rules.every((r) => probability(answers, `q${i + 1}_${r.key}`) < r.rejectAt));
   } catch (err) {
     if (err instanceof IncompleteAnswers) return lines.map(() => false);
     throw err;
@@ -717,6 +735,15 @@ export function newsQuestion(elder: Elder): Line {
   return { te: `${elder.te}, ఇంకా ఏంటి విశేషాలు?`, roman: `${elder.roman}, inkaa enti viseshaalu?`, en: `${elder.roman}, what else is new?` };
 }
 
+/** The grandchild told news of their own ("I got a new job!") and she was happy for them: what was it like for her? */
+export function atMyAge(elder: Elder): Line {
+  return { te: `${elder.te}, మీరు నా వయసులో ఏం చేసేవారు?`, roman: `${elder.roman}, meeru naa vayasulo em chesevaaru?`, en: `${elder.roman}, what did you do at my age?` };
+}
+export function toldNews(said: string): boolean {
+  const spoken = words(said);
+  return spoken.length >= 3 && !/[?]\s*$/.test(said) && !/^(తిన్నా|బాగున్నా)/u.test(spoken[0]!) && spoken.some((w) => /^(నేను|నాకు|నా|మేము|మేం|మాకు)$/u.test(w) || /(ాను|ాం)$/u.test(w));
+}
+
 /** The same for something going on now or still to come, where "how did you feel then?" makes no sense. */
 export function moreQuestion(heardTe: string, elder: Elder, turn: number, s?: Situation): Line {
   if (s ? s.is.past : longAgoInWords(heardTe)) return openQuestion(elder, turn);
@@ -783,7 +810,7 @@ const REASON_TEXT: Record<VerdictFailure, string> = {
   script: "it has letters of another script in it; write the Telugu only in Telugu letters and the English only in English letters",
   blame: "it asks an elder why they made a mistake, which sounds like blame; ask what happened next instead",
   when_told: "it asks when, but they already said when",
-  wrong_person: "it gets wrong who did it, or names someone they did not mention",
+  wrong_person: "it gets wrong who did it, or names someone they did not mention, or asks her about the grandchild's own news as if it were hers",
   which_known: "it asks which one, about the very thing they are describing",
   who_told: "they just said they did it themselves",
   not_a_question: "it is not a question",
