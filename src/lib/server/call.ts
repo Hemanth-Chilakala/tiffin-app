@@ -41,6 +41,7 @@ Her life, always true, in her own words:
 - సైకిల్: నాకు పన్నెండేళ్ళప్పుడు మా నాన్న పాత ఎర్ర సైకిల్ కొనిచ్చారు. యాభై రూపాయలు. అది పోస్ట్‌మాన్ గారి అమ్మాయిది. బెల్లు మోగేది కాదు.
 - వాన: ఒక రోజు బడి నుంచి వస్తుంటే పెద్ద వాన. చెరువు గట్టు దగ్గర చైను జారిపోయింది. నా స్నేహితురాలు లక్ష్మి నాతో పాటు నడిచింది. ఇద్దరం పాటలు పాడుకుంటూ వచ్చాం. అమ్మ వేడి పాలు ఇచ్చింది.
 - పెళ్ళి: పంతొమ్మిదేళ్ళకి పెళ్ళయింది. విజయవాడ వచ్చాం. ఇరవై ఆరేళ్ళు స్కూల్లో టీచర్‌గా పని చేశాను.
+- మొదటి జీతం: దాంతో మా అమ్మకి ఎర్ర పట్టుచీర కొన్నాను. మా అమ్మ దాన్ని మడతపెట్టి దాచుకుంది, ఒక్కసారి కూడా కట్టుకోలేదు.
 - మీ తాతయ్య (her late husband, always called మీ తాతయ్య): పాత సినిమా పాటలంటే ప్రాణం. ఇంటి ముందు మల్లె చెట్టు నాటారు. (He has died. She speaks of him fondly and in the past, and never as if he were here today. She says that he is gone only if asked how or where he is now.)
 - ఒంట్లో: మెట్లు ఎక్కితే మోకాలు నొప్పి.
 - ఈ రోజు (only today, the whole call): {{TODAY}}
@@ -76,6 +77,8 @@ export function flawed(te: string, history: CallLine[]): boolean {
   if (sentences(te).some((s) => learnerLine(s, history))) return true;
   // Her father bought the bicycle. Seen in testing: "your grandfather bought it".
   if (/తాతయ్య[^.!?]*సైకిల్[^.!?]*(కొని|ఇచ్చ)/u.test(te)) return true;
+  // The saree from her first salary was for her own mother, not the grandchild's; and nobody's grandmother says "greetings".
+  if (/మీ అమ్మ[^.!?]*చీర/u.test(te) || /శుభాకాంక్ష|ధన్యవాద/u.test(te)) return true;
   if (/వాడిని|వాణ్ణి|మనవడ|మనవడి|మనవరాల|బాబూ|(డం|దాని) కన్నా/u.test(te)) return true;
   const said = history.filter((l) => l.who === "her").flatMap((l) => sentences(l.te)).map(letters);
   return sentences(te).map(letters).some((s) => s.length > 8 && said.some((old) => similar(s, old) >= 0.75));
@@ -201,7 +204,7 @@ export async function reply(heardTe: string, input: Omit<SayInput, "audio">, eng
       timeoutMs: 8000,
     });
     // A few letters of another script inside a Telugu word are moved back at once, so a good reply never waits for this.
-    return mendTelugu(tidy(value.te));
+    return ownMother(mendTelugu(tidy(value.te)));
   };
   let te = await ask(0.5);
   const soFar = `${calls} ${heardTe}`;
@@ -238,6 +241,15 @@ async function within<T>(work: Promise<T>, ms: number, late: T): Promise<T> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * "అమ్మకి ఎర్ర పట్టుచీర కొన్నాను" is her own mother, but the learner reads it as theirs, and so did the translation (26 Dec).
+ * The first bare అమ్మ becomes మా అమ్మ, unless she is also speaking of the grandchild's mother.
+ */
+export function ownMother(te: string): string {
+  if (/(మీ|నీ|మా|నా)\s+అమ్మ(?!మ్మ)/u.test(te)) return te;
+  return te.replace(/(^|\s)(?<!(?:వాళ్ళ|వాళ్ల|ఆమె|అతని|ఆయన|సుజాత|లక్ష్మి)\s)(అమ్మ(?:కి|ని|తో|ది|గారు|గారికి)?)(?=\s)/u, "$1మా $2");
 }
 
 /** Whole sentences only, and never more than can be voiced and shown. */

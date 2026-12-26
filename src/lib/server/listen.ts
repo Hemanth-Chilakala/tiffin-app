@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ListenResponse, Support } from "../contracts";
 import { asksAgainAboutFood, eatenSoFar } from "./checks/eating";
 import { checkMeaning } from "./checks/meaning";
-import { ownership, plainUncle, speakerNamed } from "./checks/possessive";
+import { ownership, plainKin, speakerNamed } from "./checks/possessive";
 import {
   aboutThem, againQuestion, atMyAge, isKind, judgeByHand, judgeCandidates, kindly, moreQuestion, nameToEnd, newsQuestion, nounQuestion, ownRelative, personQuestion, pickPlainer, pickQuestion,
   rejectionNotes, weQuestion, type Candidate, type CandidateVerdict, type Elder, type Line, toldNews,
@@ -80,6 +80,7 @@ const WORD_RULES: [RegExp, string][] = [
   // "నాన్నతో కలిసి బజారుకి వెళ్ళి" came back as "with your father" (seen live, 26 Dec).
   [/(?<!(^|\s)(మీ|నీ|మా|నా)\s+)(?<=^|\s)(నాన్న(?!మ్మ|ా(\s|[!,.?]|$))|అమ్మ(?!మ్మ|ా(\s|[!,.?]|$)))/u,
     `- నాన్న or అమ్మ with no మీ or నీ before it, in something from the elder's own life, is "my father", "my mother". Only when asking how they are now is it "your".`],
+  [/(మా|నా)\s+అమ్మ(?!మ్మ)/u, `- మా అమ్మ is the elder's own mother: "my mother".`],
   [/ఈ మధ్య/u, `- ఈ మధ్య means "lately".`],
 ];
 const meaningPrompt = (heardTe: string) => [MEANING_PROMPT, ...WORD_RULES.filter(([said]) => said.test(heardTe)).map(([, rule]) => rule)].join("\n");
@@ -93,7 +94,7 @@ export async function askMeaning(heardTe: string, recentLines: string[], said?: 
   const keys = hers.map((_, i) => `s${i + 1}`);
   const { value } = await chatJson({
     messages: [
-      { role: "system", content: meaningPrompt(heardTe) },
+      { role: "system", content: meaningPrompt(heardTe) + (said ? "\n- What the grandchild just told is about the grandchild: when the elder is glad about it, it happened to \"you\", not to \"I\"." : "") },
       { role: "user", content: `${recent}${said ? `The grandchild just said, for context only: ${said}\n\n` : ""}Translate only this, which was said to the grandchild ("you"), each sentence under its own key:\n${hers.map((s, i) => `${keys[i]}: ${s}`).join("\n")}` },
     ],
     jsonSchema: { type: "object", additionalProperties: false, required: keys, properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])) },
@@ -142,7 +143,7 @@ export async function askLanguage(
     ...ownRelative(nameAsSaid({
       ...nameToEnd(addressed(value[`q${i + 1}_te`] ?? "", value[`q${i + 1}_roman`] ?? "", elder), elder),
       // The family's word goes into the English before judging, so a gloss is not failed for saying "Amma".
-      en: plainUncle(`${heardTe} ${value[`q${i + 1}_te`] ?? ""}`, restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder)),
+      en: plainKin(`${heardTe} ${value[`q${i + 1}_te`] ?? ""}`, restoreAddressEn((value[`q${i + 1}_en`] ?? "").trim(), elder)),
     }, heardTe), heardTe),
     detail: (value[`q${i + 1}_detail`] ?? "").trim(),
   })).filter((c) => c.te && c.en && !asked.some((q) => sameQuestion(q, c.te)));

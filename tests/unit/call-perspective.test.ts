@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AMMAMMA, flawed, persona } from "../../src/lib/server/call";
+import { AMMAMMA, flawed, ownMother, persona } from "../../src/lib/server/call";
 import { codeReasons, dearInstead } from "../../src/lib/server/checks/meaning";
 import { guardQuestion, isKind, kindly, ownRelative, pickQuestion } from "../../src/lib/server/checks/question";
 import { ownership, speakerNamed } from "../../src/lib/server/checks/possessive";
@@ -94,6 +94,13 @@ describe("the elder is the one speaking", () => {
   it("naannaa said to the grandchild is only dear, and a father stays a father", () => {
     expect(dearInstead("సరే నాన్నా, జాగ్రత్త.")).toBe("సరే కన్నా, జాగ్రత్త.");
     expect(dearInstead("మీ నాన్నారు వచ్చారు. నాన్న వెళ్ళారు.")).toBe("మీ నాన్నారు వచ్చారు. నాన్న వెళ్ళారు.");
+  });
+  it("her mother is hers, in her Telugu and in the English", () => {
+    expect(ownMother("మొదటి జీతంతో అమ్మకి చీర కొన్నాను.")).toBe("మొదటి జీతంతో మా అమ్మకి చీర కొన్నాను.");
+    for (const te of ["మీ అమ్మ వచ్చింది. అమ్మ బాగుంది.", "అమ్మమ్మ ఇక్కడే ఉంది.", "అమ్మా, బాగున్నాను.", "పక్కింటి సుజాత అమ్మ వచ్చింది."]) expect(ownMother(te)).toBe(te);
+    expect(speakerNamed("మా అమ్మకి ఎర్ర చీర కొన్నాను.", "I bought your grandmother an red saree.", ammamma).english).toBe("I bought my mother a red saree.");
+    expect(speakerNamed("ఒక గంట పట్టింది.", "It took an hour.", ammamma).english).toBe("It took an hour.");
+    expect(flawed("మొదటి జీతంతో మీ అమ్మకి చీర కొన్నాను.", [])).toBe(true);
   });
   it("an uncle is an uncle", () => {
     expect(speakerNamed("మీ మావయ్య తినేశాడు.", "Your uncle-in-law ate them.", ammamma).english).toBe("Your uncle ate them.");

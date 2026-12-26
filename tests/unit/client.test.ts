@@ -49,7 +49,8 @@ describe("the chat pacer", () => {
     const pace = new Pacer(options);
     const started = Date.now();
     for (let i = 0; i < 10; i++) expect(await pace.turn(Date.now() + 1000)).toBe(true);
-    expect(Date.now() - started).toBeLessThan(20);
+    // With the gap of 50 ms it would be 450 or more. A busy PC alone took 22.
+    expect(Date.now() - started).toBeLessThan(200);
   });
 
   it("keeps background work under its share of the minute, but never live work", async () => {

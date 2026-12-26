@@ -33,12 +33,16 @@ export function thing(token: string): string | undefined {
 
 /**
  * "మావయ్య" is an uncle. "uncle-in-law" is no English relative, and "your brother-in-law" (26 Dec) is another person,
- * right only when she also names one.
+ * right only when she also names one. "An red saree" is put right on the way.
  */
-export function plainUncle(te: string, en: string): string {
-  const english = en.replace(/\b(uncle|aunt)-in-law\b/gi, "$1");
-  return /మా[మవ]య్య/u.test(te) && !/బావ|మరిది/u.test(te) ? english.replace(/\bbrother-in-law\b/gi, "uncle") : english;
+export function plainKin(te: string, en: string): string {
+  const english = en.replace(/\b(uncle|aunt)-in-law\b/gi, "$1").replace(/\ban (?=[bcdfgjklmnpqrstvwyz][a-z]+)/g, "a ");
+  const mine = /(మా|నా)\s+అమ్మ(?!మ్మ)/u.test(te) && !/అమ్మమ్మ|నానమ్మ|నాన్నమ్మ|నాయనమ్మ|బామ్మ/u.test(te);
+  // "మా అమ్మ" is the elder's own mother. To the grandchild "your grandmother" is the elder herself.
+  return uncle(mine ? english.replace(/\b(your|my|our) (great-)?grandmother\b/g, "my mother").replace(/\b(Your|My|Our) (great-)?grandmother\b/g, "My mother") : english, te);
 }
+const uncle = (english: string, te: string) =>
+  /మా[మవ]య్య/u.test(te) && !/బావ|మరిది/u.test(te) ? english.replace(/\bbrother-in-law\b/gi, "uncle") : english;
 
 /**
  * The elder is the one speaking, so the English never says their own name for somebody else. Seen live on the sample
@@ -46,7 +50,7 @@ export function plainUncle(te: string, en: string): string {
  * One plain "అమ్మ" in the line says who was meant; anything else is a mismatch to flag.
  */
 export function speakerNamed(te: string, en: string, elder: Story["elder"]): { english: string; mismatch: boolean } {
-  const english = plainUncle(te, en);
+  const english = plainKin(te, en);
   const name = new RegExp(`\\b${elder.roman.replace(/[^A-Za-z ]/g, "")}\\b`, "gi");
   const found = english.match(name) ?? [];
   const spoken = words(te).map(letters);
