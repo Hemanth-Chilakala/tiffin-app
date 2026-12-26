@@ -71,6 +71,29 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
     if (live) start();
   }, [ring, live, start]);
 
+  // The Back button during a call hangs up and shows how far they got, instead of leaving the page mid-sentence.
+  const { hangUp } = c;
+  const hangUpRef = useRef(hangUp);
+  hangUpRef.current = hangUp;
+  const pushed = useRef(false);
+  const onCall = screen === "hear" || screen === "say";
+  useEffect(() => {
+    if (!onCall) {
+      // Hung up another way: take our own step out of the history again.
+      if (pushed.current) window.history.back();
+      pushed.current = false;
+      return;
+    }
+    if (!pushed.current) window.history.pushState(null, "", "/call");
+    pushed.current = true;
+    const onBack = () => {
+      pushed.current = false;
+      hangUpRef.current();
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, [onCall]);
+
   const heading = (el: HTMLElement | null) => void (headingRef.current = el);
   const { line, suggestion } = state;
 
@@ -104,9 +127,19 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
                   Live calls are resting right now. <Link href="/">Hear Ammamma&apos;s recorded story instead.</Link>
                 </p>
               ) : (
-                <button type="button" className="tier go" style={{ ["--c" as string]: "var(--pink)" }} onClick={c.start} disabled={c.live === null}>
+                /* A link, so that on a slow connection a press works before the page has finished loading. */
+                <a
+                  className="tier go"
+                  href="/call?ring"
+                  style={{ ["--c" as string]: "var(--pink)" }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (c.live) c.start();
+                    else setRing(true);
+                  }}
+                >
                   <b>Call Ammamma</b>
-                </button>
+                </a>
               )}
               <p className={`sm ${styles.notice}`}>What you say is sent to Sarvam, a speech company, so she can answer. Sarvam may keep it for some time.</p>
             </>

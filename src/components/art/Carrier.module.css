@@ -112,6 +112,7 @@
 }
 
 .press {
+  text-decoration: none;
   transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 

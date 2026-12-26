@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { closedLidMarkup, flowerRowMarkup } from "./art";
 import styles from "./Carrier.module.css";
@@ -10,6 +11,8 @@ export type CarrierTier = {
   /** A smaller second line. */
   label?: ReactNode;
   onClick?: () => void;
+  /** A tier that opens a page is a link, so it can also be opened in a new tab. */
+  href?: string;
   disabled?: boolean;
   /** Read out instead of the words, when they are not enough on their own. */
   ariaLabel?: string;
@@ -48,6 +51,12 @@ export function Carrier({ tiers, top, className }: Props) {
             <svg viewBox="0 0 240 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: flowerRowMarkup }} />
           );
         const cls = [styles.tier, styles[t.colour], t.te || t.label ? "" : styles.painted].join(" ");
+        if (t.href)
+          return (
+            <Link key={t.key} href={t.href} className={`${cls} ${styles.press}`} aria-label={t.ariaLabel}>
+              {inside}
+            </Link>
+          );
         return t.onClick ? (
           <button key={t.key} type="button" className={`${cls} ${styles.press}`} onClick={t.onClick} disabled={t.disabled} aria-label={t.ariaLabel}>
             {inside}

@@ -4,17 +4,17 @@
   margin-top: 40px;
 }
 
-.ways button {
+.ways a {
   width: 84cqw;
   min-height: 0;
   padding: 4.2cqw 3cqw 2cqw;
 }
 
-.ways button span {
+.ways a span {
   font-size: max(0.9375rem, 3cqw);
 }
 
-.ways button b {
+.ways a b {
   display: block;
   font-weight: 800;
   font-size: max(1.25rem, 5cqw);

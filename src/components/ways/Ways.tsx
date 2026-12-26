@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { SAMPLE_ID } from "@/content/family";
 import { Carrier, type CarrierTier } from "../art/Carrier";
 import { Scene } from "../Scene";
@@ -17,7 +14,6 @@ const WAYS: { href: string; colour: CarrierTier["colour"]; title: string; more: 
 
 /** Everything Tiffin does, one tier for each. */
 export function Ways() {
-  const router = useRouter();
   return (
     <Scene
       theme="mari"
@@ -33,7 +29,7 @@ export function Ways() {
                 <span>{w.more}</span>
               </>
             ),
-            onClick: () => router.push(w.href),
+            href: w.href,
           }))}
         />
       }
