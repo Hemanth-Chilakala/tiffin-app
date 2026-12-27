@@ -26,7 +26,7 @@ export const makeLine: MakeLine = (side, names, mode) => {
   const [a, b] = pickTwo(WORDS_TE, random);
   const young = names.young.trim();
   const spelled = hasTelugu(young) ? young : teluguName(young) || young;
-  // A name ending in a bare consonant keeps its half form before the ending: హెమంత్‌కి, not హెమంత్కి.
+  // A name ending in a bare consonant keeps its half form before the ending: హేమంత్‌కి, not హేమంత్కి.
   const youngTe = spelled.endsWith("్") ? `${spelled}\u200C` : spelled;
   const text = `ఇది నా సొంత గొంతు. ఇప్పుడు టిఫిన్ నా గొంతుని కాపీ చేయొచ్చు, ${youngTe}కి ఇంగ్లీషులో వినిపించడానికి. మాట్లాడటం అయ్యాక టిఫిన్ దాన్ని తీసేస్తుంది. ఈ రోజు మాటలు: ${a.te}, ${b.te}.`;
   const roman = `Idi naa sonta gontu. Ippudu Tiffin naa gontuni copy cheyochchu, ${young}ki inglishulo vinipinchadaaniki. Maatlaadatam ayyaaka Tiffin daanni teesestundi. Ee roju maatalu: ${a.roman}, ${b.roman}.`;

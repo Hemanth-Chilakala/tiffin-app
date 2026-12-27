@@ -23,7 +23,7 @@ function speechLike(seconds: number, peak = 8000, noise = 0, lead = 0): Uint8Arr
 }
 const clip = (bytes: Uint8Array) => ({ bytes, durationMs: Math.round(((bytes.length - 44) / 2 / RATE) * 1000) });
 
-function teLine(a = "మామిడి", b = "గొడుగు", young = "హెమంత్‌"): ConsentLine {
+function teLine(a = "మామిడి", b = "గొడుగు", young = "హేమంత్‌"): ConsentLine {
   return {
     words: { lang: "te-IN", text: `ఇది నా సొంత గొంతు. ఇప్పుడు టిఫిన్ నా గొంతుని కాపీ చేయొచ్చు, ${young}కి ఇంగ్లీషులో వినిపించడానికి. మాట్లాడటం అయ్యాక టిఫిన్ దాన్ని తీసేస్తుంది. ఈ రోజు మాటలు: ${a}, ${b}.`, roman: "" },
     mustHear: [a, b],
@@ -48,7 +48,7 @@ describe("the consent line", () => {
     expect(alone.words.text).toContain("Ammamma is made up");
     const old = makeLine("elder", { young: "Hemanth", elder }, "together");
     expect(old.words.lang).toBe("te-IN");
-    expect(old.words.text).toContain("టిఫిన్ నా గొంతుని కాపీ చేయొచ్చు, హెమంత్‌కి ఇంగ్లీషులో");
+    expect(old.words.text).toContain("టిఫిన్ నా గొంతుని కాపీ చేయొచ్చు, హేమంత్‌కి ఇంగ్లీషులో");
     expect(old.words.roman).toContain("Hemanthki");
     expect(old.words.text).toContain(`${old.mustHear[0]}, ${old.mustHear[1]}.`);
     expect(makeLine("elder", { young: "శ్రావ్య", elder }, "together").words.text).toContain("శ్రావ్యకి");
