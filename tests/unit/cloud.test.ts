@@ -105,6 +105,22 @@ describe("Firestore ledger with two instances", () => {
     expect(db.retries).toBeGreaterThan(0); // the race really happened
   });
 
+  it("one process never fights itself: side by side calls share transactions, and the cap still holds for each", async () => {
+    process.env.SPEND_CAP_CREDITS = "13";
+    const db = new FakeFirestore();
+    const ledger = new FirestoreLedger(db.asFirestore());
+    const results = await Promise.allSettled(Array.from({ length: 20 }, () => ledger.reserve("turn", 0.2)));
+    const granted = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    expect(granted).toHaveLength(15);
+    for (const r of results) if (r.status === "rejected") expect(r.reason).toMatchObject({ code: "budget" });
+    // The same change twice, and one for an entry that does not exist, beside good ones.
+    const changes = await Promise.allSettled([...granted.slice(0, 10).map((r) => ledger.settle(r.id, 0.1)), ledger.settle(granted[0]!.id, 5), ledger.release(granted[10]!.id), ledger.settle("nobody", 1)]);
+    expect(changes.map((c) => c.status === "fulfilled")).toEqual([...Array(12).fill(true), false]);
+    expect(await ledger.totals()).toEqual({ committed: 11.8, settled: 11, open: 0.8 });
+    expect(db.retries).toBe(0);
+    expect(db.commits).toBeLessThan(8);
+  });
+
   it("settles and releases consistently across instances", async () => {
     const db = new FakeFirestore();
     const a = new FirestoreLedger(db.asFirestore());

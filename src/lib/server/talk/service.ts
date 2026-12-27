@@ -465,6 +465,7 @@ async function settleReady(
   const store = getTalkStore();
   const files = { voice: `turn-${turnId}-voice`, original: `turn-${turnId}-original` };
   const names = [files.voice, files.original];
+  const started = performance.now();
   const writes = await Promise.allSettled([store.putFile(id, files.voice, wav(spoken.bytes)), store.putFile(id, files.original, wav(original))]);
   const failed = writes.find((w) => w.status === "rejected");
   if (failed) {
@@ -472,6 +473,7 @@ async function settleReady(
     await settle(id, turnId, (t) => asAgain(t, "failed")).catch(() => null);
     throw failed.reason;
   }
+  const filesMs = Math.round(performance.now() - started);
   const envelope = boundEnvelope(spoken.envelope);
   let settled: Awaited<ReturnType<typeof settle>>;
   try {
@@ -487,6 +489,7 @@ async function settleReady(
     if (!(turn?.status === "ready" && turn.files?.voice === files.voice)) await removeFiles(id, names);
     throw err;
   }
+  log("talk_kept", { filesMs, totalMs: Math.round(performance.now() - started) });
   if (!settled.applied && settled.record) await removeFiles(id, names);
   return settled;
 }
