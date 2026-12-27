@@ -20,6 +20,8 @@ export interface SayInput {
   text: string | null;
   audio: { bytes: Uint8Array; mime: string; durationMs: number | null } | null;
   elder: Elder;
+  /** Names of dishes, festivals and relations the back translation keeps as they are ("pesarattu"). */
+  keep?: string[];
 }
 
 /** For the evaluation scripts: what each candidate wrote and why it passed or failed. Never sent or logged. */
@@ -170,6 +172,7 @@ const SayReply = z.object({ te: z.string(), hurtful: z.boolean() });
 const RETRY_NOTES: Record<string, string> = {
   not_telugu: "It used English letters. Write every word in Telugu letters.",
   informal: "It was not respectful enough. Use మీరు and respectful verb forms only.",
+  address: "It added a word for calling someone, joined to another word. Leave that word out.",
   gendered: "It said whether the grandchild is a man or a woman. Use words that do not.",
   number: "It changed or dropped a number. Keep every number exactly.",
   name: "It changed or dropped a name. Keep every name.",
@@ -224,9 +227,10 @@ const BACK_PROMPT = `Translate what a grandchild says in Telugu to an elder of t
 - Write English sentences, never Telugu words in English letters.`;
 
 /** The Telugu put back into English by a call that never sees what was typed. */
-export async function backTranslate(te: string): Promise<string> {
+export async function backTranslate(te: string, keep: string[] = []): Promise<string> {
+  const rule = keep.length ? `\n- Keep these names as they are, in English letters, never translated: ${keep.join(", ")}.` : "";
   const { value } = await chatJson({
-    messages: [{ role: "system", content: BACK_PROMPT }, { role: "user", content: te }],
+    messages: [{ role: "system", content: BACK_PROMPT + rule }, { role: "user", content: te }],
     jsonSchema: MEANING_SCHEMA,
     schemaName: "say_back",
     schema: EnglishReply,
@@ -246,6 +250,8 @@ const INFORMAL_CUT = /(ావ్|ేవ్)$/u;
 /** A grandfather or uncle with a "he" verb ending: "తాతయ్య రాడు" for "Tatayya won't come", seen in testing. */
 const MALE_ELDER = /^(తాతయ్య|తాత|నాన్న|నాన్నగారు|మామయ్య|మావయ్య|బాబాయి|బాబాయ్|పెదనాన్న|చిన్నాన్న|అన్నయ్య)/u;
 const HE_INFORMAL = /(ాడు|ేడు|ోడు)$/u;
+/** "What is it, ma": a word for calling someone, joined to the word before it. Seen in testing (27 Dec): "Guess what" became ఏమిటమ్మా, said to a grandmother. */
+const JOINED_ADDRESS = /^(ఏమిటమ్మా?|ఏంటమ్మా?|ఏమ్మా|ఏమయ్యా)$|ండమ్మా$|ండయ్యా$/u;
 /** "I passed" as ఉత్తీర్ణుడిని ("I, a man, passed"): the grandchild may be anyone. */
 const GENDERED_I = /(ుడిని|ురాలిని|ుడను|ురాలను)$/u;
 
@@ -282,6 +288,7 @@ export function codeFailures(te: string, en: string, elder: Elder): string[] {
   const failures: string[] = [];
   if ([...te].length > MAX_TE) failures.push("too_long");
   if (tokens.some((t) => isInformal(t) || BLUNT.test(t) || INFORMAL_CUT.test(t))) failures.push("informal");
+  if (tokens.some((t) => JOINED_ADDRESS.test(t))) failures.push("address");
   for (const sentence of te.split(/[.!?।]/u)) {
     const w = words(sentence);
     if (w.some((t) => MALE_ELDER.test(t)) && w.some((t) => HE_INFORMAL.test(t))) failures.push("informal");
@@ -363,12 +370,12 @@ export interface Checked {
 }
 
 /** Code first; then Prism on the Telugu while the Telugu is put back into English, then Prism on that. */
-export async function checkTelugu(te: string, en: string, elder: Elder): Promise<Checked> {
+export async function checkTelugu(te: string, en: string, elder: Elder, keep: string[] = []): Promise<Checked> {
   const code = codeFailures(te, en, elder);
   if (code.length) return { te, failures: code, scores: {}, backEn: "" };
   const [teluguView, backEn] = await Promise.all([
     ask(`ENGLISH (what the grandchild wants to say): ${en}\nTELUGU (what they will say): ${te}`, TELUGU_VIEW),
-    backTranslate(te),
+    backTranslate(te, keep),
   ]);
   if (!backEn || hasStrayScript(backEn, "latin")) return { te, failures: [...over(TELUGU_VIEW, teluguView), "no_back"], scores: teluguView, backEn: "" };
   const backView = await ask(
@@ -432,7 +439,7 @@ export async function heardFromAudio(audio: NonNullable<SayInput["audio"]>): Pro
  * When Sarvam stays busy, paidCall's BusyError reaches the visitor as "busy, try again": never a refusal, and never a
  * phrase that skipped a check.
  */
-export async function sayYourWay(input: SayInput, trace?: SayTrace): Promise<SayResponse> {
+export async function sayYourWay(input: SayInput, trace?: SayTrace, early?: (te: string) => void): Promise<SayResponse> {
   const { elder } = input;
   if (!elderMatches(elder)) throw new AppError("bad_request", "The name for your elder and its Telugu do not match. Please choose the name again.");
   const started = performance.now();
@@ -456,8 +463,11 @@ export async function sayYourWay(input: SayInput, trace?: SayTrace): Promise<Say
   if (trace && hurtful !== null) trace.hurtful = hurtful;
   if (model.hurtful || (hurtful ?? 0) >= HURTFUL_AT) return { heardEn, phrase: null, reason: "unkind" };
   if (hurtful === null) return { heardEn, phrase: null, reason: "not_sure" };
+  // What will be said if the first Telugu passes its checks, so the caller can start on it before the checks finish.
+  early?.(withAddressTe(model.te, elder, addressed));
 
-  let chosen = await checkTelugu(model.te, english, elder);
+  const keep = input.keep ?? [];
+  let chosen = await checkTelugu(model.te, english, elder, keep);
   trace?.candidates.push({ source: "chat", ...chosen });
   mark("checks");
   if (chosen.failures.length) {
@@ -470,9 +480,9 @@ export async function sayYourWay(input: SayInput, trace?: SayTrace): Promise<Say
     };
     const again = askSay(rest, elder, failed);
     const tries = await Promise.all([
-      again.then((r) => checkTelugu(r.te, english, elder)).catch(skip),
+      again.then((r) => checkTelugu(r.te, english, elder, keep)).catch(skip),
       translate({ text: english, from: "en-IN", to: "te-IN", model: "mayura:v1", timeoutMs: 4000 })
-        .then((te) => checkTelugu(withoutAddressTe(te), english, elder)).catch(skip),
+        .then((te) => checkTelugu(withoutAddressTe(te), english, elder, keep)).catch(skip),
     ]);
     // The second answer is judged like the first: if it calls the words hurtful, they are refused.
     if (await again.then((r) => r.hurtful, () => false)) return { heardEn, phrase: null, reason: "unkind" };

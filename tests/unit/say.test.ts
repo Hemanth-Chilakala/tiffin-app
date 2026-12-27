@@ -272,6 +272,9 @@ describe("say it your way: checks in code", () => {
     expect(codeFailures("దయచేసి ఒంటరిగా మెట్లు ఎక్కవద్దు.", en, AMMAMMA)).toContain("informal");
     expect(codeFailures("నువ్వు ఒంటరిగా మెట్లు ఎక్కకు.", en, AMMAMMA)).toContain("informal");
     expect(codeFailures("ఎలా ఉన్నావ్?", "How are you?", AMMAMMA)).toContain("informal");
+    // A word for calling someone, joined to another word, is never hers. Her own word is.
+    expect(codeFailures("ఏమిటమ్మా, నాకు కొత్త జాబ్ వచ్చింది!", "Guess what, I got a new job!", AMMAMMA)).toContain("address");
+    expect(codeFailures("ఎలా ఉన్నారు అమ్మమ్మా?", "How are you?", AMMAMMA)).not.toContain("address");
     const sad = "I'm so sad that Tatayya won't be at my wedding.";
     expect(codeFailures("తాతయ్య నా పెళ్ళికి రాడు కాబట్టి నాకు చాలా బాధగా ఉంది.", sad, AMMAMMA)).toContain("informal");
     expect(codeFailures("తాతయ్య నా పెళ్లికి రారని నాకు చాలా బాధగా ఉంది.", sad, AMMAMMA)).toEqual([]);
