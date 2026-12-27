@@ -1,0 +1,28 @@
+/* The words to read lie on a milk card, so an eighty year old can find where to begin and where to stop. */
+.line {
+  margin-top: 26px;
+  padding: 20px 22px 14px;
+  border-radius: 6px 6px 28px 28px;
+  background: var(--milk);
+  color: var(--aub);
+  text-align: left;
+}
+
+.first {
+  font-weight: 700;
+  font-size: 1.125rem;
+  color: var(--pinkd);
+}
+
+.read {
+  margin-top: 6px;
+  font-weight: 700;
+  font-size: clamp(1.375rem, 5.6vw, 1.875rem);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.end {
+  margin: 22px auto 0;
+  font-size: 1.25rem;
+}

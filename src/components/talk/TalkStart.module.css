@@ -1,0 +1,29 @@
+.pick {
+  --carrier: min(88vw, 46vh, 460px);
+  --handle: var(--mari);
+}
+
+@media (min-width: 761px) and (min-aspect-ratio: 901/1000) {
+  .pick {
+    --carrier: min(38vw, 62vh);
+  }
+}
+
+.title {
+  display: block;
+  font-weight: 800;
+  font-size: max(1.375rem, 7.6cqw);
+  line-height: 1.05;
+}
+
+.more {
+  display: block;
+  margin-top: 1.4cqw;
+  font-weight: 600;
+  font-size: max(1rem, 4.2cqw);
+  line-height: 1.25;
+}
+
+.you {
+  max-width: 40rem;
+}

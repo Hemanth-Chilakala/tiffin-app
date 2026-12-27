@@ -179,6 +179,12 @@ textarea {
   border-radius: 4px;
 }
 
+/* A heading that takes the focus when a page moves on is for screen readers. It is not something to press. */
+[tabindex="-1"]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 [lang="te"] {
   line-break: auto;
 }
