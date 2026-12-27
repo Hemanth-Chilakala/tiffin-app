@@ -11,6 +11,7 @@ export const PRICE = {
   translatePerThousandChars: 2,
   documentPerPage: 0.5,
   ttsFlashPerThousandChars: 2,
+  voiceClonePerThousandChars: 2,
 } as const;
 
 /** Speech to text is billed per second. */

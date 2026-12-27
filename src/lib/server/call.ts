@@ -18,8 +18,8 @@ import { readWavLevels } from "./wav-levels";
 
 /** The made-up grandmother of the demo. Everything here is fiction, and the page says so. */
 export const AMMAMMA: Elder = { te: "అమ్మమ్మ", roman: "Ammamma" };
-const HER_VOICE = "kavitha_te_narration";
-const HER_PACE = 0.95;
+export const HER_VOICE = "kavitha_te_narration";
+export const HER_PACE = 0.95;
 
 const REPLY_SCHEMA = { type: "object", additionalProperties: false, required: ["te"], properties: { te: { type: "string" } } };
 const Reply = z.object({ te: z.string() });
@@ -174,7 +174,7 @@ const ENGLISH_WAIT_MS = 500;
 const ENGLISH_WORDS_WAIT_MS = 1500;
 
 /** Everything after speech recognition. Exported so the evaluation can replay what learners said. */
-export async function reply(heardTe: string, input: Omit<SayInput, "audio">, english: string | null = null): Promise<CallSayResponse> {
+export async function reply(heardTe: string, input: Omit<SayInput, "audio"> & { day?: number }, english: string | null = null): Promise<CallSayResponse> {
   if (!heardTe.trim()) return { heardTe: "", heardRoman: "", reply: null, heardEnglish: false };
   const spoken = !input.say;
   const calls = input.history.map((l) => `${l.who === "her" ? "అమ్మమ్మ" : "Grandchild"}: ${l.te}`).join("\n");
@@ -193,7 +193,8 @@ export async function reply(heardTe: string, input: Omit<SayInput, "audio">, eng
   const ask = async (temperature: number) => {
     const { value } = await chatJson({
       messages: [
-        { role: "system", content: persona(dayOf(input.history)) },
+        // A practice talk keeps only its last few lines, so its day comes with it.
+        { role: "system", content: persona(input.day ?? dayOf(input.history)) },
         { role: "user", content: `The call so far:\n${calls}\n\nThe grandchild now says: ${heardTe}${hint}${englishHint}${lookalike}${end}\n\nReply in JSON with "te": what అమ్మమ్మ says next.` },
       ],
       jsonSchema: REPLY_SCHEMA,

@@ -28,6 +28,17 @@ export function config() {
       /** One story is one recording of up to 3 minutes, a few credits at most. */
       storiesPerVisitorPerDay: numberOr(env.LIMIT_STORIES_PER_VISITOR_DAY, 20),
       storiesPerDay: numberOr(env.LIMIT_STORIES_PER_DAY, 100),
+      /**
+       * Talk together. A talk is two people for up to two hours, at most 60 turns; judges in one office share one address,
+       * so these leave room for several talks at once. The spending cap still bounds the total.
+       */
+      talksPerVisitorPerDay: numberOr(env.LIMIT_TALKS_PER_VISITOR_DAY, 40),
+      talksPerDay: numberOr(env.LIMIT_TALKS_PER_DAY, 300),
+      talkTurnsPerVisitorPerHour: numberOr(env.LIMIT_TALK_TURNS_PER_VISITOR_HOUR, 400),
+      talkTurnsPerDay: numberOr(env.LIMIT_TALK_TURNS_PER_DAY, 4000),
+      /** Voice clips checked and consent lines read aloud. A person needs one or two of each. */
+      talkVoicesPerVisitorPerHour: numberOr(env.LIMIT_TALK_VOICES_PER_VISITOR_HOUR, 60),
+      talkVoicesPerDay: numberOr(env.LIMIT_TALK_VOICES_PER_DAY, 600),
       liveConcurrent: numberOr(env.LIMIT_LIVE_CONCURRENT, 6),
     },
     cloud: {

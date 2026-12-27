@@ -87,14 +87,14 @@ const meaningPrompt = (heardTe: string) => [MEANING_PROMPT, ...WORD_RULES.filter
 const sentences = (text: string) => text.match(/[^.!?।]+[.!?।]*["”'}\])]*/gu)?.map((s) => s.trim()).filter((s) => /\p{L}/u.test(s)) ?? [];
 
 /** The English meaning, as its own small call: asked for together with the questions, it mixed up who did what. */
-export async function askMeaning(heardTe: string, recentLines: string[], said?: string): Promise<string> {
+export async function askMeaning(heardTe: string, recentLines: string[], said?: string, rules: string[] = []): Promise<string> {
   const recent = recentLines.length ? `Earlier in the call, in English, for context only:\n${recentLines.join("\n")}\n\n` : "";
   // One place for each of her sentences: with a single free field, one turn in five ended with a sentence she never said.
   const hers = sentences(heardTe);
   const keys = hers.map((_, i) => `s${i + 1}`);
   const { value } = await chatJson({
     messages: [
-      { role: "system", content: meaningPrompt(heardTe) + (said ? "\n- What the grandchild just told is about the grandchild: when the elder is glad about it, it happened to \"you\", not to \"I\"." : "") },
+      { role: "system", content: meaningPrompt(heardTe) + (said ? "\n- What the grandchild just told is about the grandchild: when the elder is glad about it, it happened to \"you\", not to \"I\"." : "") + rules.map((r) => `\n${r}`).join("") },
       { role: "user", content: `${recent}${said ? `The grandchild just said, for context only: ${said}\n\n` : ""}Translate only this, which was said to the grandchild ("you"), each sentence under its own key:\n${hers.map((s, i) => `${keys[i]}: ${s}`).join("\n")}` },
     ],
     jsonSchema: { type: "object", additionalProperties: false, required: keys, properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])) },
@@ -234,18 +234,17 @@ export async function respond(
   const eaten = eatenSoFar(heardTe, recent, asked);
   const care = kindly(heardTe, elder, situation, eaten);
   const caring = care && !asked.some((a) => sameQuestion(a, care.question.te)) ? care : null;
-  const inHerWords = (en: string) => ownership(heardTe, speakerNamed(heardTe, en, elder).english).english;
+  const inHerWords = (en: string) => herWords(heardTe, en, elder);
   let heardEn = meant.status === "fulfilled" ? inHerWords(meant.value) : "";
   // Bad news with nothing else in it: the caring line is the question, so the model's need no checks.
   const first = heardEn && wondered.status === "fulfilled" && !caring?.first ? wondered.value : { candidates: [] };
   const kind = (c: ListenCandidate) => isKind(c.te, heardTe, situation) && !asksAgainAboutFood(c.te, eaten);
   const check = async (en: string): Promise<{ support: Support; verdicts: CandidateVerdict[] }> => {
-    const [meaning, verdicts] = await timed("checks", Promise.all([
-      en ? checkMeaning(heardTe, en, [elder.roman]) : UNSURE,
+    const [support, verdicts] = await timed("checks", Promise.all([
+      meaningSupport(heardTe, en, elder),
       judgeCandidates(first.candidates.filter(kind), heardTe, en, elder, situation, said),
     ]));
-    const wrong = hasStrayScript(en, "latin") || speakerNamed(heardTe, en, elder).mismatch;
-    return { support: wrong && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning, verdicts };
+    return { support, verdicts };
   };
   let { support, verdicts } = await check(heardEn);
   // A translation that fails its check is tried without a sentence of its own, then once more on her words alone. Before
@@ -307,6 +306,18 @@ export async function respond(
     question = await timed("checks", byHand);
   }
   return result(heardTe, heardEn || null, support, question, timings, start);
+}
+
+/** Her English with the family's word for her and with "my" and "your" as she said them. */
+export function herWords(heardTe: string, en: string, elder: Elder): string {
+  return ownership(heardTe, speakerNamed(heardTe, en, elder).english).english;
+}
+
+/** The meaning check of her line: Prism and code, plus English letters only and the right person named. */
+export async function meaningSupport(heardTe: string, en: string, elder: Elder): Promise<Support> {
+  const meaning = en ? await checkMeaning(heardTe, en, [elder.roman]) : UNSURE;
+  const wrong = hasStrayScript(en, "latin") || speakerNamed(heardTe, en, elder).mismatch;
+  return wrong && meaning.status === "ok" ? { status: "listen", reasons: ["changed"] } : meaning;
 }
 
 /**

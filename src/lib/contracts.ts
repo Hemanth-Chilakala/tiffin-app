@@ -231,6 +231,87 @@ export const LetterResponse = z.object({
   readOnce: z.boolean().optional(),
 });
 
+/**
+ * Talk together: two people, two phones. The young one speaks English, the elder Telugu, and each hears the other in
+ * their own language, in the other's own voice. Tokens travel in "x-tiffin-token", as for stories.
+ *
+ * POST   /api/talk                          public  TalkCreateRequest -> TalkCreateResponse
+ * GET    /api/talk/:id/join                 invite  -> TalkInvite: whose link this is, before saying yes. Opening the page changes nothing
+ * POST   /api/talk/:id/join                 invite  TalkJoinRequest -> 204, once: from then on only that phone is the elder, and the invite is dead. The same token again is fine, for a lost answer
+ * GET    /api/talk/:id?rev=n                either  -> TalkState, or 204 when nothing changed since rev n
+ * PUT    /api/talk/:id/voice                either  body: WAV, 5 to 15 s, of the person reading `line` -> TalkVoiceResponse. Refused once a voice was accepted
+ * POST   /api/talk/:id/turns                either  multipart: audio (WAV, at most 20 s), key (made up by the phone, so a repeat is the same turn) -> TalkTurn
+ * GET    /api/talk/:id/turns/:turnId/audio?kind=voice|original   either -> WAV
+ * GET    /api/talk/:id/line                 either  -> WAV, the consent line read aloud slowly, for someone who would rather repeat than read
+ * DELETE /api/talk/:id                      either  -> 204, ends it for both and removes every recording and word
+ */
+export const TalkSide = z.enum(["young", "elder"]);
+/** "alone": the elder is the made-up Ammamma, so one person can try it. Every page that shows her says she is made up. */
+export const TalkMode = z.enum(["together", "alone"]);
+export const TalkName = z.string().trim().min(1).max(40);
+export const TalkCreateRequest = z.object({
+  mode: TalkMode,
+  /** What the elder calls the young one. */
+  young: TalkName,
+  /** What the young one calls the elder. Ignored in "alone", where she is Ammamma. */
+  elder: Story.shape.elder.optional(),
+});
+export const TalkCreateResponse = z.object({ talkId: z.string(), youngToken: z.string(),
+  /** Goes to the elder, who trades it for a token of their own. The one who sent the link can so never speak as the elder. Null in "alone". */
+  inviteToken: z.string().nullable(),
+});
+export const TalkInvite = z.object({ young: z.string(), elder: Story.shape.elder, open: z.boolean() });
+/** The elder's phone makes its own secret and keeps it before asking, so an answer lost on the way does not lock them out. */
+export const TalkJoinRequest = z.object({ elderToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
+
+export const TalkVoiceResponse = z.object({
+  ok: z.boolean(),
+  /** Why the clip cannot be used: too little speech, the line (or its two words) not heard, or too noisy or faint to copy. */
+  reason: z.enum(["too_short", "line_not_heard", "not_clear"]).nullable(),
+});
+
+export const TalkWords = z.object({
+  lang: z.enum(["te-IN", "en-IN"]),
+  text: z.string(),
+  /** Telugu in English letters. Null for English. */
+  roman: z.string().nullable(),
+});
+export const TalkTurn = z.object({
+  id: z.string(),
+  from: TalkSide,
+  /** The key the phone gave it. Only the speaker gets it, to know their own recording again. */
+  key: z.string().optional(),
+  /** "again": not carried across, because it was not heard or did not pass the checks. Nothing is spoken for it. */
+  status: z.enum(["working", "ready", "again"]),
+  reason: z.enum(["not_heard", "not_sure", "unkind", "failed"]).nullable(),
+  /** What the speaker said, in the language they said it in. */
+  heard: TalkWords.nullable(),
+  /** The same in the other language: what the listener hears. For `own` turns, the meaning to read, or null when it is not certain. */
+  said: TalkWords.nullable(),
+  /** The speaker used the listener's language themselves, so the listener hears the recording itself, not a copy. */
+  own: z.boolean(),
+  /** Young turns only: what the Telugu says, put back into English without seeing the original, so the speaker can judge it. */
+  backEn: z.string().nullable(),
+  /** Elder turns only: one thing the young one can ask back, in Telugu, themselves. May arrive a moment after the turn. */
+  question: Phrase.nullable(),
+  /** Length and loudness of what the listener hears. */
+  voiceMs: z.number().positive().nullable(),
+  envelope: z.object({ fps: z.number(), values: z.array(z.number()) }).nullable(),
+});
+export const TalkState = z.object({
+  id: z.string(),
+  rev: z.number().int().nonnegative(),
+  mode: TalkMode,
+  /** Which of the two this token belongs to. */
+  you: TalkSide,
+  young: z.object({ name: z.string(), joined: z.boolean(), voiceReady: z.boolean() }),
+  elder: z.object({ te: z.string(), roman: z.string(), joined: z.boolean(), voiceReady: z.boolean() }),
+  /** What to read aloud, once, before talking: the consent and the voice sample in one. Null once your voice is ready. */
+  line: TalkWords.nullable(),
+  turns: z.array(TalkTurn),
+  expiresAt: z.string(),
+});
+
 /** GET /api/status  tells the interface whether live features can run right now */
 export const StatusResponse = z.object({ live: z.boolean(), reason: z.enum(["ok", "budget", "paused", "busy"]) });
 
@@ -259,5 +340,14 @@ export type FamilyLanguage = z.infer<typeof FamilyLanguage>;
 export type FamilyStory = z.infer<typeof FamilyStory>;
 export type LetterLine = z.infer<typeof LetterLine>;
 export type LetterResponse = z.infer<typeof LetterResponse>;
+export type TalkSide = z.infer<typeof TalkSide>;
+export type TalkMode = z.infer<typeof TalkMode>;
+export type TalkCreateResponse = z.infer<typeof TalkCreateResponse>;
+export type TalkInvite = z.infer<typeof TalkInvite>;
+export type TalkJoinRequest = z.infer<typeof TalkJoinRequest>;
+export type TalkVoiceResponse = z.infer<typeof TalkVoiceResponse>;
+export type TalkWords = z.infer<typeof TalkWords>;
+export type TalkTurn = z.infer<typeof TalkTurn>;
+export type TalkState = z.infer<typeof TalkState>;
 export type StatusResponse = z.infer<typeof StatusResponse>;
 export type ErrorCode = z.infer<typeof ErrorCode>;

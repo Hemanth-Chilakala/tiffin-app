@@ -89,9 +89,26 @@ export function visitorId(request: Request): string {
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
 
-export function publicLimits(route: "listen" | "practice" | "call" | "call_voice" | "call_next" | "story" | "say" | "letter" | "family", request: Request): Limit[] {
+type Route = "listen" | "practice" | "call" | "call_voice" | "call_next" | "story" | "say" | "letter" | "family" | "talk" | "talk_turn" | "talk_voice" | "talk_line";
+
+export function publicLimits(route: Route, request: Request): Limit[] {
   const l = config().limits;
   const visitor = visitorId(request);
+  if (route === "talk")
+    return [
+      { key: `talk:v:${visitor}`, max: l.talksPerVisitorPerDay, windowMs: DAY },
+      { key: "talk:all", max: l.talksPerDay, windowMs: DAY },
+    ];
+  if (route === "talk_turn")
+    return [
+      { key: `talk_turn:v:${visitor}`, max: l.talkTurnsPerVisitorPerHour, windowMs: HOUR },
+      { key: "talk_turn:all", max: l.talkTurnsPerDay, windowMs: DAY },
+    ];
+  if (route === "talk_voice" || route === "talk_line")
+    return [
+      { key: `${route}:v:${visitor}`, max: l.talkVoicesPerVisitorPerHour, windowMs: HOUR },
+      { key: `${route}:all`, max: l.talkVoicesPerDay, windowMs: DAY },
+    ];
   if (route === "story")
     return [
       { key: `story:v:${visitor}`, max: l.storiesPerVisitorPerDay, windowMs: DAY },
