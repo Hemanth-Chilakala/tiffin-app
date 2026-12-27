@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { readWav, writeWav, type Pcm } from "../../../../scripts/wav";
+import { readWav, writeWav, type Pcm } from "../../wav";
 import { teluguName } from "../../client/telugu-name";
 import { speak, transcribeClip } from "../sarvam";
 import { hasTelugu, roughRoman, similar, skeleton, words as split } from "../text/telugu";

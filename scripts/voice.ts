@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { paidCall } from "../src/lib/server/sarvam/client";
 import { charCost, PRICE } from "../src/lib/server/sarvam/pricing";
-import { readWav, trimSilence, type Pcm } from "./wav";
+import { readWav, trimSilence, type Pcm } from "../src/lib/wav";
 
 export interface Voice {
   speaker: string;

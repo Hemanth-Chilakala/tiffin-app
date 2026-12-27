@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TalkState, TalkTurn } from "../../src/lib/contracts";
-import { readWav } from "../../scripts/wav";
+import { readWav } from "../../src/lib/wav";
 import { canRecord, goneReason, initialPhone, nextVoice, phaseOf, talkReducer, troubleOf } from "../../src/lib/client/talk/machine";
 import { finishClip, wavBlob } from "../../src/lib/client/talk/wav";
 import { elderLink, elderToken, forgetTalk, rememberElder, savedTalk, saveTalk, youngLink } from "../../src/lib/client/talk/links";

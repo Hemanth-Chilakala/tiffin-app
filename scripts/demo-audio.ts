@@ -16,7 +16,7 @@ import { transcribeClip, type Word } from "../src/lib/server/sarvam/stt";
 import { cer, missingWords, normalise } from "../eval/lib/text";
 import { assertAllowance, actorSpent } from "./budget";
 import { VOICES, synthesise } from "./voice";
-import { concat, msOf, silence, writeWav, type Pcm } from "./wav";
+import { concat, msOf, silence, writeWav, type Pcm } from "../src/lib/wav";
 
 const ALLOWANCE = 40;
 const OUT_DIR = ".scratch/C/demo-audio";

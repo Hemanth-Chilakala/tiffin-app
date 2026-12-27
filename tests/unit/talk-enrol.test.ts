@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { writeWav } from "../../scripts/wav";
+import { writeWav } from "../../src/lib/wav";
 import { key, levelVerdict, lineHeard, makeCheckVoice, makeLine, makeReadLine, matchLine, measure, stockVoice, voiceSample } from "../../src/lib/server/talk/enrol";
 import { pickTwo, WORDS_EN, WORDS_TE } from "../../src/lib/server/talk/enrol-words";
 import type { ConsentLine } from "../../src/lib/server/talk/ports";

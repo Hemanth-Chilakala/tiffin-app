@@ -1,4 +1,4 @@
-import { writeWav } from "../../../../scripts/wav";
+import { writeWav } from "../../wav";
 import { SILENCE_PEAK } from "../capture";
 import { MIN_TURN_MS } from "../hold-machine";
 import type { ClipKind } from "./machine";

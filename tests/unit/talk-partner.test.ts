@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { writeWav } from "../../scripts/wav";
+import { writeWav } from "../../src/lib/wav";
 import { DAYS } from "../../src/lib/server/call-days";
 import { HER_VOICE, reply } from "../../src/lib/server/call";
 import { setLedger } from "../../src/lib/server/sarvam/client";

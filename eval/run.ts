@@ -18,7 +18,7 @@ import { LocalLedger } from "../src/lib/server/sarvam/ledger-local";
 import { charCost, chatCost, PRICE, prismCost, sttCost, tokenUpperBound } from "../src/lib/server/sarvam/pricing";
 import { assertAllowance } from "../scripts/budget";
 import { synthesise, VOICES } from "../scripts/voice";
-import { readWav, writeWav, msOf } from "../scripts/wav";
+import { readWav, writeWav, msOf } from "../src/lib/wav";
 import { loadDataset, RawRun, type Dataset, type Item, type ListenRecord, type SupportRecord } from "./lib/data";
 import { markdownReport, reviewSheet } from "./lib/report";
 import { score } from "./lib/score";
