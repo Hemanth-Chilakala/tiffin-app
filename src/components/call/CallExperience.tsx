@@ -260,7 +260,7 @@ export function CallExperience({ ringing = false }: { /** They pressed "Call" on
                   Call her again
                 </button>
                 <Link className="txt" href="/ways">
-                  See all five ways
+                  See all the ways
                 </Link>
               </div>
             </>

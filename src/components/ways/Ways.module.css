@@ -1,6 +1,6 @@
-/* A tall tiffin: five low tiers, each wide enough for a name and one line. */
+/* A tall tiffin: six low tiers, each wide enough for a name and one line. */
 .ways {
-  --carrier: min(44vw, 74vh);
+  --carrier: min(42vw, 64vh);
   margin-top: 40px;
 }
 
