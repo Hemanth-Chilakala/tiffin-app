@@ -226,7 +226,7 @@ function Latest({ turn, phone, name, alone }: { turn: TalkTurn | null; phone: Ta
     return (
       <>
         <h1 className="big" data-size="m">That one did not come across.</h1>
-        <p className="mid">{alone ? "Her answer got lost. Say something else to her." : `Tiffin was not sure of the meaning, so it asked ${name} to say it again.`}</p>
+        <p className="mid">{alone ? "Her answer got lost. Say something else to her." : `${turn.reason === "not_sure" ? "Tiffin was not sure of the meaning" : turn.reason === "not_heard" ? "Tiffin could not make out the words" : "Something went wrong on the way"}, so it asked ${name} to say it again.`}</p>
       </>
     );
   const english = (turn.own ? turn.heard : turn.said) ?? turn.heard;

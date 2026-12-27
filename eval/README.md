@@ -133,6 +133,12 @@ allowance. The test audio is cached in `.data/eval-audio/` and is never committe
 `fixtures/saved-run.json` is hand-written, not model output. It exists so the scoring can be built and tested without
 spending anything (`eval/lib/score.test.ts`).
 
+## Talk together
+
+`talk/turns.ts` holds the lines for both directions, `dev` and `unseen`, and the planted mistranslations. `talk/make-clips.ts`
+speaks them with synthetic voices, `talk/run.ts` carries each one through the app's own code, and `talk/checks.ts` runs the
+planted ones. The unseen lines were run once, on 27 December, before the last small changes. The numbers are in the main README.
+
 ## What it cannot tell you
 
 - How the pipeline does on a real, older voice over a phone speaker. Synthetic speech is easier,

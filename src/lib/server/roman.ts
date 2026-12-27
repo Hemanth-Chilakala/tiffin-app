@@ -262,7 +262,7 @@ const BORROWED: Record<string, string> = {
   జాబ: "job", జాయిన: "join", లైసెన్స: "licence", మీటింగ: "meeting", డ్రైవింగ: "driving", టెస్ట: "test", ఎగ్జామ్స: "exams", స్టార్ట: "start", ఆఫీస: "office", స్కూల: "school", కాలేజ: "college", బస్స: "bus", బస: "bus", ట్రైన: "train", కార: "car", బైక: "bike",
   ఫ్లైట: "flight", టికెట: "ticket", ఫోన: "phone", కాల: "call", మెసేజ: "message", ల్యాప్‌టాప: "laptop", ల్యాప్టాప: "laptop", కంప్యూటర: "computer", టీచర: "teacher",
   డాక్టర: "doctor", హాస్పిటల: "hospital", ఆపరేషన: "operation", ఇంటర్వ్యూ: "interview", ప్రమోషన: "promotion", ప్రాజెక్ట: "project", ఎగ్జామ: "exam", క్లాస: "class",
-  ఇంగ్లీష: "English", సండే: "Sunday", మండే: "Monday", హ్యాపీ: "happy", బర్త్‌డే: "birthday", పార్టీ: "party", ఫ్రెండ: "friend", హోటల: "hotel", రూమ: "room", టీమ: "team",
+  లేట: "late", హలో: "hello", హాయ: "hi", ఇంగ్లీష: "English", సండే: "Sunday", మండే: "Monday", హ్యాపీ: "happy", బర్త్‌డే: "birthday", పార్టీ: "party", ఫ్రెండ: "friend", హోటల: "hotel", రూమ: "room", టీమ: "team",
   మేనేజర: "manager", కంపెనీ: "company", ఇంజనీర: "engineer", వీసా: "visa", పాస: "pass", ఫీజ: "fees", కేక: "cake", వీడియో: "video", రేడియో: "radio", టీవీ: "TV",
 };
 /** కాల and కార start Telugu words too (కాలం, కారం), so those need the English ending ్. */

@@ -32,7 +32,8 @@ export function unlessStopping<T>(fallback: T): (err: unknown) => T {
 }
 
 const CLONE_TIMEOUT_MS = 8000;
-const TRIES = 2;
+/** An elder whose copied voice fails twice is heard in her own recording instead; the young one has no such way out. */
+const TRIES: Record<Lang, number> = { "en-IN": 2, "te-IN": 3 };
 
 /** The clip as the listener gets it: silence trimmed, with its length and loudness. */
 export function asSpoken(wav: Uint8Array): SpokenClip {
@@ -42,14 +43,14 @@ export function asSpoken(wav: Uint8Array): SpokenClip {
 
 /**
  * `text` in the speaker's own voice, released only once speech recognition hears it saying the same: numbers, "not",
- * names, nothing twice and nothing cut off. One more try, then null, and nothing is spoken.
+ * names, nothing twice and nothing cut off. Tried again once or twice, then null, and nothing is spoken in a copied voice.
  */
 export async function voiced(
   speakAs: SpeakAs, transcribe: Transcribe, sample: Uint8Array, text: string, lang: Lang, tries: VoiceTry[] = [],
 ): Promise<SpokenClip | null> {
   // "₹5000" and "80%" go to the voice in words, in the language of the line.
   const said = spokenForm(text, lang);
-  for (let i = 0; i < TRIES; i++) {
+  for (let i = 0; i < TRIES[lang]; i++) {
     const wav = trimSilence(await speakAs(sample, said, lang, CLONE_TIMEOUT_MS));
     const pcm = readPcm(wav);
     const ms = pcm ? durationMs(pcm) : 0;

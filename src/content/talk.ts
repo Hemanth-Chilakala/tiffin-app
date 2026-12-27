@@ -4,7 +4,7 @@ import type { TalkTurn } from "@/lib/contracts";
 type Reason = NonNullable<TalkTurn["reason"]>;
 
 /** First things to say to the made-up Ammamma, for someone who does not know where to begin. */
-export const STARTERS = ["I just got home from work. What did you cook today?", "It has been raining here all day. How is it there?", "I tried to make your dal. It did not come out like yours."] as const;
+export const STARTERS = ["I just got home from work. What did you cook today?", "It has been raining here all day. How is it there?", "I tried to cook like you yesterday. It did not come out like yours."] as const;
 
 export const YOUNG = {
   trouble: {

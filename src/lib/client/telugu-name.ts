@@ -46,6 +46,12 @@ const VOWELS: [string, string, string][] = [
   ["aa", "ఆ", "ా"], ["ai", "ఐ", "ై"], ["au", "ఔ", "ౌ"], ["ou", "ఔ", "ౌ"], ["ee", "ఈ", "ీ"], ["ii", "ఈ", "ీ"], ["oo", "ఊ", "ూ"], ["uu", "ఊ", "ూ"],
   ["a", "అ", ""], ["i", "ఇ", "ి"], ["u", "ఉ", "ు"], ["e", "ఎ", "ె"], ["o", "ఒ", "ొ"],
 ];
+/** In names, "e" and "o" are long before a single consonant (Hema, Gopi, Ramesh) and short before two (Reddy, Venkat). */
+const LONG: Record<string, [string, string]> = { e: ["ఏ", "ే"], o: ["ఓ", "ో"] };
+function beforeOneConsonant(rest: string): boolean {
+  const c = CONSONANTS.find(([s]) => rest.startsWith(s));
+  return !!c && /^([aeiou]|$)/.test(rest.slice(c[0].length));
+}
 const VIRAMA = "్";
 
 function bySound(word: string): string {
@@ -54,7 +60,8 @@ function bySound(word: string): string {
   for (let i = 0; i < word.length; ) {
     const vowel = VOWELS.find(([s]) => word.startsWith(s, i));
     if (vowel) {
-      out += open ? vowel[2] : vowel[1];
+      const long = LONG[vowel[0]];
+      out += long && beforeOneConsonant(word.slice(i + 1)) ? long[open ? 1 : 0] : open ? vowel[2] : vowel[1];
       open = false;
       i += vowel[0].length;
       continue;

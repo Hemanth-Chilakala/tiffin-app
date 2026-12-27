@@ -55,9 +55,10 @@ export async function carryElderTelugu(te: string, c: CarryContext): Promise<Car
     ({ en, support } = passed);
   }
   if (trace) trace.said = en;
-  const spoken = await (en === first ? early : speak(en));
+  // Her words passed their check. If the copied voice would not say them right ("I made" came out as "I met", 27 Dec), the
+  // young one hears her own Telugu and reads the English, rather than an elder being asked to repeat herself.
+  const spoken = (await (en === first ? early : speak(en))) ?? c.recording();
   mark("spoken");
-  if (!spoken) return { kind: "again", reason: "failed", heard };
   return {
     kind: "ready", heard, said: c.words(en, "en-IN"), own: false, backEn: null, spoken,
     question: Promise.resolve().then(() => questionFor(te, c)),

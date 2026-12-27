@@ -12,7 +12,11 @@ describe("a name typed in English letters", () => {
     expect(teluguName("Kamala")).toBe("కమల");
     expect(teluguName("Ganga amma")).toBe("గంగ అమ్మ");
     expect(teluguName("Peddhamma")).toBe("పెద్దమ్మ");
-    expect(teluguName("Ramesh")).toBe("రమెష్");
+    expect(teluguName("Ramesh")).toBe("రమేష్");
+    expect(teluguName("Hema")).toBe("హేమ");
+    expect(teluguName("Gopi")).toBe("గోపి");
+    expect(teluguName("Venkat")).toBe("వెంకట్");
+    expect(teluguName("Reddy")).toMatch(/^రెడ్డ/u);
   });
   it("gives nothing for text with no letters", () => {
     expect(teluguName(" 123 ")).toBe("");

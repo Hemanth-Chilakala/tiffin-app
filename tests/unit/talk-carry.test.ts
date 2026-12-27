@@ -4,6 +4,7 @@ import { AppError } from "../../src/lib/server/errors";
 import { BusyError, SarvamError, setLedger } from "../../src/lib/server/sarvam/client";
 import { LocalLedger } from "../../src/lib/server/sarvam/ledger-local";
 import type { Transcript } from "../../src/lib/server/sarvam/stt";
+import { asSpoken } from "../../src/lib/server/talk/carry-voice";
 import { makeCarry, type CarryParts, type CarryTrace } from "../../src/lib/server/talk/carry";
 import { echoFailures, spokenForm } from "../../src/lib/server/talk/carry-echo";
 import { elderNamed } from "../../src/lib/server/talk/carry-hear";
@@ -141,7 +142,7 @@ describe("carry: an elder's Telugu", () => {
     expect(r).toEqual({ kind: "again", reason: "not_sure", heard: expect.objectContaining({ text: ELDER_TE }) });
   });
 
-  it("tries the voice once more when it is heard saying something else, then gives up", async () => {
+  it("tries the voice once more when it is heard saying something else, then plays her own recording", async () => {
     fakeModels();
     const once = parts({ te: ELDER_TE, echo: ["Today I made pulihora. Your grandfather did not like it.", ELDER_EN] });
     const r1 = await makeCarry(once.parts)(input());
@@ -149,7 +150,8 @@ describe("carry: an elder's Telugu", () => {
     expect(once.spoken).toHaveLength(2);
     const never = parts({ te: ELDER_TE, echo: ["Today I made pulihora. Your grandfather liked it a lot. A lot."] });
     const r2 = await makeCarry(never.parts)(input());
-    expect(r2).toMatchObject({ kind: "again", reason: "failed" });
+    // Her recording, not the copy that said something else.
+    expect(r2).toMatchObject({ kind: "ready", own: false, spoken: { bytes: asSpoken(input().audio.bytes).bytes } });
     expect(never.spoken).toHaveLength(2);
   });
 

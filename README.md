@@ -5,15 +5,34 @@
 "Tinnava?" is Telugu for "Have you eaten?" It is how many of our grandparents say they are thinking of us. Then the
 call goes quiet. They speak Telugu, we half understand it, and nobody knows what to say next.
 
-Tiffin helps you keep that conversation going. **It does not talk for you. It helps you talk.** An interpreter could speak
-in your place, but a grandparent rang to hear *you*. So the last word on every screen is yours to say.
+**Talk today in your language. Tomorrow, a little more in theirs.** With Tiffin you speak English and they hear you in
+Telugu, in your own voice. They speak Telugu and you hear them in English, in theirs. A stranger's voice reading out a
+translation is not a call home. After each thing they say, Tiffin gives you one question to ask back in Telugu, yourself.
+When you do, they hear you, not a copy.
 
-### [Call Ammamma now](https://tiffin-516836776248.asia-south1.run.app/call)
+### [Hear yourself speak Telugu](https://tiffin-516836776248.asia-south1.run.app/talk)
 
-No sign-up, no Telugu keyboard, nobody to disturb. She is a made-up grandmother, but the call is live: she hears your
-Telugu, answers in her own voice, and Tiffin helps you ask her the next question.
+Press "Try it alone". Read one line aloud, say something in English, and hear yourself say it in Telugu. A made-up
+Ammamma answers. No sign-up, and nobody else is needed.
+
+Or [practise with her in Telugu](https://tiffin-516836776248.asia-south1.run.app/call): the call is live, and Tiffin helps you ask her the next question.
 
 ![The practice call, from her words to your question](docs/call.png)
+
+## Talk together
+
+1. **You make a talk** and send one WhatsApp link. It opens in Telugu on their phone. No app, no account.
+2. **Each of you reads one line aloud.** It is the yes to copying your voice, and the voice sample, in one. It ends with two
+   words that change every time, so a recording made earlier does not fit.
+3. **Hold the lid, talk, let go.** The other phone speaks a few seconds later, in the other language and in your voice.
+   The words are on the screen, and their own Telugu is one tap away.
+4. **End it, and Tiffin deletes its copies**: samples, recordings and words. If nobody ends it, that happens after two hours.
+   Sarvam, which does the speech work, may keep what it was sent for some time.
+
+What Tiffin will not do is guess in someone's voice. Every line is translated, checked by code and Prism, spoken, and then
+*heard back* and compared before anyone hears it. A line whose meaning does not match is
+never said: the speaker is asked to say it again. If only her copied voice comes out wrong, you hear her own Telugu and read the English.
+The link works once and then belongs to that phone, so the person who sent it cannot speak as the other.
 
 ## Three gaps, three answers
 
@@ -26,10 +45,11 @@ Telugu, answers in her own voice, and Tiffin helps you ask her the next question
 It is for people who grew up hearing Telugu and never learned to read it. So nothing important is ever shown only in
 Telugu script.
 
-## Five ways to use it
+## Six ways to use it
 
 | | | |
 | --- | --- | --- |
+| [**Talk together**](https://tiffin-516836776248.asia-south1.run.app/talk) | instead of a call that goes quiet | Each of you talks in your own language and is heard in the other, in your own voice. |
 | [**Practise a call**](https://tiffin-516836776248.asia-south1.run.app/call) | before the call | Talk to a made-up Ammamma until asking feels easy. |
 | [**Get help on a real call**](https://tiffin-516836776248.asia-south1.run.app/listen) | during the call | Put the call on speaker and open Tiffin on a second device. Hold the button while they talk, let go, and get one question to ask back. |
 | [**Say your own news**](https://tiffin-516836776248.asia-south1.run.app/say) | any time | Type "I got a new job!" and get Telugu you can say, in English letters, with what it really says underneath. |
@@ -83,6 +103,7 @@ during a call the question it gives you is "Ammamma, will you say that once more
 | **Sarvam 105B** | Ammamma's replies, the English meaning, the questions, your own news in Telugu, tidying a handwritten page, and stories in nine more languages. |
 | **Sarvam Prism** | Checks meanings, questions and translations, and decides whether your practice attempt asked the right thing. |
 | **Bulbul v4 Flash** | Ammamma's voice, and the slow reading of each question. |
+| **Instant Voice Cloning** | Says what you said in the other language, in your voice, when you talk together. |
 | **Document AI** | Reads the handwriting. A page is read twice, unless the second reading is too slow, and words where the two differ are marked. |
 | **Mayura** | Second translator, for your own news or a story line that failed its check. |
 | **Transliteration** | Backup reading in English letters when the main one fails its check. |
@@ -117,6 +138,18 @@ On 42 lines we wrote and kept aside while building it, it chose the right kind o
 
 The pages in the table use a handwriting-style font. Real handwriting is harder.
 
+On 27 December we tested "Talk together" on 26 lines we wrote and kept aside while building it, spoken by synthetic
+voices and carried across in a copy of those voices:
+
+| | |
+| --- | --- |
+| Lines that reached the other person | 24 of 26. The other 2 were fine, but were refused, so the speaker is asked to say them again |
+| Of those 24, lines with something wrong in the wording | 3, all from English to Telugu. "Guess what" became "What is it, ma" |
+| Mistranslations we planted, refused | 13 of 13, with none of 8 correct ones refused |
+| Time from letting go to a voice that is ready to play | about 3 seconds, 7 at the slowest, without the time on the network |
+
+We have since added a rule for "What is it, ma". The other two would still get through.
+
 **What these numbers are not.** The voice is synthetic, the set is small, and we tuned Tiffin on these sentences. No
 real grandparent has been recorded or tested yet, and a real, older voice will be harder. The method, the raw results
 and every failure are in [`eval/`](eval/README.md), and you can [try to fool the check yourself](https://tiffin-516836776248.asia-south1.run.app/checks).
@@ -126,11 +159,13 @@ and every failure are in [`eval/`](eval/README.md), and you can [try to fool the
 - **They know, and they decide.** On a real call nothing is heard unless you hold the button, and Tiffin asks you to tell
   them first. A voice note is processed only after its owner presses send (or you confirm that they agreed), and sharing
   it with relatives needs a separate yes. Anyone with the family link can listen until you turn it off.
-- **What Tiffin keeps.** Voice notes, with their words and questions, until you delete them. Not live clips, practice calls,
-  typed news or page photos. Your browser may remember a name, a number, your language and your private links.
+- **What Tiffin keeps.** Voice notes, with their words and questions, until you delete them. Talks only until they end, or for two hours.
+  Not live clips, practice calls, typed news or page photos. Your browser may remember a name, a number, your language and your private links.
 - **What leaves Tiffin.** Audio, typed messages and page photos go to Sarvam, which may keep them for some time. The pages say
   so. Deleting a story cannot remove those copies, or ones that someone saved.
-- **No copied voices.** The practice Ammamma and the slow readings are synthetic, and no real person's voice is imitated.
+- **Copied voices, only with a yes.** Voices are copied in "Talk together" and nowhere else, only after that person has read the
+  consent line aloud, and only to say what they said themselves. The sample is sent with each line instead of being saved as a voice
+  at Sarvam, and Tiffin deletes it when the talk ends. Ammamma and the slow readings are synthetic voices.
 
 ## What it cannot do yet
 
@@ -138,6 +173,7 @@ and every failure are in [`eval/`](eval/README.md), and you can [try to fool the
 - Difficult handwriting is still misread. Marked words are guesses, and an unmarked word can be wrong too.
 - Translations into the nine other languages have not been checked by native speakers.
 - It has not been tested with real elders, or on many different phones.
+- In "Talk together", a line can reach them with a word that is a little off, so the words are always on both screens, and you can play their own Telugu.
 - It can still mishear. That is why their own voice is always the thing to trust.
 
 ## Run it yourself
