@@ -94,13 +94,19 @@ export class FirestoreLedger implements Ledger {
     return db.runTransaction(async (tx) => {
       // The function may run again, so everything it works out starts afresh here.
       const refused = new Map<number, unknown>();
-      const ids = [...new Set(ops.flatMap((op) => (op.type === "change" ? [op.id] : [])))];
+      // A reservation's own entry too: a commit whose reply was lost runs again, and must not count it twice.
+      const ids = [...new Set(ops.map((op) => (op.type === "change" ? op.id : op.entry.id)))];
       const [totalsSnap, ...entrySnaps] = await Promise.all([tx.get(totalsRef), ...ids.map((id) => tx.get(entriesRef.doc(id)))]);
       const entries = new Map(entrySnaps.flatMap((snap, i) => (snap.exists ? [[ids[i]!, snap.data() as LedgerEntry] as const] : [])));
       const totals = totalsSnap.exists ? { ...(totalsSnap.data() as TotalsDoc) } : { settled: PRE_LEDGER_ENTRY.amount, open: 0 };
       const changed = new Map<string, LedgerEntry>();
       ops.forEach((op, i) => {
         if (op.type === "reserve") {
+          const already = entries.get(op.entry.id);
+          if (already) {
+            if (already.kind !== op.entry.kind || already.reservedAmount !== op.entry.reservedAmount) refused.set(i, new Error("ledger entry already taken"));
+            return;
+          }
           try {
             checkReservation(toTotals(totals), op.worstCase);
           } catch (err) {

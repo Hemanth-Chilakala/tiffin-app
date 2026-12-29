@@ -283,6 +283,25 @@ it("drops the result when locking between release and finishing the WAV", async 
   expect(phaseOf(phone)).toBe("ready");
 });
 
+it("in a practice talk, a press while her answer is still coming leaves the playing clip alone; once she has answered it records", async () => {
+  state = { ...base, rev: 2, mode: "alone", turns: [{ ...incoming, from: "young" }, { ...incoming, id: "later", status: "working" }] };
+  await advance(1500);
+  expect(phone.playing).toEqual({ kind: "voice", turnId: "first" });
+  session.press();
+  await advance();
+  expect(phone.playing).toEqual({ kind: "voice", turnId: "first" });
+  expect(audio.paused).toBe(false);
+  expect(phone.recording).toBeNull();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  state = { ...state, rev: 3, turns: [state.turns[0]!, { ...incoming, id: "later" }] };
+  await advance(1500);
+  session.press();
+  await advance();
+  expect(audio.paused).toBe(true);
+  expect(phaseOf(phone)).toBe("recording");
+  session.cancel();
+});
+
 it("plays an interrupted turn on return and skips it once it finishes", async () => {
   state = { ...base, rev: 2, turns: [incoming] };
   await advance(1500);

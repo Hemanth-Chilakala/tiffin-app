@@ -132,6 +132,23 @@ describe("Firestore ledger with two instances", () => {
     expect(await b.totals()).toEqual({ committed: 10.25, settled: 10.25, open: 0 });
   });
 
+  it("counts a reservation once when its committed transaction runs again after a lost reply", async () => {
+    const db = new FakeFirestore();
+    const ledger = new FirestoreLedger(db.asFirestore());
+    const original = db.runTransaction.bind(db);
+    let lost = true;
+    db.runTransaction = async (fn) => {
+      const first = await original(fn);
+      if (!lost) return first;
+      lost = false;
+      return original(fn);
+    };
+    const r = await ledger.reserve("x", 1);
+    expect(await ledger.totals()).toEqual({ committed: 11, settled: 10, open: 1 });
+    await ledger.settle(r.id, 0.2);
+    expect(await ledger.totals()).toEqual({ committed: 10.2, settled: 10.2, open: 0 });
+  });
+
   it("makes the paid request only outside a transaction", async () => {
     const db = new FakeFirestore();
     setLedger(new FirestoreLedger(db.asFirestore()));

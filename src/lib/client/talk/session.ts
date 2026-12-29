@@ -108,8 +108,9 @@ export function talkSession(access: TalkAccess, render: (phone: Phone) => void) 
 
   function begin(clip: ClipKind) {
     if (disposed || document.hidden) return;
-    if (phone.playing) sound.interrupt();
+    // A press that cannot record leaves what is playing alone.
     if (!canRecord(phone, clip)) return;
+    if (phone.playing) sound.interrupt();
     silenceAll();
     unlock();
     retryItem = null;
