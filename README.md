@@ -125,6 +125,10 @@ phone call heard on speaker.
 
 We also planted 24 mistakes in translations. The check caught all 24, and flagged none of the 12 correct ones.
 
+**On 29 December we ran six sentences it had never seen**, kept aside since the first day, as clean audio. The English kept 23 of 24
+facts. The one mistake was "six children" for "seven": Tiffin's own check caught it, and it suggested asking her to say that once
+more. All 12 planted mistakes were caught, none of the 6 correct ones was flagged, and all six questions were respectful.
+
 On 26 December we tested the newer parts on inputs we made up:
 
 | | |
