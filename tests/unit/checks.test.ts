@@ -16,6 +16,19 @@ describe("numbers", () => {
     expect(englishNumbers("It cost 1,250 rupees")).toEqual([1250]);
   });
 
+  it("reads millions and billions, in words and digits, beside lakhs and crores", () => {
+    expect(englishNumbers("They let us have it for fifty million rupees.")).toEqual([50_000_000]);
+    expect(englishNumbers("50 million rupees, 1.5 million people")).toEqual([50_000_000, 1_500_000]);
+    expect(englishNumbers("fifty billion")).toEqual([50_000_000_000]);
+    expect(englishNumbers("millions of people, a billion stars")).toEqual([1_000_000, 1_000_000_000]);
+    expect(englishNumbers("two million five hundred thousand")).toEqual([2_500_000]);
+    expect(englishNumbers("five lakh rupees and 2 crores")).toEqual([500_000, 20_000_000]);
+    expect(teluguNumbers("యాభై మిలియన్ల రూపాయలకి")).toEqual([50_000_000]);
+    expect(numbersMatch("ఐదు కోట్ల రూపాయలకి ఇచ్చారు.", "They let us have it for fifty million rupees.")).toBe(true);
+    expect(numbersMatch("యాభై రూపాయలకి ఇచ్చారు.", "They let us have it for fifty million rupees.")).toBe(false);
+    expect(numbersMatch("యాభై లక్షలకి ఇచ్చారు.", "They let us have it for 50 million.")).toBe(false);
+  });
+
   it("flags a dropped or changed number, not the article 'one'", () => {
     const te = "మా నాన్నగారు 40 రూపాయలకి ఒక పాత సైకిల్ కొన్నారు.";
     expect(numbersMatch(te, "My father bought an old bicycle for 40 rupees.")).toBe(true);

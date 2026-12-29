@@ -16,6 +16,7 @@ const BASES: Record<string, number> = {
 const SCALES: Record<string, number> = {
   వంద: 100, వందలు: 100, వందల: 100, వెయ్యి: 1000, వేయి: 1000, వేలు: 1000, వేల: 1000,
   లక్ష: 100000, లక్షలు: 100000, లక్షల: 100000, కోటి: 10000000, కోట్లు: 10000000, కోట్ల: 10000000,
+  మిలియన్: 1e6, మిలియన్లు: 1e6, మిలియన్ల: 1e6, బిలియన్: 1e9, బిలియన్లు: 1e9, బిలియన్ల: 1e9,
 };
 /** Counts of people with their own forms. */
 const PEOPLE: Record<string, number> = { ఇద్దరు: 2, ఇద్దరం: 2, ముగ్గురు: 3, ముగ్గురం: 3, నలుగురు: 4, నలుగురం: 4 };
@@ -143,6 +144,7 @@ const EN_ORDINALS: Record<string, number> = {
 };
 const EN_SCALES: Record<string, number> = {
   hundred: 100, hundreds: 100, thousand: 1000, thousands: 1000, lakh: 100000, lakhs: 100000, crore: 10000000, crores: 10000000,
+  million: 1e6, millions: 1e6, billion: 1e9, billions: 1e9,
 };
 
 export function englishNumbers(text: string): number[] {
