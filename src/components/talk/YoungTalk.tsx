@@ -258,7 +258,7 @@ function Over({ state, connection }: { state: TalkState | null; connection: Talk
         {ready.length === 0
           ? "Talks close when someone ends them, or after two hours."
           : alone ? "Ammamma is made up. Yours is one link away, and they will hear you like that too."
-          : `${ready.length} ${ready.length === 1 ? "message" : "messages"}, each in both languages. ${own > 0 ? "Next time, one more." : "Next time, say one line in Telugu yourself."}`}
+          : `${ready.length} ${ready.length === 1 ? "message" : "messages"}. ${own > 0 ? "Next time, one more." : "Next time, say one line in Telugu yourself."}`}
       </p>
       <Link className="tier go" href="/talk?with" style={{ ["--c" as string]: "var(--pink)" }}>
         <b>{alone ? "Now talk with yours" : ready.length ? "Talk again" : "Start a new talk"}</b>

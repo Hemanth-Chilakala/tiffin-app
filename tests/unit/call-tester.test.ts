@@ -352,6 +352,7 @@ describe("money in English letters", () => {
     const { letterReading } = await import("../../src/lib/server/roman");
     const roman = letterReading("ఆ ₹50 ఎప్పుడు ఇచ్చారు?", elder);
     expect(roman).not.toContain("₹");
+    expect(letterReading("₹2,500కి కొన్నాను.", elder)).toMatch(/2500 roopaayalaki/);
     expect(roman).toMatch(/yaabhai roopaayalu/i);
   });
 });

@@ -240,8 +240,8 @@ export function lengthenVowels(roman: string, te: string, keep?: string): string
 /** For saying aloud, after the reading has passed its check: numbers as words, and ఏ ("which") as "ye", since "ee" is ఈ ("this"). */
 function forSaying(reading: string, te: string, elder: Elder): string {
   // "₹50" is said "yaabhai roopaayalu"; left as it was it came out "Aa ₹yaabhai" (the /listen demo, 26 Dec).
-  const roman = lengthenVowels(reading, te, elder.roman).replace(/₹\s?(\d+)([a-z]*)/gi, (_, d: string, end: string) => (end ? `${d} roopaayala${end}` : `${d} roopaayalu`));
-  const spelled = roman.replace(/\b\d+\b/g, (d) => {
+  const roman = lengthenVowels(reading, te, elder.roman).replace(/₹\s?(\d+(?:,\d+)*(?:\.\d+)?)([a-z]*)/gi, (_, d: string, end: string) => `${d.replace(/,/g, "")} roopaayal${end ? `a${end}` : "u"}`);
+  const spelled = roman.replace(/(?<!\d\.)\b\d+\b(?!\.\d)/g, (d) => {
     const n = Number(d);
     return NUMBER_WORDS[n] ?? (n > 20 && n < 100 ? `${NUMBER_WORDS[n - (n % 10)]} ${n % 10 === 1 ? "okati" : NUMBER_WORDS[n % 10]}` : d);
   });
