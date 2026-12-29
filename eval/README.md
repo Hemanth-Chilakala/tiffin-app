@@ -137,7 +137,8 @@ spending anything (`eval/lib/score.test.ts`).
 
 `talk/turns.ts` holds the lines for both directions, `dev` and `unseen`, and the planted mistranslations. `talk/make-clips.ts`
 speaks them with synthetic voices, `talk/run.ts` carries each one through the app's own code, and `talk/checks.ts` runs the
-planted ones. The unseen lines were run once, on 27 December, before the last small changes. The numbers are in the main README.
+planted ones. The 26 unseen lines were run once, on 27 December, before some small later changes. Every line, the 2 refused,
+the 3 with wrong wording and the planted ones are in the [Talk together report](results/talk-2026-12-27/report.md). It is text only.
 
 ## What it cannot tell you
 

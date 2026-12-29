@@ -35,7 +35,7 @@ export default function ChecksPage() {
         </dl>
         <p>
           We wrote these small sets ourselves, and no real grandparent has tested Tiffin yet. Real speech will be harder.{" "}
-          <a href="https://github.com/Hemanth-Chilakala/tiffin-app/tree/main/eval">Every result and failure is public.</a>
+          <a href="https://github.com/Hemanth-Chilakala/tiffin-app/tree/main/eval">See the methods and published results.</a>
         </p>
       </section>
 

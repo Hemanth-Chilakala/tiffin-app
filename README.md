@@ -7,7 +7,7 @@ call goes quiet. They speak Telugu, we half understand it, and nobody knows what
 
 **Talk today in your language. Tomorrow, a little more in theirs.** With Tiffin you speak English and they hear you in
 Telugu, in your own voice. They speak Telugu and you hear them in English, in theirs. A stranger's voice reading out a
-translation is not a call home. After each thing they say, Tiffin gives you one question to ask back in Telugu, yourself.
+translation is not a call home. After they reply in Telugu, Tiffin can suggest one question to ask back in Telugu, yourself.
 When you do, they hear you, not a copy.
 
 ### [Hear yourself speak Telugu](https://tiffin-516836776248.asia-south1.run.app/talk)
@@ -29,10 +29,11 @@ Or [practise with her in Telugu](https://tiffin-516836776248.asia-south1.run.app
 4. **End it, and Tiffin deletes its copies**: samples, recordings and words. If nobody ends it, that happens after two hours.
    Sarvam, which does the speech work, may keep what it was sent for some time.
 
-What Tiffin will not do is guess in someone's voice. Every line is translated, checked by code and Prism, spoken, and then
-*heard back* and compared before anyone hears it. A line whose meaning does not match is
-never said: the speaker is asked to say it again. If only her copied voice comes out wrong, you hear her own Telugu and read the English.
-The link works once and then belongs to that phone, so the person who sent it cannot speak as the other.
+Tiffin tries hard not to guess in someone's voice. Every line is translated and checked by code and Prism. Before a copied
+voice plays, Tiffin *listens back* and compares it with the translation. If the checks fail, the speaker is asked to say it
+again. If only her copied voice comes out wrong, you hear her own Telugu and read the English. A mistake can still get
+through, so the words are always on both screens.
+Only the first browser to join can use the invitation, so send it privately to the person you want to talk to.
 
 ## Three gaps, three answers
 
@@ -61,8 +62,8 @@ Hindi, Marathi, Kannada, Tamil, Malayalam, Bengali, Gujarati, Punjabi, Odia or E
 in their own language, and get a Telugu question for a call of their own.
 [Open a sample in ten languages](https://tiffin-516836776248.asia-south1.run.app/family/sample).
 
-**And then the next call.** Every path ends at their phone number, with one line ready to say. One tap gives you a
-calendar reminder for every Sunday, with that line in the notes.
+**And then the next call.** After practice, call them with your opening line ready, or save a weekly Sunday reminder
+with that line in the notes. After a solo talk, invite them to talk with you.
 
 ## What happens when you let go of the button
 
@@ -133,7 +134,7 @@ On 26 December we tested the newer parts on inputs we made up:
 
 | | |
 | --- | --- |
-| Your news in Telugu: facts kept, over 16 messages | 40 of 40 |
+| Your news in Telugu: news keywords matched, over 16 messages | 40 of 40 |
 | Mistakes we planted in that Telugu, caught by the check | 27 of 28, with none of the 12 correct ones flagged |
 | Words read correctly from five printed pages, blurred and tilted | 167 of 186, and 6 of the 179 words shown were wrong without a warning mark |
 
@@ -147,16 +148,17 @@ voices and carried across in a copy of those voices:
 
 | | |
 | --- | --- |
-| Lines that reached the other person | 24 of 26. The other 2 were fine, but were refused, so the speaker is asked to say them again |
+| Ready to play | 24 of 26, including three where the speaker's own recording was played. The other 2 were heard correctly but refused, so the speaker is asked to say them again |
 | Of those 24, lines with something wrong in the wording | 3, all from English to Telugu. "Guess what" became "What is it, ma" |
 | Mistranslations we planted, refused | 13 of 13, with none of 8 correct ones refused |
 | Time from letting go to a voice that is ready to play | about 3 seconds, 7 at the slowest, without the time on the network |
 
-We have since added a rule for "What is it, ma". The other two would still get through.
+We have since added a rule for "What is it, ma". The other two would still get through. Every line, with what was heard
+and said, is in the [Talk together report](eval/results/talk-2026-12-27/report.md).
 
 **What these numbers are not.** The voice is synthetic, the set is small, and we tuned Tiffin on these sentences. No
-real grandparent has been recorded or tested yet, and a real, older voice will be harder. The method, the raw results
-and every failure are in [`eval/`](eval/README.md), and you can [try to fool the check yourself](https://tiffin-516836776248.asia-south1.run.app/checks).
+real grandparent has been recorded or tested yet, and a real, older voice will be harder. See the methods and published
+results in [`eval/`](eval/README.md), and you can [try to fool the check yourself](https://tiffin-516836776248.asia-south1.run.app/checks).
 
 ## Privacy
 
