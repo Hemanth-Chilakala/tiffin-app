@@ -164,13 +164,10 @@ describe("carry: an elder's Telugu", () => {
     expect(trace.voice?.map((v) => v.failures)).toEqual([["length"], []]);
   });
 
-  it("lets short small talk through when Prism only calls it added to, but not a short line naming someone", async () => {
+  it("refuses a short line Prism calls added to, as it refuses any other", async () => {
+    fakeModels({ added: 0.9 }, "Okay dear, I paid the rent.");
+    expect(await makeCarry(parts({ te: "సరే కన్నా." }).parts)(input())).toMatchObject({ kind: "again", reason: "not_sure" });
     fakeModels({ added: 0.9 }, "Is that so, that's good, dear.");
-    const good = await makeCarry(parts({ te: "అవునా, మంచిది కన్నా." }).parts)(input());
-    expect(good).toMatchObject({ kind: "ready", said: { text: "Is that so, that's good, dear." } });
-    fakeModels({ added: 0.9 }, "Ramulu came, dear.");
-    expect(await makeCarry(parts({ te: "రాములు వచ్చాడు కన్నా." }).parts)(input())).toMatchObject({ kind: "again", reason: "not_sure" });
-    fakeModels({ added: 0.9, changed: 0.9 }, "Is that so, that's bad, dear.");
     expect(await makeCarry(parts({ te: "అవునా, మంచిది కన్నా." }).parts)(input())).toMatchObject({ kind: "again", reason: "not_sure" });
   });
 
@@ -311,6 +308,22 @@ describe("the small parts", () => {
     expect(groups.length).toBeGreaterThan(1);
     expect(groups.every((g) => g.length <= 180)).toBe(true);
     expect(groups.join(" ")).toBe(text);
+  });
+
+  it("never loses or splits an amount, a decimal or a time, in a short turn or a long one", () => {
+    const bare = (s: string) => s.replace(/\s+/g, "");
+    const lines = ["The train leaves at 6.30.", "I paid Rs. 500.", "It came to ₹1,250.50 in all.", "Come at 7.30 p.m. tomorrow.", "I need 20. 30 would be fine too."];
+    for (const line of lines) expect(sentenceGroups(line)).toEqual([line]);
+    const long = `${lines.join(" ")} ${"One two three four five six seven eight nine ten. ".repeat(4)}I paid Rs. 500. The bus is at 5.30. 7.30 p.m. is late.`;
+    const groups = sentenceGroups(long);
+    expect(groups.length).toBeGreaterThan(1);
+    expect(bare(groups.join(""))).toBe(bare(long));
+    for (const g of groups) {
+      expect(g).not.toMatch(/\bRs\.$|p\.$|^\d+\.$|^m\./);
+      expect(g).toMatch(/\p{L}/u);
+    }
+    expect(groups.some((g) => g.includes("Rs. 500"))).toBe(true);
+    expect(groups.some((g) => g.includes("7.30 p.m."))).toBe(true);
   });
 
   it("finds the family's word however speech recognition spells it, once, spoken to or about, and leaves other words alone", () => {

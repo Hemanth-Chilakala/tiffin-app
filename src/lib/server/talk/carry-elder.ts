@@ -1,8 +1,5 @@
 import type { Phrase, Support } from "../../contracts";
-import { spokenNumbers } from "../checks/meaning";
 import { againQuestion } from "../checks/question";
-import { kinOf } from "../checks/situation";
-import { words } from "../text/telugu";
 import { askMeaning, herWords, meaningSupport, respond, withoutExtra } from "../listen";
 import type { CarryContext } from "./carry";
 import { keepNamesRule } from "./carry-names";
@@ -48,7 +45,7 @@ export async function carryElderTelugu(te: string, c: CarryContext): Promise<Car
       const other = await o;
       return other && other !== first ? { en: other, support: await meaningSupport(te, other, elder) } : null;
     }).map((p) => p.catch(unlessStopping(null))));
-    const passed = tried.find((t) => t?.support.status === "ok") ?? (smallTalk(te, first, support) ? { en: first, support } : undefined);
+    const passed = tried.find((t) => t?.support.status === "ok");
     if (trace) Object.assign(trace, { meanings: [first, ...tried.map((t) => t?.en ?? "")], support: [support, ...tried.map((t) => t?.support ?? null)] });
     mark("second");
     if (!passed) return { kind: "again", reason: "not_sure", heard };
@@ -63,20 +60,6 @@ export async function carryElderTelugu(te: string, c: CarryContext): Promise<Car
     kind: "ready", heard, said: c.words(en, "en-IN"), own: false, backEn: null, spoken,
     question: Promise.resolve().then(() => questionFor(te, c)),
   };
-}
-
-const SMALL_OPENERS = new Set("i is isn't okay ok yes no good very that that's have did are oh so take sleep eat come go what how alright fine thank thanks bye well really sure".split(" "));
-
-/**
- * "అవునా, మంచిది కన్నా." ("Is that so? Good, dear.") came back as "Is that so, that's good, dear." and Prism called it
- * added to, twice (unseen set, 27 Dec). A short line with no number, name or person in it, flagged only as "added", still
- * goes through: asking an elder to repeat "good, dear" is worse than a "that's" too many. Anything else stays refused.
- */
-export function smallTalk(te: string, en: string, support: Support): boolean {
-  // Telugu names cannot be told by their letters, so the English must hold no capitalised word but those that open small talk.
-  const capitals = en.match(/\b[A-Z][a-z']*/g) ?? [];
-  return words(te).length <= 4 && support.reasons.length === 1 && support.reasons[0] === "added" && capitals.every((w) => SMALL_OPENERS.has(w.toLowerCase()))
-    && spokenNumbers(te).length === 0 && !words(te).some((w) => kinOf(w) && !/^(కన్నా|నాన్నా|అమ్మా|బంగారం|బుజ్జీ)$/u.test(w));
 }
 
 /** One question to ask her back, from /listen as it is, started only once the turn is done. Null when nothing passed. */

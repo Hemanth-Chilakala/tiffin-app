@@ -10,9 +10,21 @@ import type { Carried } from "./ports";
 
 /** Say it your way takes a line of up to 200 characters; a longer turn goes in groups of whole sentences. */
 const GROUP_CHARS = 180;
+/** A dot that ends a short form, not a sentence: "Rs. 500", "7.30 p.m. today", "Dr. Rao". */
+const SHORT_FORM = /(?:^|[\s(.])(?:rs|mr|mrs|ms|dr|st|no|vs|etc|approx|[a-z])\.$/i;
+const hasLetter = (s: string) => /\p{L}/u.test(s);
 
+/** Cuts only at spaces after a sentence ends, so nothing is lost and no amount, decimal or time is split. */
 export function sentenceGroups(text: string): string[] {
-  const sentences = text.match(/[^.!?]+[.!?]*["”')\]]*/g)?.map((s) => s.trim()).filter((s) => /\p{L}/u.test(s)) ?? [];
+  const whole = text.trim();
+  if (!hasLetter(whole)) return [];
+  if (whole.length <= GROUP_CHARS) return [whole];
+  const sentences: string[] = [];
+  for (const piece of whole.split(/(?<=[.!?]["”')\]]*)\s+/)) {
+    const last = sentences.at(-1);
+    if (last !== undefined && (SHORT_FORM.test(last) || !hasLetter(last) || !hasLetter(piece))) sentences[sentences.length - 1] = `${last} ${piece}`;
+    else sentences.push(piece);
+  }
   const groups: string[] = [];
   for (const s of sentences) {
     const last = groups.at(-1);
