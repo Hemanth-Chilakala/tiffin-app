@@ -65,7 +65,7 @@ export function DemoExperience({ demo, art }: { demo: Demo; art: Art }) {
               </h1>
               <p className="mid">That is “Have you eaten?” in Telugu. Speak English, and they hear you in Telugu, in your own voice.</p>
               <Link className="tier go" style={{ ["--c" as string]: "var(--pink)" }} href="/talk">
-                <b>Talk together</b>
+                <b>Talk, or try it alone</b>
               </Link>
               <div className={styles.links}>
                 <Link className="txt" href="/call?ring">

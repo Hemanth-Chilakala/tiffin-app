@@ -173,7 +173,7 @@ export function ElderJoin({ phone }: { phone: JoinPhone }) {
     <Page theme="mari">
       <div>
         <h1 className={page.say}>{words}</h1>
-        {names && canJoin ? <p className={page.text}>{T.how}</p> : null}
+        {names && canJoin ? <><p className={page.text}>{T.how}</p><p className={`${page.text} ${styles.before}`}>{T.before}</p></> : null}
         {names && status === "offline" ? <p className={page.problem} role="alert">{T.offline}</p> : null}
       </div>
       <Carrier

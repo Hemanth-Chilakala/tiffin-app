@@ -257,7 +257,7 @@ export const TalkCreateRequest = z.object({
   elder: Story.shape.elder.optional(),
 });
 export const TalkCreateResponse = z.object({ talkId: z.string(), youngToken: z.string(),
-  /** Goes to the elder, who trades it for a token of their own. The one who sent the link can so never speak as the elder. Null in "alone". */
+  /** Goes to the elder, who trades it for a token of their own. The first phone to join keeps it, and it opens nothing after that. Null in "alone". */
   inviteToken: z.string().nullable(),
 });
 export const TalkInvite = z.object({ young: z.string(), elder: Story.shape.elder, open: z.boolean() });

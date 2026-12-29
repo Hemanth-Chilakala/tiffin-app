@@ -125,11 +125,11 @@ export function YoungTalk({ phone, invite }: { phone: TalkPhone; invite: { url: 
             mode="hold"
             label={doing === "recording" ? "Let go when done" : doing === "sending" ? "One moment" : "Hold and talk"}
             active={doing === "recording"}
-            disabled={doing === "sending" || doing === "waiting_for_them"}
+            disabled={doing === "sending" || doing === "waiting_for_them" || (alone && !!last && last.status === "working")}
             onPress={phone.press}
             onRelease={phone.release}
             onCancel={phone.cancel}
-            describedBy={look === "hear" ? undefined : "talk-note"}
+            describedBy={look === "hear" || (doing === "ready" && shown?.question) ? undefined : "talk-note"}
           />
           <div>
             {phone.canRetry && phone.retry ? <button type="button" className="txt" onClick={phone.retry}>Send it again</button> : null}
@@ -147,7 +147,7 @@ export function YoungTalk({ phone, invite }: { phone: TalkPhone; invite: { url: 
           </div>
         </div>
         {/* While someone is heard, their words and the lid are enough. */}
-        {look === "hear" && !trouble ? null : <Note
+        {(look === "hear" || (look === "talk" && doing === "ready" && shown?.question)) && !trouble ? null : <Note
           alert={!!trouble}
           text={trouble ?? (phone.secondsLeft !== null ? `${phone.secondsLeft} seconds left` : doing === "asking_mic" ? "Say yes to the microphone, then hold the lid again." : doing === "sending" ? "Putting it in Telugu, in your voice." : `English is fine. If you say it in Telugu, ${name} hears you, not a copy.`)}
         />}
@@ -215,9 +215,9 @@ function Latest({ turn, phone, name, alone }: { turn: TalkTurn | null; phone: Ta
     const words = telugu?.roman ?? telugu?.text ?? "";
     return (
       <>
-        <h1 className={`sm ${styles.kicker}`}>{turn.own ? `You said it yourself, and ${name} heard your real voice` : phone.playing ? "This is you, in Telugu" : `${name} hears you say`}</h1>
+        <h1 className={`sm ${styles.kicker}`}>{turn.own ? `You said it yourself, so ${name} hears your real voice` : phone.playing ? "This is you, in Telugu" : `${name} hears you say`}</h1>
         <p className="big" data-size={captionSize(words)}>{words}</p>
-        <p className="mid">{turn.own ? (turn.said?.text ?? "The meaning was not certain, so only your voice went across.") : (turn.backEn ?? turn.heard.text)}</p>
+        <p className="mid">{turn.own ? (turn.said?.text ?? "The meaning was not certain, so only your voice is played.") : (turn.backEn ?? turn.heard.text)}</p>
       </>
     );
   }
@@ -258,7 +258,7 @@ function Over({ state, connection }: { state: TalkState | null; connection: Talk
         {ready.length === 0
           ? "Talks close when someone ends them, or after two hours."
           : alone ? "Ammamma is made up. Yours is one link away, and they will hear you like that too."
-          : `${ready.length} ${ready.length === 1 ? "message" : "messages"} went across. ${own > 0 ? "Next time, one more." : "Next time, say one line in Telugu yourself."}`}
+          : `${ready.length} ${ready.length === 1 ? "message" : "messages"}, each in both languages. ${own > 0 ? "Next time, one more." : "Next time, say one line in Telugu yourself."}`}
       </p>
       <Link className="tier go" href="/talk?with" style={{ ["--c" as string]: "var(--pink)" }}>
         <b>{alone ? "Now talk with yours" : ready.length ? "Talk again" : "Start a new talk"}</b>

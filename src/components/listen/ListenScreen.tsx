@@ -173,8 +173,8 @@ function Outcome({ outcome, capped, name, onRetry }: { outcome: HoldOutcome | nu
   if (!outcome)
     return (
       <>
-        <h1 className="big">Hold the lid while {name} talks.</h1>
-        <p className="mid">Put the call on speaker, next to this screen. Let go when {name} stops, and Tiffin looks for one question to ask back.</p>
+        <h1 className="big">Hold while {name} talks.</h1>
+        <p className="mid">Keep the call on speaker nearby. Let go for a question to ask back.</p>
       </>
     );
   switch (outcome.kind) {
