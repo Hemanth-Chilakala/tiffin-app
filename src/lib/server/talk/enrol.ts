@@ -237,7 +237,9 @@ function permissionOf(exp: Expected[], at: number[], got: { raw: string; key: st
   if (negative || refused(got, line)) return "turned";
   const verbHeard = inSentence.some((x) => x.e.key === verb && x.j >= 0);
   // The yes is to the copying, so the copying must be heard with it: "Tiffin may play it" gives nothing.
-  const copyHeard = span.some((g, i) => COPYING.test(g.key) || COPYING.test(g.key + (span[i + 1]?.key ?? "")));
+  // A name such as కపిల్ sounds like it and does not count.
+  const names = nameKeys(line);
+  const copyHeard = span.some((g, i) => !names.some((n) => g.key.startsWith(n)) && (COPYING.test(g.key) || COPYING.test(g.key + (span[i + 1]?.key ?? ""))));
   return verbHeard && copyHeard && heard.length >= inSentence.filter((x) => x.e.kind === "plain").length / 2 ? "given" : "missing";
 }
 

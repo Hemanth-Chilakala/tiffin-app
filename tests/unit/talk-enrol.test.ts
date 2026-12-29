@@ -152,6 +152,16 @@ describe("the permission to copy", () => {
     }
   });
 
+  it("is not given by a name that sounds like copying", () => {
+    const te = (verb: string) => `ఇది నా సొంత గొంతు. ఇప్పుడు టిఫిన్ నా గొంతుని ${verb}చేయొచ్చు, కపిల్‌కి ఇంగ్లీషులో వినిపించడానికి. ${rest}`;
+    const line = teLine("మామిడి", "గొడుగు", "కపిల్‌");
+    expect(heard(te("కాపీ "), line)).toBe(true);
+    for (const verb of ["ప్లే ", ""]) expect(heard(te(verb), line), verb).toBe(false);
+    const en = (permission: string) => enFull(permission).replace("Ammamma", "Kapil");
+    expect(heard(en("Tiffin may copy it"), enLine("mango", "pillow", "Kapil"))).toBe(true);
+    expect(heard(en("Tiffin may play it"), enLine("mango", "pillow", "Kapil"))).toBe(false);
+  });
+
   it("is still given when copying is spelt, joined or split another way, and a name that sounds like a no is just a name", () => {
     expect(heard(teFull, teLine())).toBe(true);
     expect(heard(enFull(), enLine())).toBe(true);
