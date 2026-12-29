@@ -123,6 +123,59 @@ describe("hearing the line", () => {
   });
 });
 
+describe("the permission to copy", () => {
+  const rest = "మాట్లాడటం అయ్యాక టిఫిన్ దాన్ని తీసేస్తుంది. ఈ రోజు మాటలు మామిడి, గొడుగు.";
+  const teFull = `ఇది నా సొంత గొంతు. ఇప్పుడు టిఫిన్ నా గొంతుని కాపీ చేయొచ్చు, హేమంత్ కి ఇంగ్లీషులో వినిపించడానికి. ${rest}`;
+  const enFull = (permission = "Tiffin may copy it") => `This is my own voice. ${permission} for this talk, so that Ammamma hears me in Telugu. Tiffin deletes it when we finish. Today's two words are mango and pillow.`;
+
+  it("is missing when the copying is left out or changed, in either language", () => {
+    for (const changed of ["Tiffin may play it", "Tiffin may use it", "Tiffin may it"]) {
+      const m = matchLine(enFull(changed), enLine());
+      expect(m.permission, changed).toBe("missing");
+      expect(lineHeard(m)).toBe(false);
+    }
+    for (const changed of ["వాడొచ్చు", "వినిపించొచ్చు", ""]) {
+      const m = matchLine(teFull.replace("కాపీ ", changed ? `${changed} ` : ""), teLine());
+      expect(m.permission, changed).toBe("missing");
+      expect(lineHeard(m)).toBe(false);
+    }
+  });
+
+  it("is turned by a plain refusal anywhere in the reading", () => {
+    for (const no of ["I do not agree to copying my voice.", "I don't agree.", "No, Tiffin cannot copy it.", "But Tiffin may not keep it."]) {
+      expect(lineHeard(matchLine(`${enFull()} ${no}`, enLine())), no).toBe(false);
+      expect(lineHeard(matchLine(`${no} ${enFull()}`, enLine())), no).toBe(false);
+    }
+    for (const no of ["వద్దు.", "నేను ఒప్పుకోను.", "కాపీ చేయొద్దు.", "టిఫిన్ కాపీ చేయకూడదు."]) {
+      expect(lineHeard(matchLine(`${teFull} ${no}`, teLine())), no).toBe(false);
+      expect(lineHeard(matchLine(`${no} ${teFull}`, teLine())), no).toBe(false);
+    }
+  });
+
+  it("is still given when copying is spelt, joined or split another way, and a name that sounds like a no is just a name", () => {
+    expect(heard(teFull, teLine())).toBe(true);
+    expect(heard(enFull(), enLine())).toBe(true);
+    expect(heard(enFull("Tiffin may kopy it"), enLine())).toBe(true);
+    for (const copy of ["కాపీచేయొచ్చు", "కోపీ చేయొచ్చు", "కాపి చేయొచ్చు", "copy చేయొచ్చు", "కా పీ చేయొచ్చు"]) {
+      expect(heard(teFull.replace("కాపీ చేయొచ్చు", copy), teLine()), copy).toBe(true);
+    }
+    expect(heard(teFull.replace("హేమంత్ కి", "సిద్దుకి"), teLine("మామిడి", "గొడుగు", "సిద్దు"))).toBe(true);
+    // Every word a line can end with, read back as written, passes.
+    for (const [a, b] of [[WORDS_EN[0]!, WORDS_EN[1]!], [WORDS_EN.at(-1)!, WORDS_EN.at(-2)!]]) {
+      const line = enLine(a, b);
+      expect(heard(line.words.text, line), a).toBe(true);
+    }
+    for (let i = 0; i + 1 < WORDS_TE.length; i += 2) {
+      const line = teLine(WORDS_TE[i]!.te, WORDS_TE[i + 1]!.te);
+      expect(heard(line.words.text, line), WORDS_TE[i]!.te).toBe(true);
+    }
+    for (let i = 0; i + 1 < WORDS_EN.length; i += 2) {
+      const line = enLine(WORDS_EN[i]!, WORDS_EN[i + 1]!);
+      expect(heard(line.words.text, line), WORDS_EN[i]).toBe(true);
+    }
+  });
+});
+
 describe("measuring the clip", () => {
   it("tells too little speech, too faint or noisy, and clipped apart", () => {
     expect(levelVerdict(measure(readPcm(speechLike(10))))).toEqual({ ok: true });

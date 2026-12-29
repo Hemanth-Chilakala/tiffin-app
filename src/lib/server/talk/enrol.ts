@@ -38,6 +38,11 @@ const PERMISSION = { sentence: 1, en: "may", te: "చేయొచ్చు" };
 const NEGATIVE_EN = /^(not|never|no|cannot|cant|mustnt|shouldnt|wont|dont|doesnt|nobody|nothing|neither)$|nt$/;
 const NEGATIVE_TE = /దు$|లేను$|^(నాట్|నో|నెవర్)$/u;
 const NEGATIVE_EN_IN_TE = /^(not|no|never)$/;
+/** Copying as heard, in either script and however spelt: copy, kopi, కాపీ, కోపీ, కాఫీ, కాపీచేయొచ్చు. */
+const COPYING = /^[ck]+[ao]+(p|f)/;
+/** A plain no, anywhere in what was read. The line itself has none of these, nor do its two words. */
+const REFUSAL_EN = /^(not|never|cannot|cant|dont|doesnt|wont|mustnt|shouldnt|refuse|disagree)$/;
+const REFUSAL_TE = /(ద్దు|కూడదు|ఒప్పుకోను|ఒప్పుకోము|ఒప్పుకోలేను)$|^(నాట్|నెవర్|డోంట్)$/u;
 
 /** Speech level, noise and clipping, measured from the WAV itself. */
 export interface Levels {
@@ -229,9 +234,20 @@ function permissionOf(exp: Expected[], at: number[], got: { raw: string; key: st
   const negative = span.some(({ raw, key: k }) =>
     hasTelugu(raw) ? NEGATIVE_TE.test(raw.replace(/[.,!?]+$/u, "")) : line.words.lang === "en-IN" ? NEGATIVE_EN.test(k) : NEGATIVE_EN_IN_TE.test(k),
   );
-  if (negative) return "turned";
+  if (negative || refused(got, line)) return "turned";
   const verbHeard = inSentence.some((x) => x.e.key === verb && x.j >= 0);
-  return verbHeard && heard.length >= inSentence.filter((x) => x.e.kind === "plain").length / 2 ? "given" : "missing";
+  // The yes is to the copying, so the copying must be heard with it: "Tiffin may play it" gives nothing.
+  const copyHeard = span.some((g, i) => COPYING.test(g.key) || COPYING.test(g.key + (span[i + 1]?.key ?? "")));
+  return verbHeard && copyHeard && heard.length >= inSentence.filter((x) => x.e.kind === "plain").length / 2 ? "given" : "missing";
+}
+
+/** A refusal said anywhere, before the line, after it or in it. The family's names are never read as one: సిద్దు is a name. */
+function refused(got: { raw: string; key: string }[], line: ConsentLine): boolean {
+  const names = nameKeys(line);
+  return got.some(({ raw, key: k }) => {
+    if (names.some((n) => k.startsWith(n))) return false;
+    return hasTelugu(raw) ? REFUSAL_TE.test(raw.replace(/[.,!?:;]+$/u, "")) : REFUSAL_EN.test(k);
+  });
 }
 
 /** Enough of the line, every part of it, both words, and the permission as written. Tuned on the dev clips of 27 Dec. */
