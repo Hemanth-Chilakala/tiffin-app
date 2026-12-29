@@ -15,6 +15,8 @@ When you do, they hear you, not a copy.
 Press "Try it alone". Read one line aloud, say something in English, and hear yourself say it in Telugu. A made-up
 Ammamma answers. No sign-up, and nobody else is needed.
 
+**[Watch the demo video](https://drive.google.com/file/d/12J0jYNi4ZrN1zoBEtLXkLC7Sf-VHvcvU/view?usp=sharing)** (72 seconds)
+
 Or [practise with her in Telugu](https://tiffin-516836776248.asia-south1.run.app/call): the call is live, and Tiffin helps you ask her the next question.
 
 ![The practice call, from her words to your question](docs/call.png)
